@@ -1,1 +1,1 @@
-Upload index.html, style.css, script.js and the included resume into your existing portfolio folder. Keep your other existing assets. Includes introduction video plus Rewind AR and YARDFORM videos below their matching demo links.
+Upload the contents to your existing portfolio folder, keeping all other existing assets. Removed AR Spider Robot and added VOWSPACE Wedding Planner. Includes intro, Rewind AR and YARDFORM videos.
