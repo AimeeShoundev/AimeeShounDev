@@ -21,9 +21,45 @@ $('price').textContent=price.toLocaleString('en-US',{style:'currency',currency:'
 function frame(){if(!model.children.length){controls.target.set(0,0,0);camera.position.set(8,6,9);controls.update();return;}const b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());controls.target.copy(c);camera.position.copy(c).add(new THREE.Vector3(1,.72,1.25).normalize().multiplyScalar(Math.max(s.x,s.y,s.z)*2.2));controls.update()}
 function save(data,name,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
 $('reset').onclick=frame;$('download').onclick=async()=>{try{save(await new GLTFExporter().parseAsync(model,{binary:true}),'yardform.glb','model/gltf-binary')}catch(e){status.textContent=e.message}};
-$('iphone').onclick=async()=>{try{const bytes=await new USDZExporter().parseAsync(model);const url=URL.createObjectURL(new Blob([bytes],{type:'model/vnd.usdz+zip'}));const a=document.createElement('a');a.rel='ar';a.href=url;a.appendChild(document.createElement('img'));document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(e){status.textContent='USDZ export: '+e.message}};
-$('ar').onclick=async()=>{clearGhost();clearOutline();if(!model.children.length){status.textContent='Add parts before entering AR.';return;}if(session){await session.end();return}try{if(!navigator.xr||!await navigator.xr.isSessionSupported('immersive-ar'))throw Error('Use an ARCore-compatible Android device in Chrome, or iPhone AR / USDZ.');session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root:document.body}});session.addEventListener('end',()=>{session=null;hitSource=null;placed=false;reticle.visible=false;scene.background=new THREE.Color(0xe5ebe5);ground.visible=grid.visible=model.visible=true;model.position.set(0,0,0);controls.enabled=true;$('ar').textContent='View in AR';status.textContent='Drag to rotate · Pinch or scroll to zoom';resize();frame()});session.addEventListener('select',()=>{if(reticle.visible){model.position.setFromMatrixPosition(reticle.matrix);model.visible=true;placed=true}});await renderer.xr.setSession(session);const ref=await session.requestReferenceSpace('viewer');hitSource=await session.requestHitTestSource({space:ref});scene.background=null;ground.visible=grid.visible=model.visible=false;controls.enabled=false;placed=false;$('ar').textContent='Exit AR';status.textContent='Aim at the ground and tap to place at real scale.'}catch(e){status.textContent=e.message;if(session)await session.end()}};
-renderer.setAnimationLoop((t,frame)=>{if(session&&frame&&hitSource){const hit=frame.getHitTestResults(hitSource)[0];reticle.visible=!!hit&&!placed;if(hit){const pose=hit.getPose(renderer.xr.getReferenceSpace());if(pose)reticle.matrix.fromArray(pose.transform.matrix)}}else controls.update();renderer.render(scene,camera)});
+// AR uses a local tracking reference space, compatible with ARCore hit testing.
+renderer.xr.setReferenceSpaceType('local');
+const arNotice=$('arNotice'), arOverlay=$('arOverlay'), arMessage=$('arMessage');
+const isApple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let quickURL=null, starting=false, supported=null;
+if(navigator.xr) navigator.xr.isSessionSupported('immersive-ar').then(v=>{supported=v}).catch(()=>{});
+function notice(msg){arNotice.textContent=msg;status.textContent=msg;}
+function releaseQuick(){if(quickURL)URL.revokeObjectURL(quickURL);quickURL=null;$('quickLink').hidden=true;}
+async function prepareQuick(){
+ if(!model.children.length){notice('Add parts before entering AR.');return;}
+ releaseQuick();$('iphone').disabled=true;notice('Preparing your current design for Apple Quick Look…');
+ try{model.updateMatrixWorld(true);const bytes=await new USDZExporter().parseAsync(model,{quickLookCompatible:true});quickURL=URL.createObjectURL(new Blob([bytes],{type:'model/vnd.usdz+zip'}));$('quickLink').href=quickURL;$('quickLink').hidden=false;notice('Model ready. Tap Open Apple AR to launch Quick Look. If unavailable, download the USDZ and open it in Files.');}
+ catch(e){notice('Apple AR export failed: '+e.message);}finally{$('iphone').disabled=false;}
+}
+$('iphone').onclick=prepareQuick;
+$('quickDownload').onclick=()=>{if(quickURL){const a=document.createElement('a');a.href=quickURL;a.download='yardform.usdz';a.click();}else notice('Prepare Apple AR first.');};
+$('arExit').onclick=()=>session?.end();
+arOverlay.addEventListener('beforexrselect',e=>{if(e.target.closest('button'))e.preventDefault();});
+$('arReplace').onclick=()=>{placed=false;model.visible=false;arMessage.textContent='Scan the ground, then tap to place.';};
+function restoreAR(){try{hitSource?.cancel();}catch{}session=null;hitSource=null;placed=false;starting=false;reticle.visible=false;arOverlay.hidden=true;scene.background=new THREE.Color(0xe5ebe5);ground.visible=grid.visible=model.visible=true;model.position.set(0,0,0);controls.enabled=true;$('ar').textContent='View in AR';resize();frame();}
+$('ar').onclick=async()=>{
+ if(starting)return;if(session){await session.end();return;}
+ clearGhost();clearOutline();if(!model.children.length){notice('Add parts before entering AR.');return;}
+ if(isApple){await prepareQuick();return;}
+ if(!window.isSecureContext){notice('AR requires HTTPS. Open the published GitHub Pages URL.');return;}
+ if(!navigator.xr||supported===false){notice('Immersive AR unavailable. On Android use Chrome on an ARCore-supported phone with Google Play Services for AR installed. Open in Chrome, not an embedded browser.');return;}
+ starting=true;
+ try{
+  // Request immediately in the click event; do not await a capability probe first.
+  const active=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root:arOverlay}});
+  session=active;active.addEventListener('end',restoreAR,{once:true});
+  active.addEventListener('select',()=>{if(reticle.visible&&!placed){model.position.setFromMatrixPosition(reticle.matrix);model.visible=true;placed=true;reticle.visible=false;arMessage.textContent='Design placed at real scale. Walk around it or tap Reposition.';}});
+  scene.background=null;ground.visible=grid.visible=model.visible=false;controls.enabled=false;placed=false;arOverlay.hidden=false;arMessage.textContent='Move your phone slowly over the ground. Tap when the green ring appears.';
+  await renderer.xr.setSession(active);
+  const viewer=await active.requestReferenceSpace('viewer');hitSource=await active.requestHitTestSource({space:viewer});
+  $('ar').textContent='Exit AR';notice('AR session started.');
+ }catch(e){if(session){try{await session.end();}catch{restoreAR();}}notice('AR could not start ('+e.name+'): '+e.message+'. Check camera permission and ARCore support.');}finally{starting=false;}
+};
+renderer.setAnimationLoop((t,xrFrame)=>{if(session&&xrFrame){reticle.visible=false;const space=renderer.xr.getReferenceSpace();if(hitSource&&space&&!placed){const hit=xrFrame.getHitTestResults(hitSource)[0];const pose=hit?.getPose(space);if(pose){reticle.matrix.fromArray(pose.transform.matrix);reticle.matrixWorldNeedsUpdate=true;reticle.visible=true;}}}else controls.update();renderer.render(scene,camera);});
 let mode='template', custom=[], undoStack=[], redoStack=[], activePart=null, selected=-1, outline=null, ghost=null;
 const deckNames=['platform','board','beam','post','railing','railing_post','stair_step','stair_stringer','lattice','handrail'];
 const shedNames=['floor','front_wall','back_wall','side_wall','window_wall','single_door_wall','gable_roof','sloped_roof','flat_roof','single_door','double_doors','window','corner_trim'];
