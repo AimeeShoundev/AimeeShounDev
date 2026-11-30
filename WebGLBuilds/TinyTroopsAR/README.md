@@ -16,3 +16,6 @@ The two supplied fight GLBs contain Idle, Walk, Attack and Defeat; those exact c
 
 ## Mobile AR update
 Open the hosted HTTPS URL directly in Chrome on an ARCore-compatible Android device with Google Play Services for AR installed. Tap Enter AR, grant camera permission, scan a flat surface until the ring appears, then press the large Place soldier button. Select Green/Grey to add more soldiers; Move/select lets you aim at a soldier, select it, then aim at a new position and press Place. The first placement anchors the battlefield. Press Battle once both teams are placed. AR controls require WebXR DOM overlay support. iPhone Safari does not provide this immersive WebXR mode; use 3D mode. Device testing is still required.
+
+## Version 3
+Replaced the mobile layout with two rows of primary controls. AR requires HTTPS, hit-test and DOM overlay support. Use standalone Chrome on supported Android. AR errors display the browser error name. Live hardware testing is still required.
