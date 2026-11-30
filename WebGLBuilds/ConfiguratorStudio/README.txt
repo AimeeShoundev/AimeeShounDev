@@ -4,3 +4,5 @@ Choose a library piece, move its ghost with mouse/touch or arrows, rotate, then 
 Snapping and overlap checks use world axis-aligned bounding boxes; irregular and rotated objects may have false positives. Built-in pieces are simple block placeholders. AR exports the assembled GLB into a model-viewer dialog; WebXR and Quick Look support varies, and device testing is required. No accounts, payments, backend, or verified WCAG compliance. Existing deployments are untouched.
 
 Updated workflow: click or tap the scene to place a valid preview. Click a placed object to select it; arrows, rotation, scale and color apply immediately when valid. Move selected starts a repositioning preview; click the scene to confirm. Empty-space click deselects.
+
+Full viewport layout: desktop panels scroll independently; mobile workspace scrolls between canvas and controls.
