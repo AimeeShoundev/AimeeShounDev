@@ -13,3 +13,6 @@ Deploy the `server` directory as a NEW Node web service (Render: root directory 
 
 ## Assets and limitations
 The two supplied fight GLBs contain Idle, Walk, Attack and Defeat; those exact clips are used, backup clips ignored. Walk playback is accelerated. The remaining uploads are not necessary and omitted to reduce download size. Model orientation is assumed to face +Z after GLB import; if visually reversed, rotate the model around Y in figure(). No physical obstacle tracking. No real-world multiplayer alignment. Browser/device testing and server deployment still required.
+
+## Mobile AR update
+Open the hosted HTTPS URL directly in Chrome on an ARCore-compatible Android device with Google Play Services for AR installed. Tap Enter AR, grant camera permission, scan a flat surface until the ring appears, then press the large Place soldier button. Select Green/Grey to add more soldiers; Move/select lets you aim at a soldier, select it, then aim at a new position and press Place. The first placement anchors the battlefield. Press Battle once both teams are placed. AR controls require WebXR DOM overlay support. iPhone Safari does not provide this immersive WebXR mode; use 3D mode. Device testing is still required.
