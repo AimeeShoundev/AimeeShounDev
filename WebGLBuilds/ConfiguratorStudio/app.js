@@ -9,7 +9,7 @@ const renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math
 const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.maxPolarAngle=Math.PI/2-.02;controls.update();
 scene.add(new T.HemisphereLight(0xffffff,0x82c0cc,2));const sun=new T.DirectionalLight(0xffffff,3);sun.position.set(5,10,4);scene.add(sun,new T.GridHelper(40,160,0x16697a,0x82c0cc));
 const root=new T.Group();scene.add(root);const loader=new GLTFLoader(), templates=new Map();
-let library=[{id:'deck',name:'Deck panel',price:120,size:[2,.18,2],color:'#b78b60'},{id:'rail',name:'Railing',price:65,size:[2,1,.12],color:'#e5e7eb'},{id:'box',name:'Planter',price:45,size:[.65,.6,.65],color:'#8b634d'},{id:'seat',name:'Bench',price:90,size:[1.4,.5,.5],color:'#64748b'},{id:'shed',name:'Shed block',price:1200,size:[3,2.4,3],color:'#b5c2c7'}];
+let library=[{id:'deck',name:'Flat rectangular prism',price:120,size:[2,.18,2],color:'#b78b60'},{id:'rail',name:'Vertical rectangular prism',price:65,size:[2,1,.12],color:'#e5e7eb'},{id:'box',name:'Small rectangular block',price:45,size:[.65,.6,.65],color:'#8b634d'},{id:'seat',name:'Long rectangular block',price:90,size:[1.4,.5,.5],color:'#64748b'},{id:'shed',name:'Large rectangular block',price:1200,size:[3,2.4,3],color:'#b5c2c7'}];
 let pieces=[], selected=null, ghost=null, draft=null, editing=null, active=null, past=[], future=[], valid=true;
 const uid=()=>crypto.randomUUID?.()||Math.random().toString(36).slice(2);
 const clone=x=>JSON.parse(JSON.stringify(x));const state=()=>clone({library,pieces});function checkpoint(){past.push(state());if(past.length>40)past.shift();future=[];}
