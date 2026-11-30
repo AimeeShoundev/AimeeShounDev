@@ -6,3 +6,5 @@ Snapping and overlap checks use world axis-aligned bounding boxes; irregular and
 Updated workflow: click or tap the scene to place a valid preview. Click a placed object to select it; arrows, rotation, scale and color apply immediately when valid. Move selected starts a repositioning preview; click the scene to confirm. Empty-space click deselects.
 
 Full viewport layout: desktop panels scroll independently; mobile workspace scrolls between canvas and controls.
+
+Responsive update: at widths up to 1000px, use Pieces, Edit or Full view tabs. Landscape uses side-by-side layout. Desktop retains three panels.
