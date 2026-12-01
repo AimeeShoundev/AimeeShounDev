@@ -19,3 +19,6 @@ Open the hosted HTTPS URL directly in Chrome on an ARCore-compatible Android dev
 
 ## Version 3
 Replaced the mobile layout with two rows of primary controls. AR requires HTTPS, hit-test and DOM overlay support. Use standalone Chrome on supported Android. AR errors display the browser error name. Live hardware testing is still required.
+
+## V4 shooter unit
+Select Shooter from the unit picker before placing. The new static GLB uses procedural waddle/recoil/defeat motion. Red projectiles travel to opposing units and apply damage on arrival. The green model can be placed on other teams with a recolored material. Redeploy the included updated server for multiplayer projectile simulation; the existing server URL can remain unchanged. Physical AR testing is still required.
