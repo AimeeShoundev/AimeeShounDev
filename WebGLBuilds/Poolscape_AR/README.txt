@@ -29,3 +29,6 @@ To rebuild app.js after modifying source/app-src.js:
 The prebuilt app.js is included; these commands are optional.
 
 NEW: Optional diving board, slide, waterfall, hot tub, independent patio sides, patio width/color, chair quantity, side, offset, rotation and cushion color. All are included in saved/QR designs and 3D AR. Features are conceptual; check placement and construction requirements separately. The simplified non-WebGL preview does not show all new accessories.
+
+RECESSED POOL UPDATE
+Concrete and coping top: Y=0. Water: Y=-0.12 m (3D and Android WebXR). Basin floor follows selected depth. Apple Quick Look uses a nearly flat water proxy at Y=0.003 m to prevent automatic lifting; it cannot show true below-ground geometry reliably. AR is a visual overlay and cannot remove real terrain.
