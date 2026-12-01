@@ -1,0 +1,3 @@
+CROWD CLASH — HTML5 playable advertising prototype
+Open index.html in Chrome or upload the folder to GitHub Pages. Drag left/right or use arrow keys. Four gates grow or reduce your army, then a final automatic clash resolves the outcome. Play Now restarts the demo; replace its handler with the approved ad network CTA when a real destination exists.
+This standalone prototype uses Canvas 2D perspective projection, procedural placeholder soldiers and Web Audio. No external dependencies, Three.js, GLB assets or GLSL yet. Next iteration: replace renderer with Three.js, import optimized Blender assets, implement custom GLSL gate shader and test on real mobile devices. This is a portfolio concept, not a certified ad network build.
