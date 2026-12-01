@@ -11,7 +11,7 @@ Open on phone generates a QR code using the current hosted page address and your
 Android: use Chrome on a device supporting WebXR AR and allow camera access.
 iPhone/iPad: use Safari, tap View in your space, then Launch Apple AR.
 AR requires HTTPS. Physical placement needs testing on your actual device.
-Pool AR appears above ground; it cannot remove or excavate real grass/soil.
+Pool AR aligns to detected ground. Apple AR uses a flattened below-grade preview; real grass and soil are not excavated.
 Dimensions are approximate conceptual visualizations, not construction plans.
 
 DESIGN CONTROLS
