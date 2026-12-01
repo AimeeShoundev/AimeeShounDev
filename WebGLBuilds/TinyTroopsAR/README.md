@@ -22,3 +22,6 @@ Replaced the mobile layout with two rows of primary controls. AR requires HTTPS,
 
 ## V4 shooter unit
 Select Shooter from the unit picker before placing. The new static GLB uses procedural waddle/recoil/defeat motion. Red projectiles travel to opposing units and apply damage on arrival. The green model can be placed on other teams with a recolored material. Redeploy the included updated server for multiplayer projectile simulation; the existing server URL can remain unchanged. Physical AR testing is still required.
+
+## V7 impact effects
+Red stylized droplets appear on projectile hits, fall under gravity and leave small persistent floor puddles. Reset clears effects. Multiplayer requires deploying the updated server simulation (same URL). Puddles are client-rendered and their exact random shapes may differ between players. Effects are capped for mobile performance.
