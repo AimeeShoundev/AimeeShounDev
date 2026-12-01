@@ -233,66 +233,6 @@ const projects = [
     "video": "https://www.youtube.com/embed/NDD5Nxt_F_Q?rel=0"
   },
   {
-    "title": "Sip Stop",
-    "collection": "Fun Factory",
-    "category": "math",
-    "type": "Math • Grand Buffet",
-    "description": "Interactive math learning experience in the Grand Buffet collection.",
-    "contribution": "Unity/WebGL interactive development and educational systems.",
-    "tags": [
-      "Unity",
-      "WebGL",
-      "Math"
-    ],
-    "image": "./assets/projects/sip-stop.jpg",
-    "video": "https://www.youtube.com/embed/NDD5Nxt_F_Q?rel=0"
-  },
-  {
-    "title": "Starter Station",
-    "collection": "Fun Factory",
-    "category": "math",
-    "type": "Math • Grand Buffet",
-    "description": "Food-themed interactive WebGL math learning experience.",
-    "contribution": "Unity/WebGL development, UI and educational interactions.",
-    "tags": [
-      "Unity",
-      "WebGL",
-      "Math"
-    ],
-    "image": "./assets/projects/starter-station.jpg",
-    "video": "https://www.youtube.com/embed/NDD5Nxt_F_Q?rel=0"
-  },
-  {
-    "title": "Main Train",
-    "collection": "Fun Factory",
-    "category": "math",
-    "type": "Math • Grand Buffet",
-    "description": "Interactive math learning experience in the Grand Buffet series.",
-    "contribution": "Unity/WebGL development and educational gameplay systems.",
-    "tags": [
-      "Unity",
-      "WebGL",
-      "Math"
-    ],
-    "image": "./assets/projects/main-train.jpg",
-    "video": "https://www.youtube.com/embed/NDD5Nxt_F_Q?rel=0"
-  },
-  {
-    "title": "Dessert Den",
-    "collection": "Fun Factory",
-    "category": "math",
-    "type": "Math • Grand Buffet",
-    "description": "Dessert-themed browser experience for interactive mathematics learning.",
-    "contribution": "Unity/WebGL development and interactive educational implementation.",
-    "tags": [
-      "Unity",
-      "WebGL",
-      "Math"
-    ],
-    "image": "./assets/projects/dessert-den.jpg",
-    "video": "https://www.youtube.com/embed/NDD5Nxt_F_Q?rel=0"
-  },
-  {
     "title": "Mystic Manor: Rectangles",
     "collection": "Mystic Manor",
     "category": "math",
@@ -361,76 +301,6 @@ const projects = [
       "Geometry"
     ],
     "image": "./assets/projects/mystic-trapezoids.jpg"
-  },
-  {
-    "title": "Cold War",
-    "collection": "VictoryXR",
-    "category": "history",
-    "type": "U.S. History",
-    "description": "Immersive interactive history experience exploring the Cold War.",
-    "contribution": "Unity/WebGL production and interactive learning development.",
-    "tags": [
-      "Unity",
-      "WebGL",
-      "History"
-    ],
-    "image": "./assets/projects/cold-war.jpg"
-  },
-  {
-    "title": "Great Depression",
-    "collection": "VictoryXR",
-    "category": "history",
-    "type": "U.S. History",
-    "description": "Interactive learning experience covering the Great Depression.",
-    "contribution": "Unity/WebGL interactive development and educational implementation.",
-    "tags": [
-      "Unity",
-      "WebGL",
-      "History"
-    ],
-    "image": "./assets/projects/great-depression.jpg"
-  },
-  {
-    "title": "World War II",
-    "collection": "VictoryXR",
-    "category": "history",
-    "type": "U.S. History",
-    "description": "Immersive WebGL history experience exploring World War II.",
-    "contribution": "Unity/WebGL development and interactive educational systems.",
-    "tags": [
-      "Unity",
-      "WebGL",
-      "History"
-    ],
-    "image": "./assets/projects/ww2.jpg"
-  },
-  {
-    "title": "President Nixon",
-    "collection": "VictoryXR",
-    "category": "history",
-    "type": "U.S. History",
-    "description": "Interactive history experience exploring the Nixon era.",
-    "contribution": "Unity/WebGL production and interactive learning implementation.",
-    "tags": [
-      "Unity",
-      "WebGL",
-      "History"
-    ],
-    "image": "./assets/projects/nixon.jpg"
-  },
-  {
-    "title": "Social Movements",
-    "collection": "VictoryXR",
-    "category": "history",
-    "type": "U.S. History",
-    "description": "Interactive history experience examining important U.S. social movements.",
-    "contribution": "Unity/WebGL interactive development and educational implementation.",
-    "tags": [
-      "Unity",
-      "WebGL",
-      "History"
-    ],
-    "image": "./assets/projects/social-movements.jpg"
   },
   {
     "title": "Physical Science — Semester A",
@@ -863,13 +733,14 @@ const projects = [
     "category": "history",
     "type": "History Escape Room",
     "description": "Interactive WebGL escape-room experience based around World War II.",
-    "contribution": "Interactive development, puzzle systems and educational experience production.",
+    "contribution": "Worked on converting this experience from VR to a desktop game.",
     "tags": [
       "WebGL",
       "Escape Room",
       "History"
     ],
-    "image": "./assets/projects/ww2-escape.jpg"
+    "image": "./assets/projects/ww2-escape.jpg",
+    "video": "https://www.youtube.com/embed/0QSN1vdRyRY?rel=0"
   },
   {
     "title": "Cold War Escape Room",
@@ -877,13 +748,14 @@ const projects = [
     "category": "history",
     "type": "History Escape Room",
     "description": "Interactive educational escape-room experience focused on the Cold War.",
-    "contribution": "Interactive development and browser-based learning systems.",
+    "contribution": "Worked on converting this experience from VR to a desktop game.",
     "tags": [
       "WebGL",
       "Escape Room",
       "History"
     ],
-    "image": "./assets/projects/cold-war-escape.jpg"
+    "image": "./assets/projects/cold-war-escape.jpg",
+    "video": "https://www.youtube.com/embed/0QSN1vdRyRY?rel=0"
   },
   {
     "title": "Great Depression Escape Room",
@@ -891,13 +763,14 @@ const projects = [
     "category": "history",
     "type": "History Escape Room",
     "description": "Interactive history escape-room experience focused on the Great Depression.",
-    "contribution": "Interactive puzzle development and educational WebGL implementation.",
+    "contribution": "Worked on converting this experience from VR to a desktop game.",
     "tags": [
       "WebGL",
       "Escape Room",
       "History"
     ],
-    "image": "./assets/projects/depression-escape.jpg"
+    "image": "./assets/projects/depression-escape.jpg",
+    "video": "https://www.youtube.com/embed/0QSN1vdRyRY?rel=0"
   },
   {
     "title": "Nixon & Watergate Escape Room",
@@ -905,13 +778,14 @@ const projects = [
     "category": "history",
     "type": "History Escape Room",
     "description": "Interactive escape-room learning experience centered on Nixon and Watergate.",
-    "contribution": "Interactive puzzle systems and WebGL educational development.",
+    "contribution": "Worked on converting this experience from VR to a desktop game.",
     "tags": [
       "WebGL",
       "Escape Room",
       "History"
     ],
-    "image": "./assets/projects/nixon-escape.jpg"
+    "image": "./assets/projects/nixon-escape.jpg",
+    "video": "https://www.youtube.com/embed/0QSN1vdRyRY?rel=0"
   },
   {
     "title": "Social Movements Escape Room",
@@ -919,13 +793,14 @@ const projects = [
     "category": "history",
     "type": "History Escape Room",
     "description": "Interactive educational escape room covering major social movements.",
-    "contribution": "Interactive development and browser-based learning experience production.",
+    "contribution": "Worked on converting this experience from VR to a desktop game.",
     "tags": [
       "WebGL",
       "Escape Room",
       "History"
     ],
-    "image": "./assets/projects/social-movements-escape.jpg"
+    "image": "./assets/projects/social-movements-escape.jpg",
+    "video": "https://www.youtube.com/embed/0QSN1vdRyRY?rel=0"
   },
   {
     "title": "Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator",
@@ -947,37 +822,6 @@ const projects = [
     "webgl": false
   },
   {
-    "title": "Virtual Training Medical Simulation",
-    "collection": "XR & Simulation",
-    "category": "xr",
-    "type": "Virtual Training",
-    "description": "Immersive medical training simulation featuring interactive equipment and procedural environments.",
-    "contribution": "3D production, immersive interaction work and simulation development.",
-    "tags": [
-      "VR",
-      "Unity",
-      "3D",
-      "Simulation"
-    ],
-    "image": "./assets/projects/medical-simulation.jpg",
-    "webgl": false
-  },
-  {
-    "title": "Virtual Reality Mechanics",
-    "collection": "XR & Simulation",
-    "category": "xr",
-    "type": "Virtual Reality",
-    "description": "VR mechanics project focused on interactive systems and immersive environment interactions.",
-    "contribution": "VR development, interaction systems and 3D environment work.",
-    "tags": [
-      "VR",
-      "Unity",
-      "C#"
-    ],
-    "image": "./assets/projects/vr-mechanics.jpg",
-    "webgl": false
-  },
-  {
     "title": "HVAC Career Exploration Simulation",
     "collection": "XR & Simulation",
     "category": "xr",
@@ -994,36 +838,6 @@ const projects = [
     "webgl": false
   },
   {
-    "title": "Tropical Island Interactive Experience",
-    "collection": "Three.js",
-    "category": "xr",
-    "type": "Three.js • WebGL",
-    "description": "Interactive 3D island environment with animations, hotspots, video content, custom particles and camera interactions.",
-    "contribution": "Three.js development, GLTF loading, animation, hotspots, particles, shaders and responsive WebGL UI.",
-    "tags": [
-      "Three.js",
-      "WebGL",
-      "GLTF"
-    ],
-    "image": "./assets/projects/tropical-island.jpg"
-  },
-  {
-    "title": "Mobile WebAR Viewer",
-    "collection": "XR & Simulation",
-    "category": "xr",
-    "type": "AR • WebXR",
-    "description": "Cross-platform browser AR exploration using WebXR and mobile 3D technologies.",
-    "contribution": "JavaScript device detection, WebXR research, GLB/USDZ workflow and mobile AR integration.",
-    "tags": [
-      "WebXR",
-      "AR",
-      "Three.js",
-      "USDZ"
-    ],
-    "image": "./assets/projects/webar.jpg",
-    "webgl": false
-  },
-  {
     "title": "Herder Murder",
     "collection": "Games",
     "category": "xr",
@@ -1036,36 +850,6 @@ const projects = [
       "3D"
     ],
     "image": "./assets/projects/herder-murder.jpg",
-    "webgl": false
-  },
-  {
-    "title": "Mechanical Spider Animation",
-    "collection": "3D Art",
-    "category": "xr",
-    "type": "3D Animation",
-    "description": "Mechanical spider-style character and animation project.",
-    "contribution": "3D modeling, rigging, animation, materials and presentation.",
-    "tags": [
-      "3D",
-      "Animation",
-      "Rigging"
-    ],
-    "image": "./assets/projects/spider-animation.jpg",
-    "webgl": false
-  },
-  {
-    "title": "Tractor Model",
-    "collection": "3D Art",
-    "category": "xr",
-    "type": "3D Modeling",
-    "description": "Detailed tractor model showcasing hard-surface modeling and texturing.",
-    "contribution": "3D modeling, UV mapping, materials and texturing.",
-    "tags": [
-      "3D",
-      "Modeling",
-      "Texturing"
-    ],
-    "image": "./assets/projects/tractor.jpg",
     "webgl": false
   }
 ];
@@ -1162,6 +946,7 @@ function createProjectRow(project) {
   }
   name.append(titleLine);
   name.append(span("project-collection", project.collection));
+  if (!project.video) name.append(span("project-collection", "Demo unavailable due to an NDA."));
   row.append(span("project-file", fileNumber(project)), name,
     span("project-type", project.type), span("project-open", "Open ↗"));
   row.addEventListener("click", () => openProjectModal(project));
@@ -1297,8 +1082,10 @@ function openProjectModal(project) {
   const videoNote = document.getElementById("modalVideoNote");
   videoContainer.hidden = !hasVideo || !canEmbed;
   watchLink.hidden = !hasVideo;
-  videoNote.hidden = !hasVideo;
-  videoNote.textContent = canEmbed
+  videoNote.hidden = false;
+  videoNote.textContent = !hasVideo
+    ? "Demo unavailable due to an NDA."
+    : canEmbed
     ? "Player unavailable? Choose Watch on YouTube above."
     : "To watch this project, choose Watch on YouTube above.";
   modalVideo.removeAttribute("src");
