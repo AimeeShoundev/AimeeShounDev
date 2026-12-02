@@ -20,6 +20,63 @@ for(const [kind,blocks]of Object.entries(groups)){if(!blocks.length)continue;con
 const archMat=new THREE.MeshLambertMaterial({color:0x9aaba8});for(const x of [-3,3])for(let y=1;y<7;y++){const b=new THREE.Mesh(geo,archMat);b.position.set(x,y, -15);scene.add(b);}for(let x=-3;x<=3;x++){const b=new THREE.Mesh(geo,archMat);b.position.set(x,7,-15);scene.add(b);}
 const cloudMat=new THREE.MeshBasicMaterial({color:0xffffff});for(let i=0;i<18;i++){const c=new THREE.Mesh(new THREE.BoxGeometry(7+rnd()*8,1.5,3+rnd()*4),cloudMat);c.position.set(rnd()*100-50,19+rnd()*8,rnd()*100-50);scene.add(c);}
 const keys=new Set(), keyExpiry=new Map(), touchKeys=new Set();let active=true,yaw=0,pitch=-.08,last=performance.now(),targetY=3;camera.position.set(0,3,10);
+
+// Lightweight animated butterflies: shared wing geometry and varied flight targets.
+const butterflyWingShape=new THREE.Shape();
+butterflyWingShape.moveTo(0,0);
+butterflyWingShape.bezierCurveTo(.18,-.13,.48,-.43,.53,-.19);
+butterflyWingShape.bezierCurveTo(.62,.06,.32,.17,.12,.12);
+butterflyWingShape.bezierCurveTo(.43,.17,.46,.44,.27,.43);
+butterflyWingShape.bezierCurveTo(.10,.46,.03,.20,0,0);
+const butterflyWingGeometry=new THREE.ShapeGeometry(butterflyWingShape);
+const butterflyBodyGeometry=new THREE.CylinderGeometry(.025,.035,.48,6);
+const butterflyBodyMaterial=new THREE.MeshLambertMaterial({color:0x292b26});
+const butterflySpotGeometry=new THREE.CircleGeometry(.055,10);
+const butterflySpotMaterial=new THREE.MeshBasicMaterial({color:0xfff7db,side:THREE.DoubleSide});
+const butterflyColors=[0xf4a746,0x66c6ec,0xe899c6,0xbca0f2,0xffdf76,0xf57c64];
+const butterflies=[];
+function chooseButterflyTarget(b){
+ const angle=rnd()*Math.PI*2, radius=3+rnd()*17;
+ const x=THREE.MathUtils.clamp(camera.position.x+Math.cos(angle)*radius,-40,40);
+ const z=THREE.MathUtils.clamp(camera.position.z+Math.sin(angle)*radius,-40,40);
+ b.target.set(x,height(Math.round(x),Math.round(z))+1.5+rnd()*3.5,z);
+ b.nextTarget=3+rnd()*6;
+}
+for(let i=0;i<20;i++){
+ const group=new THREE.Group();
+ const wingMaterial=new THREE.MeshLambertMaterial({color:butterflyColors[i%butterflyColors.length],side:THREE.DoubleSide});
+ const hinges=[];
+ for(const side of [-1,1]){
+  const hinge=new THREE.Group();
+  const wing=new THREE.Mesh(butterflyWingGeometry,wingMaterial);
+  wing.rotation.x=-Math.PI/2;wing.scale.x=side;hinge.add(wing);
+  for(const [x,z,size] of [[.33,-.14,1],[.22,.27,.7]]){
+   const spot=new THREE.Mesh(butterflySpotGeometry,butterflySpotMaterial);
+   spot.rotation.x=-Math.PI/2;spot.position.set(side*x,.008,z);spot.scale.setScalar(size);hinge.add(spot);
+  }
+  group.add(hinge);hinges.push({hinge,side});
+ }
+ const body=new THREE.Mesh(butterflyBodyGeometry,butterflyBodyMaterial);body.rotation.x=Math.PI/2;group.add(body);
+ group.scale.setScalar(.55+rnd()*.4);
+ const x=(rnd()-.5)*24,z=camera.position.z-4-rnd()*18;
+ group.position.set(x,height(Math.round(x),Math.round(z))+2+rnd()*3,z);
+ scene.add(group);
+ const b={group,hinges,target:new THREE.Vector3(),nextTarget:0,phase:rnd()*Math.PI*2,speed:1.2+rnd()*1.5,baseY:group.position.y};
+ chooseButterflyTarget(b);butterflies.push(b);
+}
+const butterflyReducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function updateButterflies(dt,time){
+ for(const b of butterflies){
+  b.nextTarget-=dt;
+  if(b.nextTarget<=0||b.group.position.distanceTo(b.target)<1||b.group.position.distanceTo(camera.position)>32)chooseButterflyTarget(b);
+  const direction=b.target.clone().sub(b.group.position),distance=direction.length();
+  if(distance>.05){direction.normalize();b.group.position.addScaledVector(direction,Math.min(distance,b.speed*dt*(butterflyReducedMotion?.4:1)));const heading=Math.atan2(direction.x,direction.z);b.group.rotation.y+=Math.atan2(Math.sin(heading-b.group.rotation.y),Math.cos(heading-b.group.rotation.y))*Math.min(dt*3,1);}
+  b.group.rotation.z=Math.sin(time*1.4+b.phase)*.12;
+  const flap=.25+Math.sin(time*(butterflyReducedMotion?5:16)+b.phase)*.9;
+  for(const wing of b.hinges)wing.hinge.rotation.z=wing.side*flap;
+ }
+}
+
 const panel=document.getElementById('worldControls');
 function typing(e){return e.target.closest?.('input,textarea,select,[contenteditable="true"]');}
 const movementCodes=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyE'];
@@ -47,7 +104,7 @@ for(const btn of panel.querySelectorAll('[data-world-key]')){
 }
 document.getElementById('worldStop').addEventListener('click',stopMovement);
 function canMove(x,z){return Math.abs(x)<45&&Math.abs(z)<45&&Math.abs(height(Math.round(x),Math.round(z))-height(Math.round(camera.position.x),Math.round(camera.position.z)))<=1&&!trees.some(t=>Math.abs(t[0]-x)<.7&&Math.abs(t[1]-z)<.7);}
-function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;for(const [key,expiry] of keyExpiry)if(now>expiry){keys.delete(key);keyExpiry.delete(key);}
+function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;if(!document.hidden)updateButterflies(dt,now/1000);for(const [key,expiry] of keyExpiry)if(now>expiry){keys.delete(key);keyExpiry.delete(key);}
 if(blocked()){stopMovement();renderer.render(scene,camera);return;}
  if(active&&keys.size>0){let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));let side=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));yaw+=(Number(keys.has('KeyQ'))-Number(keys.has('KeyE')))*dt*1.5;const len=Math.hypot(forward,side)||1;forward/=len;side/=len;const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*dt*4,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*dt*4;if(canMove(camera.position.x+dx,camera.position.z))camera.position.x+=dx;if(canMove(camera.position.x,camera.position.z+dz))camera.position.z+=dz;targetY=height(Math.round(camera.position.x),Math.round(camera.position.z))+1.7;camera.position.y+=(targetY-camera.position.y)*Math.min(dt*12,1);}
  camera.rotation.set(pitch,yaw,0);renderer.render(scene,camera);
