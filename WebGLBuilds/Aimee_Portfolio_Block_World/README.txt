@@ -1,1 +1,1 @@
-Replace world.js and index.html in your existing portfolio folder. Keep all other files. Adds 20 colorful animated butterflies with varied flight targets and flapping wings. Portfolio content, videos, rounded text panels and movement controls remain unchanged.
+Replace index.html and world.js. Butterflies now occupy separate areas across the terrain. Left/right arrows rotate; up/down move forward/back. A/D sidestep. Other files unchanged.

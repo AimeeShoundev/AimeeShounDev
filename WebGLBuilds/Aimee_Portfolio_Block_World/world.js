@@ -36,9 +36,9 @@ const butterflySpotMaterial=new THREE.MeshBasicMaterial({color:0xfff7db,side:THR
 const butterflyColors=[0xf4a746,0x66c6ec,0xe899c6,0xbca0f2,0xffdf76,0xf57c64];
 const butterflies=[];
 function chooseButterflyTarget(b){
- const angle=rnd()*Math.PI*2, radius=3+rnd()*17;
- const x=THREE.MathUtils.clamp(camera.position.x+Math.cos(angle)*radius,-40,40);
- const z=THREE.MathUtils.clamp(camera.position.z+Math.sin(angle)*radius,-40,40);
+ const angle=rnd()*Math.PI*2, radius=2+rnd()*6;
+ const x=THREE.MathUtils.clamp(b.homeX+Math.cos(angle)*radius,-40,40);
+ const z=THREE.MathUtils.clamp(b.homeZ+Math.sin(angle)*radius,-40,40);
  b.target.set(x,height(Math.round(x),Math.round(z))+1.5+rnd()*3.5,z);
  b.nextTarget=3+rnd()*6;
 }
@@ -58,17 +58,17 @@ for(let i=0;i<20;i++){
  }
  const body=new THREE.Mesh(butterflyBodyGeometry,butterflyBodyMaterial);body.rotation.x=Math.PI/2;group.add(body);
  group.scale.setScalar(.55+rnd()*.4);
- const x=(rnd()-.5)*24,z=camera.position.z-4-rnd()*18;
+ const x=-36+(i%5)*18+(rnd()-.5)*5,z=-33+Math.floor(i/5)*22+(rnd()-.5)*5;
  group.position.set(x,height(Math.round(x),Math.round(z))+2+rnd()*3,z);
  scene.add(group);
- const b={group,hinges,target:new THREE.Vector3(),nextTarget:0,phase:rnd()*Math.PI*2,speed:1.2+rnd()*1.5,baseY:group.position.y};
+ const b={homeX:x,homeZ:z,group,hinges,target:new THREE.Vector3(),nextTarget:0,phase:rnd()*Math.PI*2,speed:1.2+rnd()*1.5,baseY:group.position.y};
  chooseButterflyTarget(b);butterflies.push(b);
 }
 const butterflyReducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function updateButterflies(dt,time){
  for(const b of butterflies){
   b.nextTarget-=dt;
-  if(b.nextTarget<=0||b.group.position.distanceTo(b.target)<1||b.group.position.distanceTo(camera.position)>32)chooseButterflyTarget(b);
+  if(b.nextTarget<=0||b.group.position.distanceTo(b.target)<1)chooseButterflyTarget(b);
   const direction=b.target.clone().sub(b.group.position),distance=direction.length();
   if(distance>.05){direction.normalize();b.group.position.addScaledVector(direction,Math.min(distance,b.speed*dt*(butterflyReducedMotion?.4:1)));const heading=Math.atan2(direction.x,direction.z);b.group.rotation.y+=Math.atan2(Math.sin(heading-b.group.rotation.y),Math.cos(heading-b.group.rotation.y))*Math.min(dt*3,1);}
   b.group.rotation.z=Math.sin(time*1.4+b.phase)*.12;
@@ -106,8 +106,8 @@ document.getElementById('worldStop').addEventListener('click',stopMovement);
 function canMove(x,z){return Math.abs(x)<45&&Math.abs(z)<45&&Math.abs(height(Math.round(x),Math.round(z))-height(Math.round(camera.position.x),Math.round(camera.position.z)))<=1&&!trees.some(t=>Math.abs(t[0]-x)<.7&&Math.abs(t[1]-z)<.7);}
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;if(!document.hidden)updateButterflies(dt,now/1000);for(const [key,expiry] of keyExpiry)if(now>expiry){keys.delete(key);keyExpiry.delete(key);}
 if(blocked()){stopMovement();renderer.render(scene,camera);return;}
- if(active&&keys.size>0){let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));let side=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));yaw+=(Number(keys.has('KeyQ'))-Number(keys.has('KeyE')))*dt*1.5;const len=Math.hypot(forward,side)||1;forward/=len;side/=len;const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*dt*4,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*dt*4;if(canMove(camera.position.x+dx,camera.position.z))camera.position.x+=dx;if(canMove(camera.position.x,camera.position.z+dz))camera.position.z+=dz;targetY=height(Math.round(camera.position.x),Math.round(camera.position.z))+1.7;camera.position.y+=(targetY-camera.position.y)*Math.min(dt*12,1);}
+ if(active&&keys.size>0){let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));let side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));yaw+=(Number(keys.has('KeyQ')||keys.has('ArrowLeft'))-Number(keys.has('KeyE')||keys.has('ArrowRight')))*dt*1.5;const len=Math.hypot(forward,side)||1;forward/=len;side/=len;const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*dt*4,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*dt*4;if(canMove(camera.position.x+dx,camera.position.z))camera.position.x+=dx;if(canMove(camera.position.x,camera.position.z+dz))camera.position.z+=dz;targetY=height(Math.round(camera.position.x),Math.round(camera.position.z))+1.7;camera.position.y+=(targetY-camera.position.y)*Math.min(dt*12,1);}
  camera.rotation.set(pitch,yaw,0);renderer.render(scene,camera);
 }
-requestAnimationFrame(frame);status.textContent='Hold WASD / arrows to walk · Release to stop · Q / E to turn · Scroll to browse';window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+requestAnimationFrame(frame);status.textContent='W/S or ↑/↓: walk · ←/→ or Q/E: turn · A/D: sidestep · Release to stop';window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 }catch(error){host.hidden=true;status.textContent='3D background unavailable on this device.';}
