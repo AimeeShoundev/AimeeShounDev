@@ -819,7 +819,8 @@ const projects = [
     ],
     "image": "https://img.youtube.com/vi/HkSuaNHNdr0/maxresdefault.jpg",
     "webgl": false,
-    "videoFile": "./assets/videos/thermo-fisher-vr.mp4"
+    "videoFile": "./assets/videos/thermo-fisher-vr.mp4",
+    "video": "https://www.youtube.com/embed/HkSuaNHNdr0?rel=0&start=149"
   },
   {
     "title": "HVAC Career Exploration Simulation",
@@ -1153,8 +1154,9 @@ function openProjectModal(project) {
   modalVideo.removeAttribute("src");
   if (project.videoFile) {
     watchLink.href = project.videoFile;
-  } else if (project.video) {
-    watchLink.href = watchUrl(project.video);
+  }
+  if (project.video) {
+    if (!project.videoFile) watchLink.href = watchUrl(project.video);
     if (canEmbed) {
       const embedUrl = new URL(project.video);
       embedUrl.searchParams.set("origin", window.location.origin);
@@ -1163,9 +1165,57 @@ function openProjectModal(project) {
       modalVideo.title = `${project.title} — project demonstration`;
       modalVideo.src = embedUrl.href;
     }
-  } else {
+  } else if (!project.videoFile) {
     watchLink.removeAttribute("href");
   }
+  let videoGallery = document.getElementById("modalVideoGallery");
+  if (!videoGallery) {
+    videoGallery = document.createElement("section");
+    videoGallery.id = "modalVideoGallery";
+    videoGallery.className = "modal-video-gallery";
+    const originalCard = document.createElement("section");
+    originalCard.id = "modalOriginalCard";
+    const originalHeading = document.createElement("h3");
+    originalHeading.textContent = "Original project video";
+    const originalLink = document.createElement("a");
+    originalLink.id = "modalOriginalLink";
+    originalLink.textContent = "Watch original on YouTube";
+    originalLink.target = "_blank";
+    originalLink.rel = "noopener noreferrer";
+    const originalPreview = document.createElement("a");
+    originalPreview.id = "modalOriginalPreview";
+    originalPreview.target = "_blank";
+    originalPreview.rel = "noopener noreferrer";
+    originalPreview.innerHTML = '<img alt="Play the original Thermo Fisher project video on YouTube"><span>Play original on YouTube</span>';
+    originalCard.append(originalHeading, videoContainer, originalPreview, originalLink);
+    const demoCard = document.createElement("section");
+    demoCard.id = "modalDemoCard";
+    const demoHeading = document.createElement("h3");
+    demoHeading.textContent = "Portfolio demo";
+    demoCard.append(demoHeading, localVideo);
+    videoGallery.append(originalCard, demoCard);
+    projectModal.append(videoGallery);
+  }
+  const showBoth = Boolean(project.video && project.videoFile);
+  videoGallery.classList.toggle("has-both-videos", showBoth);
+  videoGallery.hidden = !hasVideo;
+  document.getElementById("modalOriginalCard").hidden = !project.video;
+  document.getElementById("modalDemoCard").hidden = !project.videoFile;
+  const originalLink = document.getElementById("modalOriginalLink");
+  const originalPreview = document.getElementById("modalOriginalPreview");
+  originalPreview.hidden = !project.video || canEmbed;
+  if (project.video) {
+    const originalUrl = new URL(watchUrl(project.video));
+    const start = new URL(project.video).searchParams.get("start");
+    if (start) originalUrl.searchParams.set("t", start + "s");
+    originalLink.href = originalUrl.href;
+    originalPreview.href = originalUrl.href;
+    const videoId = new URL(project.video).pathname.split("/").pop();
+    originalPreview.querySelector("img").src = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+  }
+  localVideo.style.cssText = "display:block;width:100%;aspect-ratio:16/9;background:#111";
+  if (showBoth) projectModal.querySelector(".modal-layout").before(videoGallery);
+  else projectModal.append(videoGallery);
   if (!projectModal.open) projectModal.showModal();
   document.body.classList.add("modal-open");
   projectModal.scrollTop = 0;

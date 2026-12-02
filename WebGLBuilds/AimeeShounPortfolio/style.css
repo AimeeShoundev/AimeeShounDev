@@ -384,3 +384,13 @@ h1, h2, h3, p { margin: 0; }
 .demo-video-player iframe { display: block; width: 100%; height: 100%; border: 0; }
 
 .vowspace-video-player { width: 100%; max-width: 800px; aspect-ratio: 16 / 9; }
+
+.modal-video-gallery { display:grid; grid-template-columns:1fr; gap:1.25rem; padding:1.25rem; background:var(--paper); border-bottom:1px solid var(--ink); }
+.modal-video-gallery.has-both-videos { grid-template-columns:1fr; }
+.modal-video-gallery section { min-width:0; }
+.modal-video-gallery h3 { font-size:1.1rem; margin:0 0 .75rem; }
+#modalOriginalLink { display:inline-block; margin-top:.6rem; text-decoration:underline; }
+#modalOriginalPreview { display:block; }
+#modalOriginalPreview img { width:100%; aspect-ratio:16/9; object-fit:cover; }
+#modalOriginalPreview span { display:block; padding:.5rem; background:var(--ink); color:var(--paper); }
+@media(max-width:650px) { .modal-video-gallery.has-both-videos { grid-template-columns:1fr; } }
