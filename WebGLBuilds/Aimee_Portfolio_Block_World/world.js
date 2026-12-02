@@ -77,6 +77,47 @@ function updateButterflies(dt,time){
  }
 }
 
+// Animals load independently so a model error cannot interrupt the world.
+const worldAnimals=[];
+const animalPonds=[{x:-15,z:17},{x:25,z:-24}];
+for(const pond of animalPonds){
+ pond.y=0;for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++)pond.y=Math.max(pond.y,height(pond.x+x,pond.z+z));pond.y+=.14;
+ const rim=new THREE.Mesh(new THREE.BoxGeometry(9,.25,8),new THREE.MeshLambertMaterial({color:0x9b9274}));rim.position.set(pond.x,pond.y-.08,pond.z);scene.add(rim);
+ const water=new THREE.Mesh(new THREE.BoxGeometry(8,.14,7),new THREE.MeshPhongMaterial({color:0x349fc1,transparent:true,opacity:.7,shininess:75}));water.position.set(pond.x,pond.y+.06,pond.z);scene.add(water);
+}
+function animalTarget(a){a.timer=3+rnd()*6;if(a.aquatic){const angle=rnd()*Math.PI*2;a.target.set(a.pond.x+Math.cos(angle)*2.5,a.pond.y+.3,a.pond.z+Math.sin(angle)*2);return;}for(let attempt=0;attempt<16;attempt++){const x=THREE.MathUtils.clamp(a.homeX+(rnd()-.5)*14,-41,41),z=THREE.MathUtils.clamp(a.homeZ+(rnd()-.5)*14,-41,41);if(trees.some(t=>Math.hypot(t[0]-x,t[1]-z)<1.5)||animalPonds.some(p=>Math.abs(p.x-x)<5&&Math.abs(p.z-z)<5))continue;a.target.set(x,height(Math.round(x),Math.round(z)),z);return;}a.target.copy(a.group.position);}
+function updateWorldAnimals(dt,time){for(const a of worldAnimals){a.timer-=dt;const dx=a.target.x-a.group.position.x,dz=a.target.z-a.group.position.z,dist=Math.hypot(dx,dz);if(a.timer<=0||dist<.5){animalTarget(a);continue;}let moving=a.timer>1.2;const step=Math.min(dist,a.speed*dt);if(moving){const x=a.group.position.x+dx/dist*step,z=a.group.position.z+dz/dist*step;const oldH=height(Math.round(a.group.position.x),Math.round(a.group.position.z)),newH=height(Math.round(x),Math.round(z));if(!a.aquatic&&!a.flying&&(Math.abs(newH-oldH)>1||trees.some(t=>Math.hypot(t[0]-x,t[1]-z)<.9))){animalTarget(a);continue;}a.group.position.x=x;a.group.position.z=z;const yaw=Math.atan2(dx,dz);a.group.rotation.y+=Math.atan2(Math.sin(yaw-a.group.rotation.y),Math.cos(yaw-a.group.rotation.y))*Math.min(dt*4,1);}
+ const gait=time*a.speed*6+a.phase;
+ let ground=height(Math.round(a.group.position.x),Math.round(a.group.position.z));if(a.aquatic)ground=a.pond.y+.23;else if(a.flying)ground+=3+Math.sin(time*.8+a.phase)*.5;
+ const bob=a.hopping&&moving?Math.max(0,Math.sin(gait))*.35:Math.abs(Math.sin(gait))*(moving?.045:0);
+ a.group.position.y+=(ground+bob-a.group.position.y)*Math.min(dt*10,1);
+ a.model.rotation.z=moving?Math.sin(gait)*.055:Math.sin(time+a.phase)*.012;
+ a.model.rotation.x=a.aquatic?Math.sin(time*2+a.phase)*.045:0;
+ }}
+async function loadWorldAnimals(){
+ try{
+ const {GLTFLoader}=await import('./vendor/GLTFLoader.js');
+ const gltf=await new GLTFLoader().loadAsync('./assets/world/voxel-animals.glb');gltf.scene.updateMatrixWorld(true);
+ const meshes=[];gltf.scene.traverse(n=>{if(n.isMesh)meshes.push(n);});
+ const waterNames=/fish|octopus|crab/i;
+ for(let i=0;i<meshes.length;i++){
+ const source=meshes[i],name=source.name,geometry=source.geometry.clone();geometry.applyMatrix4(source.matrixWorld);geometry.computeBoundingBox();const box=geometry.boundingBox,size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
+ geometry.translate(-center.x,-box.min.y,-center.z);
+ const aquatic=waterNames.test(name),flying=/bee|owl/i.test(name),hopping=/rabbit|frog/i.test(name);
+ const desired=/giraffe/i.test(name)?2.8:/hippo|bear|bull|camel|llama|zebra/i.test(name)?1.6:/mouse|rodent|snail|bee/i.test(name)?.45:1;
+ const factor=desired/Math.max(size.y,.01);geometry.scale(factor,factor,factor);
+ const model=new THREE.Mesh(geometry,source.material),group=new THREE.Group();group.add(model);
+ // Cover the terrain with separate home areas, including animals near the arrival path.
+ let x=-33+(i%6)*13+(rnd()-.5)*4,z=-30+Math.floor(i/6)*13+(rnd()-.5)*4;
+ if(i<3){x=[-5,5,-7][i];z=[4,-2,-8][i];}
+ const pond=animalPonds[i%animalPonds.length];if(aquatic){x=pond.x+(rnd()-.5)*4;z=pond.z+(rnd()-.5)*3;}
+ group.position.set(x,aquatic?pond.y+.23:height(Math.round(x),Math.round(z))+(flying?3:0),z);scene.add(group);
+ const a={name,group,model,homeX:x,homeZ:z,aquatic,flying,hopping,pond,target:new THREE.Vector3(),timer:0,phase:rnd()*7,speed:/snail|turtle/i.test(name)?.18:aquatic?.55:.45+rnd()*.55};animalTarget(a);worldAnimals.push(a);
+ }
+ }catch(error){console.warn('Animal models could not load. The portfolio world is still available.',error);}
+}
+loadWorldAnimals();
+
 const panel=document.getElementById('worldControls');
 function typing(e){return e.target.closest?.('input,textarea,select,[contenteditable="true"]');}
 const movementCodes=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyE'];
@@ -104,7 +145,7 @@ for(const btn of panel.querySelectorAll('[data-world-key]')){
 }
 document.getElementById('worldStop').addEventListener('click',stopMovement);
 function canMove(x,z){return Math.abs(x)<45&&Math.abs(z)<45&&Math.abs(height(Math.round(x),Math.round(z))-height(Math.round(camera.position.x),Math.round(camera.position.z)))<=1&&!trees.some(t=>Math.abs(t[0]-x)<.7&&Math.abs(t[1]-z)<.7);}
-function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;if(!document.hidden)updateButterflies(dt,now/1000);for(const [key,expiry] of keyExpiry)if(now>expiry){keys.delete(key);keyExpiry.delete(key);}
+function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;if(!document.hidden){updateButterflies(dt,now/1000);updateWorldAnimals(dt,now/1000);}for(const [key,expiry] of keyExpiry)if(now>expiry){keys.delete(key);keyExpiry.delete(key);}
 if(blocked()){stopMovement();renderer.render(scene,camera);return;}
  if(active&&keys.size>0){let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));let side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));yaw+=(Number(keys.has('KeyQ')||keys.has('ArrowLeft'))-Number(keys.has('KeyE')||keys.has('ArrowRight')))*dt*1.5;const len=Math.hypot(forward,side)||1;forward/=len;side/=len;const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*dt*4,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*dt*4;if(canMove(camera.position.x+dx,camera.position.z))camera.position.x+=dx;if(canMove(camera.position.x,camera.position.z+dz))camera.position.z+=dz;targetY=height(Math.round(camera.position.x),Math.round(camera.position.z))+1.7;camera.position.y+=(targetY-camera.position.y)*Math.min(dt*12,1);}
  camera.rotation.set(pitch,yaw,0);renderer.render(scene,camera);
