@@ -818,8 +818,8 @@ const projects = [
       "Simulation"
     ],
     "image": "https://img.youtube.com/vi/HkSuaNHNdr0/maxresdefault.jpg",
-    "video": "https://www.youtube.com/embed/HkSuaNHNdr0?rel=0",
-    "webgl": false
+    "webgl": false,
+    "videoFile": "./assets/videos/thermo-fisher-vr.mp4"
   },
   {
     "title": "HVAC Career Exploration Simulation",
@@ -851,6 +851,50 @@ const projects = [
     ],
     "image": "./assets/projects/herder-murder.jpg",
     "webgl": false
+  },
+  {
+    "title": "Unreal Engine VR Interaction & Physics",
+    "collection": "Personal Projects",
+    "category": "xr",
+    "type": "Unreal Engine VR demo",
+    "description": "VR interaction, physics, modeled props and textured environments.",
+    "contribution": "VR interaction, physics, 3D modeling and texturing in Unreal Engine.",
+    "tags": [
+      "Unreal Engine",
+      "VR",
+      "Physics",
+      "3D Modeling",
+      "Texturing"
+    ],
+    "videoFile": "./assets/videos/unreal-vr-skills.mp4"
+  },
+  {
+    "title": "Accurate Angel Paddle Ball AR",
+    "collection": "Personal Projects",
+    "category": "xr",
+    "type": "AR game demo",
+    "description": "An augmented reality paddle-ball gameplay demonstration.",
+    "contribution": "AR gameplay and interactive experience development.",
+    "tags": [
+      "AR",
+      "Gameplay",
+      "Interactive 3D"
+    ],
+    "videoFile": "./assets/videos/accurate-angel-paddle-ball.mp4"
+  },
+  {
+    "title": "Unwelcome Visitors",
+    "collection": "Personal Projects",
+    "category": "xr",
+    "type": "VR game demo",
+    "description": "A VR game featuring first-person combat, teleport movement, enemy encounters and scoring.",
+    "contribution": "VR game development in Unreal Engine.",
+    "tags": [
+      "Unreal Engine",
+      "VR",
+      "Gameplay"
+    ],
+    "videoFile": "./assets/videos/unwelcome-visitors-vr.mp4"
   }
 ];
 
@@ -933,11 +977,11 @@ function createProjectRow(project) {
   const row = document.createElement("button");
   row.type = "button";
   row.className = "project-row";
-  row.setAttribute("aria-label", `Open project: ${project.title}${project.video ? ", video available" : ""}`);
+  row.setAttribute("aria-label", `Open project: ${project.title}${(project.video || project.videoFile) ? ", video available" : ""}`);
   const name = document.createElement("span");
   const titleLine = span("project-title-line", "");
   titleLine.append(span("project-name", project.title));
-  if (project.video) {
+  if (project.video || project.videoFile) {
     const badge = span("project-video-badge", "");
     const playIcon = span("", "▶");
     playIcon.setAttribute("aria-hidden", "true");
@@ -946,7 +990,7 @@ function createProjectRow(project) {
   }
   name.append(titleLine);
   name.append(span("project-collection", project.collection));
-  if (!project.video) name.append(span("project-collection", "Demo unavailable due to an NDA."));
+  if (!project.video && !project.videoFile) name.append(span("project-collection", "Demo unavailable due to an NDA."));
   row.append(span("project-file", fileNumber(project)), name,
     span("project-type", project.type), span("project-open", "Open ↗"));
   row.addEventListener("click", () => openProjectModal(project));
@@ -1076,20 +1120,40 @@ function openProjectModal(project) {
 
   const videoContainer = document.getElementById("modalVideoContainer");
   const watchLink = document.getElementById("modalWatchLink");
-  const hasVideo = Boolean(project.video);
+  const hasVideo = Boolean(project.video || project.videoFile);
+  let localVideo = document.getElementById("modalLocalVideo");
+  if (!localVideo) {
+    localVideo = document.createElement("video");
+    localVideo.id = "modalLocalVideo";
+    localVideo.controls = true;
+    localVideo.playsInline = true;
+    localVideo.preload = "metadata";
+    localVideo.style.cssText = "display:block;width:100%;max-height:70vh;background:#111";
+    videoContainer.after(localVideo);
+  }
+  localVideo.pause();
+  localVideo.removeAttribute("src");
+  localVideo.load();
+  localVideo.hidden = !project.videoFile;
+  if (project.videoFile) localVideo.src = project.videoFile;
+  watchLink.textContent = project.videoFile ? "Open video" : "Watch on YouTube";
   // Local files cannot provide the HTTP referrer required by YouTube embeds.
   const canEmbed = /^https?:$/.test(window.location.protocol) && window.origin !== "null";
   const videoNote = document.getElementById("modalVideoNote");
-  videoContainer.hidden = !hasVideo || !canEmbed;
+  videoContainer.hidden = !project.video || !canEmbed;
   watchLink.hidden = !hasVideo;
   videoNote.hidden = false;
   videoNote.textContent = !hasVideo
     ? "Demo unavailable due to an NDA."
+    : project.videoFile
+    ? "Use the player controls to watch this demonstration."
     : canEmbed
     ? "Player unavailable? Choose Watch on YouTube above."
     : "To watch this project, choose Watch on YouTube above.";
   modalVideo.removeAttribute("src");
-  if (hasVideo) {
+  if (project.videoFile) {
+    watchLink.href = project.videoFile;
+  } else if (project.video) {
     watchLink.href = watchUrl(project.video);
     if (canEmbed) {
       const embedUrl = new URL(project.video);
@@ -1116,6 +1180,12 @@ document.getElementById("modalClose").addEventListener("click", closeProjectModa
 document.getElementById("modalDoneButton").addEventListener("click", closeProjectModal);
 projectModal.addEventListener("close", () => {
   imageRequest++;
+  const localVideo = document.getElementById("modalLocalVideo");
+  if (localVideo) {
+    localVideo.pause();
+    localVideo.removeAttribute("src");
+    localVideo.load();
+  }
   modalVideo.removeAttribute("src");
   modalImage.removeAttribute("src");
   document.body.classList.remove("modal-open");
