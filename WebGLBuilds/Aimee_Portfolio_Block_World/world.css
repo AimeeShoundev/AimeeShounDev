@@ -11,3 +11,33 @@ main>.demos-section,main>.contact-section{text-shadow:0 1px 3px #000,0 0 6px #00
 .world-touch{display:none;justify-content:center;gap:6px;margin-top:8px}.world-touch button{background:#f6f6ef;color:#20221f;border:1px solid #aaa;min-width:44px;min-height:44px;padding:6px 10px;touch-action:none}
 @media(pointer:coarse){.world-touch{display:flex;flex-wrap:wrap}body{padding-bottom:155px}#worldControls{font-size:14px;padding:9px}}
 @media print{#portfolioWorld,#worldControls{display:none}body{background:#fff}}
+
+/* Solid surfaces behind content only; the world remains clear in the gaps. */
+.site-header,main>section,main>.demos-section,main>.contact-section{text-shadow:none}
+.site-header .brand,.site-nav,.menu-button,
+.hero-title-block,.hero-aside,.edition-line,.hero-footer,
+.section-heading,.section-title,.about-copy,.about-layout>h2,
+.experience-entry,.skill-row,.archive-tools,.archive-group,.archive-footnote,
+.recommendation,.profile-intro-heading,.side-caption,.no-script{
+ background:#f6f6ef;color:#20221f;text-shadow:none;
+ box-shadow:0 3px 14px #0002;
+}
+.recommendation{background:#f6f6ef;border:1px solid #c5c7bd;border-top:5px solid #f64b24;box-shadow:0 6px 22px #0003}
+.recommendation-role,.recommendation-meta{color:#484c43}
+.hero-title-block,.about-copy,.about-layout>h2{padding:clamp(1rem,2vw,2rem)}
+.hero-aside,.edition-line,.hero-footer,.profile-intro-heading{padding:.7rem 1rem}
+.section-heading{padding:.9rem 1rem;margin-bottom:2rem}
+.section-title{width:fit-content;max-width:100%;padding:.75rem 1rem}
+.experience-entry,.skill-row{padding:1.5rem 1.2rem}
+.archive-footnote,.no-script{padding:.75rem 1rem}
+.site-header .brand,.site-nav{padding:.5rem .75rem}
+.demo-row,.demo-video,.demos-intro,.contact-section>h2,.contact-section>.contact-email,.contact-section>p,.contact-section>.footer-line{
+ background:#20221f;color:#f6f6ef;text-shadow:none;box-shadow:0 4px 16px #0002;
+}
+.demo-row,.demo-video{padding:1.4rem 1rem}.demo-row:hover{padding-left:1.3rem;padding-right:1rem;background:#30342c}
+.demos-intro{padding:1.3rem;align-self:start}
+.contact-section>h2,.contact-section>.contact-email,.contact-section>p,.contact-section>.footer-line{padding:1rem;max-width:100%;overflow-wrap:anywhere}
+.contact-section>h2,.contact-section>.contact-email,.contact-section>p{width:fit-content}
+.contact-section>.section-heading{color:#20221f}
+.feature-panel,.feature-screen,.project-modal,.recommendation,.archive-group,.dev-section{text-shadow:none}
+@media(max-width:650px){.site-nav{box-shadow:none}.experience-entry,.skill-row{padding:1rem}.hero-title-block,.about-copy{padding:1rem}}
