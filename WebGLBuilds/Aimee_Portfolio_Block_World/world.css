@@ -41,3 +41,37 @@ main>.demos-section,main>.contact-section{text-shadow:0 1px 3px #000,0 0 6px #00
 .contact-section>.section-heading{color:#20221f}
 .feature-panel,.feature-screen,.project-modal,.recommendation,.archive-group,.dev-section{text-shadow:none}
 @media(max-width:650px){.site-nav{box-shadow:none}.experience-entry,.skill-row{padding:1rem}.hero-title-block,.about-copy{padding:1rem}}
+
+/* Rounded, calm content surfaces over the interactive world. */
+:root{--world-card-radius:20px;--world-card-shadow:0 8px 28px rgba(10,30,20,.16);--world-card-border:1px solid rgba(25,45,32,.15)}
+.site-header .brand,.site-nav,.hero-title-block,.hero-aside,.edition-line,.hero-footer,
+.section-heading,.section-title,.about-copy,.about-layout>h2,.experience-entry,.skill-row,
+.archive-tools,.archive-group,.archive-footnote,.recommendation,.profile-intro-heading,
+.demos-intro,.demo-row,.demo-video,.dev-section,.no-script{
+ border-radius:var(--world-card-radius);box-shadow:var(--world-card-shadow);border:var(--world-card-border);
+}
+.site-header .brand,.site-nav,.edition-line,.hero-footer,.hero-aside,.section-heading{border-radius:14px}
+.site-header{border-bottom:0;gap:1.25rem}
+.site-header .brand{padding:.75rem 1rem}.site-nav{padding:.6rem .8rem;gap:clamp(.6rem,1.5vw,1.6rem)}
+.brand-mark{border-radius:10px;border:0}.site-nav a{border-radius:9px;padding:.6rem .7rem;border-bottom:0}.site-nav a:hover{background:#e8ece3}
+.site-nav .nav-resume{border-radius:10px;border:0;background:#d84826;color:white}.site-nav .nav-resume:hover{background:#b93719}
+.hero-title-block{padding:clamp(1.4rem,3vw,2.6rem)}
+.hero h1{font-size:clamp(5rem,11.5vw,11rem)}
+.profile-intro-video{border-bottom:0}.profile-intro-heading{padding:1rem 1.4rem;margin-bottom:1.25rem}
+.profile-intro-player{border:0;border-radius:22px;overflow:hidden;box-shadow:0 12px 36px #10231b40}.profile-intro-player iframe{border-radius:inherit}
+.hero-footer,.edition-line{padding:.85rem 1.2rem}.hero-aside{padding:1rem 1.2rem}
+.section-heading{padding:1rem 1.2rem}.section-title{padding:1rem 1.3rem;line-height:1.08}
+.recommendations-grid{gap:1.5rem}.recommendation{padding:clamp(1.4rem,2.6vw,2.4rem);border-top:4px solid #dc5934}
+.recommendation blockquote{line-height:1.75}.recommendation h3{line-height:1.2}.recommendation-meta{font-size:.9rem}
+.about-copy{line-height:1.75}.experience-entry,.skill-row{margin-bottom:.8rem;border-top:var(--world-card-border)}
+.archive-group{overflow:hidden;margin-bottom:1rem}.archive-group>summary{border-radius:18px}.project-row{border-color:#dde1d5}.project-row:hover{background:#edf0e7}
+.demo-row{margin-bottom:.9rem;padding:1.5rem 1.2rem;border:1px solid #ffffff26}.demo-row:hover{padding-left:1.4rem;padding-right:1.2rem;background:#2c352d}
+.demo-video{margin-bottom:1.5rem;padding:1rem;border:1px solid #ffffff26}.demo-video-player{border-radius:14px;overflow:hidden}
+.feature-panel{border-radius:0 20px 20px 20px;border:1px solid #a7402340;box-shadow:0 10px 30px #10231b38}.feature-screen{border-radius:13px;overflow:hidden;border:0}.folder-tab{border-radius:12px 12px 0 0}.feature-caption{padding:1rem}
+.solid-link,.text-button,.under-hood-button,.menu-button,.filter-button,.reset-filters{border-radius:10px}.tags span{border-radius:7px}.search-field{border-radius:12px;overflow:hidden}
+.project-modal{border-radius:22px;border:1px solid #d3d9ca;box-shadow:0 24px 80px #0007}.modal-topbar{border-radius:20px 20px 0 0}.modal-video-gallery{gap:1.5rem}.modal-video-gallery section{border-radius:14px;overflow:hidden}
+.contact-section>h2,.contact-section>.contact-email,.contact-section>p,.contact-section>.footer-line{border-radius:18px;box-shadow:var(--world-card-shadow)}
+#worldControls{left:16px;right:16px;bottom:12px;border:1px solid #ffffff30;border-top:2px solid #df6c47;border-radius:18px;box-shadow:0 6px 28px #0004;padding:10px 16px;background:#18231f}
+#worldControls strong{font-size:16px}#worldStatus{font-size:14px}.world-touch button{border-radius:9px}
+.skip-link{position:fixed;z-index:100;border-radius:9px}
+@media(max-width:650px){:root{--world-card-radius:15px}.hero h1{font-size:clamp(4.8rem,20vw,7rem)}.site-header{gap:.7rem}.profile-intro-player{border-radius:16px}.section-heading{gap:.8rem;padding:.9rem}.section-note{font-size:.75rem}#worldControls{left:8px;right:8px;bottom:8px;padding:8px 10px;border-radius:13px}#worldControls strong{font-size:14px}#worldStatus{font-size:13px}.contact-email{font-size:clamp(1.1rem,5vw,2rem)}}

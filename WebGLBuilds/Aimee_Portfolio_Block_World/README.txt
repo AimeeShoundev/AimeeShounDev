@@ -1,1 +1,1 @@
-Replace index.html and world.css in your existing portfolio folder. Keep all other files, including world.js, script.js, style.css, vendor/ and assets/. This update adds solid content panels without a page-wide overlay. Movement and project content are unchanged.
+Replace index.html and world.css in your existing portfolio folder. Keep all other files. Rounded content cards, softer shadows, refined spacing and rounded video frames. The world and walking controls remain unchanged.
