@@ -19,16 +19,38 @@ for(const [kind,blocks]of Object.entries(groups)){if(!blocks.length)continue;con
 // A block-built stone arch frames the main walking path.
 const archMat=new THREE.MeshLambertMaterial({color:0x9aaba8});for(const x of [-3,3])for(let y=1;y<7;y++){const b=new THREE.Mesh(geo,archMat);b.position.set(x,y, -15);scene.add(b);}for(let x=-3;x<=3;x++){const b=new THREE.Mesh(geo,archMat);b.position.set(x,7,-15);scene.add(b);}
 const cloudMat=new THREE.MeshBasicMaterial({color:0xffffff});for(let i=0;i<18;i++){const c=new THREE.Mesh(new THREE.BoxGeometry(7+rnd()*8,1.5,3+rnd()*4),cloudMat);c.position.set(rnd()*100-50,19+rnd()*8,rnd()*100-50);scene.add(c);}
-const keys=new Set();let active=true,yaw=0,pitch=-.08,last=performance.now(),targetY=3;camera.position.set(0,3,10);
+const keys=new Set(), keyExpiry=new Map(), touchKeys=new Set();let active=true,yaw=0,pitch=-.08,last=performance.now(),targetY=3;camera.position.set(0,3,10);
 const panel=document.getElementById('worldControls');
 function typing(e){return e.target.closest?.('input,textarea,select,[contenteditable="true"]');}
-window.addEventListener('keydown',e=>{if(typing(e)||!active||e.ctrlKey||e.metaKey||e.altKey)return;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyE'].includes(e.code)){keys.add(e.code);e.preventDefault();}});
-window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>{keys.clear();last=performance.now();});
-for(const btn of panel.querySelectorAll('[data-world-key]')){const key=btn.dataset.worldKey;btn.onpointerdown=e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);keys.add(key);};for(const evt of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(evt,()=>keys.delete(key));}
+const movementCodes=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyE'];
+function stopMovement(){keys.clear();keyExpiry.clear();touchKeys.clear();}
+function blocked(){return document.hidden||!document.hasFocus()||Boolean(document.querySelector('dialog[open]'))||document.activeElement?.matches('input,textarea,select,[contenteditable="true"],iframe');}
+window.addEventListener('keydown',e=>{
+ if(e.code==='Escape'){stopMovement();return;}
+ if(typing(e)||blocked()||e.ctrlKey||e.metaKey||e.altKey){stopMovement();return;}
+ if(movementCodes.includes(e.code)){
+  keys.add(e.code);keyExpiry.set(e.code,performance.now()+(e.repeat?350:900));e.preventDefault();
+ }
+},true);
+window.addEventListener('keyup',e=>{keys.delete(e.code);keyExpiry.delete(e.code);},true);
+window.addEventListener('blur',stopMovement);
+window.addEventListener('pagehide',stopMovement);
+document.addEventListener('visibilitychange',()=>{stopMovement();last=performance.now();});
+document.addEventListener('focusin',stopMovement,true);
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('[data-world-key]'))stopMovement();},true);
+for(const event of ['pointerup','pointercancel','touchend','touchcancel'])window.addEventListener(event,()=>{for(const key of touchKeys)keys.delete(key);touchKeys.clear();},true);
+new MutationObserver(()=>{if(document.querySelector('dialog[open]'))stopMovement();}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+for(const btn of panel.querySelectorAll('[data-world-key]')){
+ const key=btn.dataset.worldKey;
+ btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);keys.add(key);touchKeys.add(key);});
+ for(const evt of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(evt,()=>{keys.delete(key);touchKeys.delete(key);});
+}
+document.getElementById('worldStop').addEventListener('click',stopMovement);
 function canMove(x,z){return Math.abs(x)<45&&Math.abs(z)<45&&Math.abs(height(Math.round(x),Math.round(z))-height(Math.round(camera.position.x),Math.round(camera.position.z)))<=1&&!trees.some(t=>Math.abs(t[0]-x)<.7&&Math.abs(t[1]-z)<.7);}
-function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;if(document.hidden)return;
- if(active&&!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]')){let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));let side=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));yaw+=(Number(keys.has('KeyQ'))-Number(keys.has('KeyE')))*dt*1.5;const len=Math.hypot(forward,side)||1;forward/=len;side/=len;const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*dt*4,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*dt*4;if(canMove(camera.position.x+dx,camera.position.z))camera.position.x+=dx;if(canMove(camera.position.x,camera.position.z+dz))camera.position.z+=dz;targetY=height(Math.round(camera.position.x),Math.round(camera.position.z))+1.7;camera.position.y+=(targetY-camera.position.y)*Math.min(dt*12,1);}
+function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;for(const [key,expiry] of keyExpiry)if(now>expiry){keys.delete(key);keyExpiry.delete(key);}
+if(blocked()){stopMovement();renderer.render(scene,camera);return;}
+ if(active&&keys.size>0){let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));let side=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));yaw+=(Number(keys.has('KeyQ'))-Number(keys.has('KeyE')))*dt*1.5;const len=Math.hypot(forward,side)||1;forward/=len;side/=len;const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*dt*4,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*dt*4;if(canMove(camera.position.x+dx,camera.position.z))camera.position.x+=dx;if(canMove(camera.position.x,camera.position.z+dz))camera.position.z+=dz;targetY=height(Math.round(camera.position.x),Math.round(camera.position.z))+1.7;camera.position.y+=(targetY-camera.position.y)*Math.min(dt*12,1);}
  camera.rotation.set(pitch,yaw,0);renderer.render(scene,camera);
 }
-requestAnimationFrame(frame);status.textContent='WASD or arrow keys: walk · Q / E: turn · Scroll to browse — keep walking while you view the page';window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+requestAnimationFrame(frame);status.textContent='Hold WASD / arrows to walk · Release to stop · Q / E to turn · Scroll to browse';window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 }catch(error){host.hidden=true;status.textContent='3D background unavailable on this device.';}

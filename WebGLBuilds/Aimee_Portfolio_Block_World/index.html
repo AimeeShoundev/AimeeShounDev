@@ -13,8 +13,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="./style.css?v=thermo-videos-stacked">
-  <script src="./script.js?v=thermo-videos-stacked" defer></script>
+  <link rel="stylesheet" href="./style.css?v=complete-controls-fix">
+  <script src="./script.js?v=complete-controls-fix" defer></script>
 
   <style>
     .profile-intro-video {
@@ -55,12 +55,99 @@
       border: 0;
     }
   </style>
-<link rel="stylesheet" href="./world.css?v=rounded-calm-cards">
-<script type="module" src="./world.js?v=clear-world"></script>
+<link rel="stylesheet" href="./world.css?v=complete-controls-fix">
+<script type="module" src="./world.js?v=complete-controls-fix"></script>
+<style id="portfolio-readable-rounded">
+#portfolioWorld{position:fixed;inset:0;z-index:0;background:linear-gradient(#9ed9ee,#b9dca0);pointer-events:none}#portfolioWorld canvas{display:block;width:100%;height:100%}
+body{background:transparent;padding-bottom:86px}
+.site-header,main,.skip-link{position:relative;z-index:1}
+.site-header,main>section,main>.demos-section,main>.contact-section{background:transparent!important;backdrop-filter:none!important}
+.site-header,main>section{ text-shadow:0 1px 2px #fff,0 0 6px #fff9; }
+main>.demos-section,main>.contact-section{text-shadow:0 1px 3px #000,0 0 6px #000a}
+.feature-panel,.feature-screen,.project-modal,.recommendation,.archive-group,.dev-section{ text-shadow:none; }
+.project-modal{z-index:10}
+#worldControls{position:fixed;bottom:0;left:0;right:0;z-index:20;padding:13px 20px;background:#18231f;color:#fff;border-top:2px solid #f64b24;text-align:center;font:16px/1.5 Arial,sans-serif;box-shadow:0 -3px 12px #0003}
+#worldControls strong{display:block;color:#ffb58c;font-size:17px}#worldStatus{display:block}
+.world-touch{display:none;justify-content:center;gap:6px;margin-top:8px}.world-touch button{background:#f6f6ef;color:#20221f;border:1px solid #aaa;min-width:44px;min-height:44px;padding:6px 10px;touch-action:none}
+@media(pointer:coarse){.world-touch{display:flex;flex-wrap:wrap}body{padding-bottom:155px}#worldControls{font-size:14px;padding:9px}}
+@media print{#portfolioWorld,#worldControls{display:none}body{background:#fff}}
+
+/* Solid surfaces behind content only; the world remains clear in the gaps. */
+.site-header,main>section,main>.demos-section,main>.contact-section{text-shadow:none}
+.site-header .brand,.site-nav,.menu-button,
+.hero-title-block,.hero-aside,.edition-line,.hero-footer,
+.section-heading,.section-title,.about-copy,.about-layout>h2,
+.experience-entry,.skill-row,.archive-tools,.archive-group,.archive-footnote,
+.recommendation,.profile-intro-heading,.side-caption,.no-script{
+ background:#f6f6ef;color:#20221f;text-shadow:none;
+ box-shadow:0 3px 14px #0002;
+}
+.recommendation{background:#f6f6ef;border:1px solid #c5c7bd;border-top:5px solid #f64b24;box-shadow:0 6px 22px #0003}
+.recommendation-role,.recommendation-meta{color:#484c43}
+.hero-title-block,.about-copy,.about-layout>h2{padding:clamp(1rem,2vw,2rem)}
+.hero-aside,.edition-line,.hero-footer,.profile-intro-heading{padding:.7rem 1rem}
+.section-heading{padding:.9rem 1rem;margin-bottom:2rem}
+.section-title{width:fit-content;max-width:100%;padding:.75rem 1rem}
+.experience-entry,.skill-row{padding:1.5rem 1.2rem}
+.archive-footnote,.no-script{padding:.75rem 1rem}
+.site-header .brand,.site-nav{padding:.5rem .75rem}
+.demo-row,.demo-video,.demos-intro,.contact-section>h2,.contact-section>.contact-email,.contact-section>p,.contact-section>.footer-line{
+ background:#20221f;color:#f6f6ef;text-shadow:none;box-shadow:0 4px 16px #0002;
+}
+.demo-row,.demo-video{padding:1.4rem 1rem}.demo-row:hover{padding-left:1.3rem;padding-right:1rem;background:#30342c}
+.demos-intro{padding:1.3rem;align-self:start}
+.contact-section>h2,.contact-section>.contact-email,.contact-section>p,.contact-section>.footer-line{padding:1rem;max-width:100%;overflow-wrap:anywhere}
+.contact-section>h2,.contact-section>.contact-email,.contact-section>p{width:fit-content}
+.contact-section>.section-heading{color:#20221f}
+.feature-panel,.feature-screen,.project-modal,.recommendation,.archive-group,.dev-section{text-shadow:none}
+@media(max-width:650px){.site-nav{box-shadow:none}.experience-entry,.skill-row{padding:1rem}.hero-title-block,.about-copy{padding:1rem}}
+
+/* Rounded, calm content surfaces over the interactive world. */
+:root{--world-card-radius:20px;--world-card-shadow:0 8px 28px rgba(10,30,20,.16);--world-card-border:1px solid rgba(25,45,32,.15)}
+.site-header .brand,.site-nav,.hero-title-block,.hero-aside,.edition-line,.hero-footer,
+.section-heading,.section-title,.about-copy,.about-layout>h2,.experience-entry,.skill-row,
+.archive-tools,.archive-group,.archive-footnote,.recommendation,.profile-intro-heading,
+.demos-intro,.demo-row,.demo-video,.dev-section,.no-script{
+ border-radius:var(--world-card-radius);box-shadow:var(--world-card-shadow);border:var(--world-card-border);
+}
+.site-header .brand,.site-nav,.edition-line,.hero-footer,.hero-aside,.section-heading{border-radius:14px}
+.site-header{border-bottom:0;gap:1.25rem}
+.site-header .brand{padding:.75rem 1rem}.site-nav{padding:.6rem .8rem;gap:clamp(.6rem,1.5vw,1.6rem)}
+.brand-mark{border-radius:10px;border:0}.site-nav a{border-radius:9px;padding:.6rem .7rem;border-bottom:0}.site-nav a:hover{background:#e8ece3}
+.site-nav .nav-resume{border-radius:10px;border:0;background:#d84826;color:white}.site-nav .nav-resume:hover{background:#b93719}
+.hero-title-block{padding:clamp(1.4rem,3vw,2.6rem)}
+.hero h1{font-size:clamp(5rem,11.5vw,11rem)}
+.profile-intro-video{border-bottom:0}.profile-intro-heading{padding:1rem 1.4rem;margin-bottom:1.25rem}
+.profile-intro-player{border:0;border-radius:22px;overflow:hidden;box-shadow:0 12px 36px #10231b40}.profile-intro-player iframe{border-radius:inherit}
+.hero-footer,.edition-line{padding:.85rem 1.2rem}.hero-aside{padding:1rem 1.2rem}
+.section-heading{padding:1rem 1.2rem}.section-title{padding:1rem 1.3rem;line-height:1.08}
+.recommendations-grid{gap:1.5rem}.recommendation{padding:clamp(1.4rem,2.6vw,2.4rem);border-top:4px solid #dc5934}
+.recommendation blockquote{line-height:1.75}.recommendation h3{line-height:1.2}.recommendation-meta{font-size:.9rem}
+.about-copy{line-height:1.75}.experience-entry,.skill-row{margin-bottom:.8rem;border-top:var(--world-card-border)}
+.archive-group{overflow:hidden;margin-bottom:1rem}.archive-group>summary{border-radius:18px}.project-row{border-color:#dde1d5}.project-row:hover{background:#edf0e7}
+.demo-row{margin-bottom:.9rem;padding:1.5rem 1.2rem;border:1px solid #ffffff26}.demo-row:hover{padding-left:1.4rem;padding-right:1.2rem;background:#2c352d}
+.demo-video{margin-bottom:1.5rem;padding:1rem;border:1px solid #ffffff26}.demo-video-player{border-radius:14px;overflow:hidden}
+.feature-panel{border-radius:0 20px 20px 20px;border:1px solid #a7402340;box-shadow:0 10px 30px #10231b38}.feature-screen{border-radius:13px;overflow:hidden;border:0}.folder-tab{border-radius:12px 12px 0 0}.feature-caption{padding:1rem}
+.solid-link,.text-button,.under-hood-button,.menu-button,.filter-button,.reset-filters{border-radius:10px}.tags span{border-radius:7px}.search-field{border-radius:12px;overflow:hidden}
+.project-modal{border-radius:22px;border:1px solid #d3d9ca;box-shadow:0 24px 80px #0007}.modal-topbar{border-radius:20px 20px 0 0}.modal-video-gallery{gap:1.5rem}.modal-video-gallery section{border-radius:14px;overflow:hidden}
+.contact-section>h2,.contact-section>.contact-email,.contact-section>p,.contact-section>.footer-line{border-radius:18px;box-shadow:var(--world-card-shadow)}
+#worldControls{left:16px;right:16px;bottom:12px;border:1px solid #ffffff30;border-top:2px solid #df6c47;border-radius:18px;box-shadow:0 6px 28px #0004;padding:10px 16px;background:#18231f}
+#worldControls strong{font-size:16px}#worldStatus{font-size:14px}.world-touch button{border-radius:9px}
+.skip-link{position:fixed;z-index:100;border-radius:9px}
+@media(max-width:650px){:root{--world-card-radius:15px}.hero h1{font-size:clamp(4.8rem,20vw,7rem)}.site-header{gap:.7rem}.profile-intro-player{border-radius:16px}.section-heading{gap:.8rem;padding:.9rem}.section-note{font-size:.75rem}#worldControls{left:8px;right:8px;bottom:8px;padding:8px 10px;border-radius:13px}#worldControls strong{font-size:14px}#worldStatus{font-size:13px}.contact-email{font-size:clamp(1.1rem,5vw,2rem)}}
+
+/* Critical readability and video frame rules. */
+body .recommendation,body .hero-title-block,body .about-copy,body .section-heading,body .section-title,body .profile-intro-heading,body .experience-entry,body .skill-row,body .archive-group{border-radius:20px!important; background-color:#f6f6ef!important;border:1px solid #ccd2c4!important;box-shadow:0 8px 26px #122b1c26!important;color:#20221f;}
+body .recommendation{border-top:4px solid #df6846!important;overflow:hidden}
+body .profile-intro-player{display:block!important;visibility:visible!important;position:relative;z-index:1;width:100%;max-width:800px;aspect-ratio:16/9;margin:1rem auto;border-radius:22px!important;overflow:hidden;background:#111}
+body .profile-intro-player iframe{display:block!important;visibility:visible!important;width:100%;height:100%;border:0}
+#worldStop{margin-left:10px;padding:6px 12px;border-radius:9px;border:1px solid #ffffff70;background:#f6f6ef;color:#20221f;font:inherit;cursor:pointer}
+
+</style>
 </head>
 
 <body>
-<div id="portfolioWorld" aria-hidden="true"></div><aside id="worldControls" aria-label="Walk around the background world"><strong>You can walk around this world while browsing my portfolio!</strong><span id="worldStatus" role="status">WASD or arrow keys: walk · Q / E: turn · Scroll to browse</span><div class="world-touch"><button data-world-key="KeyW">Forward</button><button data-world-key="KeyA">Left</button><button data-world-key="KeyS">Back</button><button data-world-key="KeyD">Right</button><button data-world-key="KeyQ">Turn left</button><button data-world-key="KeyE">Turn right</button></div></aside>
+<div id="portfolioWorld" aria-hidden="true"></div><aside id="worldControls" aria-label="Walk around the background world"><strong>Walk around while browsing — hold a movement key, release to stop.</strong><span id="worldStatus" role="status">Hold WASD / arrows to walk · Release to stop · Q / E to turn · Scroll to browse</span><button id="worldStop" type="button">Stop movement</button><div class="world-touch"><button data-world-key="KeyW">Forward</button><button data-world-key="KeyA">Left</button><button data-world-key="KeyS">Back</button><button data-world-key="KeyD">Right</button><button data-world-key="KeyQ">Turn left</button><button data-world-key="KeyE">Turn right</button></div></aside>
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="site-header" id="home">
