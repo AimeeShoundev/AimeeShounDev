@@ -136,13 +136,21 @@ async function loadWorldAnimals(){
  geometry.rotateY(-Math.PI/2); // Authored animals face +X; align their front with local +Z.
  // The GLB has vertex colors but no authored materials. Use a bright,
  // non-metallic surface so the animals retain their colorful voxel palette.
- const colorAttribute=geometry.getAttribute('color');
- if(colorAttribute){const vertexColor=new THREE.Color(),hsl={};for(let v=0;v<colorAttribute.count;v++){
-  vertexColor.fromBufferAttribute(colorAttribute,v);vertexColor.getHSL(hsl);
-  if(hsl.l>.035)vertexColor.setHSL(hsl.h,Math.min(1,hsl.s*1.18),Math.min(.88,hsl.l*1.15+.025));
-  colorAttribute.setXYZ(v,vertexColor.r,vertexColor.g,vertexColor.b);
- }colorAttribute.needsUpdate=true;}
- const animalMaterial=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:Boolean(colorAttribute),emissive:0x161616,emissiveIntensity:.12});
+ // Normalize the GLB's packed RGBA vertex colors into explicit float RGB.
+ // An unlit material preserves their colors even when normals are absent.
+ const sourceColors=geometry.getAttribute('color');
+ const vividColors=new Float32Array(geometry.getAttribute('position').count*3);
+ const color=new THREE.Color(),hsl={};
+ for(let v=0;v<geometry.getAttribute('position').count;v++){
+  if(sourceColors)color.setRGB(sourceColors.getX(v),sourceColors.getY(v),sourceColors.getZ(v));
+  else color.setHex(0xe5a35d);
+  color.getHSL(hsl);
+  if(hsl.l>.045)color.setHSL(hsl.h,Math.min(1,hsl.s*1.12),Math.min(.92,Math.max(.24,hsl.l*1.12+.035)));
+  vividColors[v*3]=color.r;vividColors[v*3+1]=color.g;vividColors[v*3+2]=color.b;
+ }
+ geometry.setAttribute('color',new THREE.Float32BufferAttribute(vividColors,3));
+ if(!geometry.getAttribute('normal'))geometry.computeVertexNormals();
+ const animalMaterial=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,toneMapped:false});
  const model=new THREE.Mesh(geometry,animalMaterial),group=new THREE.Group();group.add(model);
  // Cover the terrain with separate home areas, including animals near the arrival path.
  let x=-33+(i%6)*13+(rnd()-.5)*4,z=-30+Math.floor(i/6)*13+(rnd()-.5)*4;
