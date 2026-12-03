@@ -1057,8 +1057,9 @@ filterButtons.forEach(button => {
 });
 shortcutButtons.forEach(button => {
   button.addEventListener("click", () => {
-    setFilter(button.dataset.filterTarget, true);
-    document.getElementById("archiveTools").scrollIntoView({ block: "start" });
+    document.dispatchEvent(new CustomEvent("portfolio:collection", {
+      detail: { filter: button.dataset.filterTarget }
+    }));
   });
 });
 projectSearch.addEventListener("input", () => {
