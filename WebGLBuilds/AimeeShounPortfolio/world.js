@@ -32,7 +32,7 @@ flowerPieces.forEach((p,i)=>{dummy.position.set(p[0],p[1],p[2]);dummy.scale.set(
 // A block-built stone arch frames the main walking path.
 const archMat=new THREE.MeshLambertMaterial({color:0x9aaba8});for(const x of [-3,3])for(let y=1;y<7;y++){const b=new THREE.Mesh(geo,archMat);b.position.set(x,y, -15);scene.add(b);}for(let x=-3;x<=3;x++){const b=new THREE.Mesh(geo,archMat);b.position.set(x,7,-15);scene.add(b);}
 const cloudMat=new THREE.MeshBasicMaterial({color:0xffffff});for(let i=0;i<18;i++){const c=new THREE.Mesh(new THREE.BoxGeometry(7+rnd()*8,1.5,3+rnd()*4),cloudMat);c.position.set(rnd()*100-50,19+rnd()*8,rnd()*100-50);scene.add(c);}
-const keys=new Set(), keyExpiry=new Map(), touchKeys=new Set();let active=true,yaw=0,pitch=-.08,last=performance.now(),targetY=3;camera.position.set(0,3,10);
+const keys=new Set(), keyExpiry=new Map(), touchKeys=new Set();let active=true,yaw=0,pitch=-.08,last=performance.now(),targetY=3;camera.position.set(7,height(7,-3)+1.7,-3);targetY=camera.position.y;
 
 // Lightweight animated butterflies: shared wing geometry and varied flight targets.
 const butterflyWingShape=new THREE.Shape();
@@ -134,7 +134,16 @@ async function loadWorldAnimals(){
  const desired=/giraffe/i.test(name)?2.8:/hippo|bear|bull|camel|llama|zebra/i.test(name)?1.6:/mouse|rodent|snail|bee/i.test(name)?.45:1;
  const factor=desired/Math.max(size.y,.01);geometry.scale(factor,factor,factor);
  geometry.rotateY(-Math.PI/2); // Authored animals face +X; align their front with local +Z.
- const model=new THREE.Mesh(geometry,source.material),group=new THREE.Group();group.add(model);
+ // The GLB has vertex colors but no authored materials. Use a bright,
+ // non-metallic surface so the animals retain their colorful voxel palette.
+ const colorAttribute=geometry.getAttribute('color');
+ if(colorAttribute){const vertexColor=new THREE.Color(),hsl={};for(let v=0;v<colorAttribute.count;v++){
+  vertexColor.fromBufferAttribute(colorAttribute,v);vertexColor.getHSL(hsl);
+  if(hsl.l>.035)vertexColor.setHSL(hsl.h,Math.min(1,hsl.s*1.18),Math.min(.88,hsl.l*1.15+.025));
+  colorAttribute.setXYZ(v,vertexColor.r,vertexColor.g,vertexColor.b);
+ }colorAttribute.needsUpdate=true;}
+ const animalMaterial=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:Boolean(colorAttribute),emissive:0x161616,emissiveIntensity:.12});
+ const model=new THREE.Mesh(geometry,animalMaterial),group=new THREE.Group();group.add(model);
  // Cover the terrain with separate home areas, including animals near the arrival path.
  let x=-33+(i%6)*13+(rnd()-.5)*4,z=-30+Math.floor(i/6)*13+(rnd()-.5)*4;
  if(i<3){x=[-5,5,-7][i];z=[4,-2,-8][i];}
@@ -171,12 +180,12 @@ for(const btn of panel.querySelectorAll('[data-world-key]')){
  btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);keys.add(key);touchKeys.add(key);});
  for(const evt of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(evt,()=>{keys.delete(key);touchKeys.delete(key);});
 }
-document.getElementById('worldStop').addEventListener('click',stopMovement);
+
 function canMove(x,z){return Math.abs(x)<45&&Math.abs(z)<45&&Math.abs(height(Math.round(x),Math.round(z))-height(Math.round(camera.position.x),Math.round(camera.position.z)))<=1&&!trees.some(t=>Math.abs(t[0]-x)<.7&&Math.abs(t[1]-z)<.7);}
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;if(!document.hidden){updateButterflies(dt,now/1000);updateWorldAnimals(dt,now/1000);}for(const [key,expiry] of keyExpiry)if(now>expiry){keys.delete(key);keyExpiry.delete(key);}
 if(blocked()){stopMovement();renderer.render(scene,camera);return;}
  if(active&&keys.size>0){let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));let side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));yaw+=(Number(keys.has('KeyQ')||keys.has('ArrowLeft'))-Number(keys.has('KeyE')||keys.has('ArrowRight')))*dt*1.5;const len=Math.hypot(forward,side)||1;forward/=len;side/=len;const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*dt*4,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*dt*4;if(canMove(camera.position.x+dx,camera.position.z))camera.position.x+=dx;if(canMove(camera.position.x,camera.position.z+dz))camera.position.z+=dz;targetY=height(Math.round(camera.position.x),Math.round(camera.position.z))+1.7;camera.position.y+=(targetY-camera.position.y)*Math.min(dt*12,1);}
  camera.rotation.set(pitch,yaw,0);renderer.render(scene,camera);
 }
-requestAnimationFrame(frame);status.textContent='W/S or ↑/↓: walk · ←/→ or Q/E: turn · A/D: sidestep · Release to stop';window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+requestAnimationFrame(frame);status.textContent='Hold a key to wander. Release to stop.';window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 }catch(error){host.hidden=true;status.textContent='3D background unavailable on this device.';}

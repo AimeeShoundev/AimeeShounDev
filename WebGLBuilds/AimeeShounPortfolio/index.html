@@ -17,18 +17,29 @@
   <script src="./script.js?v=complete-controls-fix" defer></script>
 
   <link rel="stylesheet" href="./world.css?v=complete-controls-fix">
-<script type="module" src="./world.js?v=modern-rolodex-1"></script>
-<link rel="stylesheet" href="./rolodex.css?v=modern-1"><script src="./rolodex.js?v=modern-1" defer></script></head>
+<script type="module" src="./world.js?v=cute-controls-no-stop"></script>
+<link rel="stylesheet" href="./rolodex.css?v=modern-1"><script src="./rolodex.js?v=modern-1" defer></script><style id="cute-wander-controls">
+/* Compact garden controls and a visible orange resume button. */
+#worldControls{max-width:760px!important;width:calc(100% - 28px)!important;left:0!important;right:0!important;bottom:12px!important;display:flex!important;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px!important;border-radius:24px!important;background:#f5fbf2!important;border:1px solid #b8cdb4!important;color:#2e4c3b!important;box-shadow:0 5px 24px #183b252b!important;text-align:left!important}
+.wander-title{display:flex;align-items:center;gap:10px}.wander-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:15px;background:#e0efda;border:1px solid #cae0c3;flex-shrink:0}
+#worldControls .wander-title strong{font-family:inherit;color:#315340!important;font-size:14px!important;font-weight:700!important;letter-spacing:0!important;display:block;margin:0}
+#worldControls #worldStatus{font-size:11px!important;color:#65816b!important;display:block;line-height:1.5;margin-top:2px}
+.wander-keys{display:flex;align-items:center;gap:19px}.wander-keys>span{display:flex;flex-direction:column;align-items:center;gap:5px}.key-pair{display:flex;gap:4px;align-items:center}.key-pair small{font-size:9px;color:#7c927f;padding:0 2px}#worldControls kbd{display:inline-grid;place-items:center;min-width:23px;height:24px;padding:0 4px;font:600 11px/1 Arial,sans-serif;border:1px solid #b5cbb1;border-bottom:3px solid #b5cbb1;border-radius:7px;background:#fff;color:#31523c;box-shadow:0 1px 2px #19301b0a}.wander-keys b{font-size:10px;font-weight:500;color:#6c836e}
+.site-header .rd-top-resume{margin-left:5px;display:inline-flex!important;align-items:center;justify-content:center;flex-shrink:0;min-height:39px;padding:9px 19px;border-radius:12px;background:#f37535!important;color:#fff!important;border:1px solid #e96b2e;text-decoration:none;font-size:13px;font-weight:700;box-shadow:0 3px 0 #cc591f1c;transition:background .15s}
+.site-header .rd-top-resume:hover{background:#df6024!important}.site-header .rd-top-resume:focus-visible{outline:3px solid #2677b6;outline-offset:3px}.site-header .brand{margin-right:auto}
+#worldControls .world-touch{width:100%;justify-content:center;border-top:1px solid #d5e3d0;padding-top:9px;margin-top:0}#worldControls .world-touch button{background:#fff;border:1px solid #bbcfb5;border-radius:9px;color:#36563e;font-size:11px}
+@media(max-width:650px){#worldControls{justify-content:center;gap:9px!important;padding:10px 12px!important;border-radius:20px!important;bottom:8px!important}.wander-title{gap:8px;flex:1 1 180px}.wander-keys{gap:12px;flex:0 1 auto}.wander-icon{width:34px;height:34px;border-radius:12px}#worldControls .wander-title strong{font-size:12px!important}#worldControls #worldStatus{font-size:10px!important}#worldControls kbd{min-width:20px;height:22px;font-size:10px}.site-header .rd-top-resume{font-size:11px;min-height:34px;padding:7px 11px;border-radius:9px}.site-header{gap:9px!important}.rd-brand-name{font-size:12px}.rd-monogram{font-size:21px}.wander-keys b{font-size:9px}}
+</style></head>
 
 <body>
-<div id="portfolioWorld" aria-hidden="true"></div><aside id="worldControls" aria-label="Walk around the background world"><strong>Walk around while browsing — hold a movement key, release to stop.</strong><span id="worldStatus" role="status">W/S or ↑/↓: walk · ←/→ or Q/E: turn · A/D: sidestep · Release to stop</span><button id="worldStop" type="button">Stop movement</button><div class="world-touch"><button data-world-key="KeyW">Forward</button><button data-world-key="KeyA">Left</button><button data-world-key="KeyS">Back</button><button data-world-key="KeyD">Right</button><button data-world-key="KeyQ">Turn left</button><button data-world-key="KeyE">Turn right</button></div></aside>
+<div id="portfolioWorld" aria-hidden="true"></div><aside id="worldControls" aria-label="Walk around the background world"><div class="wander-title"><span class="wander-icon" aria-hidden="true"><svg width="23" height="23" viewbox="0 0 24 24" fill="none"><path d="M5 19C5 10 11 4 20 4c0 9-5 15-13 15" fill="#9dcc9b"></path><path d="M5 21 16 10" stroke="#37684c" stroke-width="2" stroke-linecap="round"></path></svg></span><span><strong>Take a little wander</strong><span id="worldStatus" role="status">Hold a key to wander. Release to stop.</span></span></div><div class="wander-keys" aria-label="Movement controls"><span><span class="key-pair"><kbd>W</kbd><kbd>S</kbd><small>or</small><kbd>↑</kbd><kbd>↓</kbd></span><b>Walk</b></span><span><span class="key-pair"><kbd>←</kbd><kbd>→</kbd></span><b>Turn</b></span><span><span class="key-pair"><kbd>A</kbd><kbd>D</kbd></span><b>Sidestep</b></span></div><div class="world-touch"><button data-world-key="KeyW">Forward</button><button data-world-key="KeyA">Left</button><button data-world-key="KeyS">Back</button><button data-world-key="KeyD">Right</button><button data-world-key="KeyQ">Turn left</button><button data-world-key="KeyE">Turn right</button></div></aside>
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="site-header" id="home">
     <a class="brand" href="#intro" aria-label="Aimee Shoun home"><span class="rd-monogram">AS</span><span class="rd-brand-name">AIMEE SHOUN</span></a><nav class="site-nav" id="siteNav" aria-label="Main navigation">
-      <a href="#work">Work</a><a href="#about">About</a><a href="#contact">Contact</a><a href="./assets/Aimee-Shoun-Resume.pdf" class="nav-resume" target="_blank" rel="noopener noreferrer">Résumé</a></nav>
+      <a href="#work">Work</a><a href="#about">About</a><a href="#contact">Contact</a></nav>
 
-    <button class="menu-button" id="menuButton" type="button" aria-controls="siteNav" aria-expanded="false">
+    <a href="./assets/Aimee-Shoun-Resume.pdf" class="nav-resume rd-top-resume" target="_blank" rel="noopener noreferrer" aria-label="Open Aimee Shoun’s résumé in a new tab">Résumé</a><button class="menu-button" id="menuButton" type="button" aria-controls="siteNav" aria-expanded="false">
       Menu <span aria-hidden="true">+</span>
     </button>
   </header>
