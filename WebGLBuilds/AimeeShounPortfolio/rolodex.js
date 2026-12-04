@@ -33,9 +33,23 @@ document.getElementById('rdNext').onclick=()=>select(order[(order.indexOf(curren
 document.addEventListener('click',e=>{
  const go=e.target.closest('[data-rd-go]');if(go){e.preventDefault();select(go.dataset.rdGo,{hash:true});return;}
  const link=e.target.closest('a[href^="#"]');if(link){const key=hashes[link.getAttribute('href').slice(1)]||link.getAttribute('href').slice(1);if(routes[key]){e.preventDefault();select(key,{hash:true});}}
- const shortcut=e.target.closest('[data-filter-target]');if(shortcut){select(shortcut.dataset.filterTarget==='xr'?'xr':'web');if(typeof setFilter==='function')setFilter(shortcut.dataset.filterTarget,true);}
+
 });
-window.addEventListener('hashchange',()=>{const hash=location.hash.slice(1);select(hashes[hash]||hash);});
+function navigateCollection(filter,updateHash=true){
+ if(!['xr','science','math','history'].includes(filter))return;
+ select(filter==='xr'?'xr':'web');
+ if(typeof setFilter==='function')setFilter(filter,true);
+ document.querySelectorAll('#projectGrid .archive-group').forEach(group=>group.open=true);
+ if(updateHash)history.replaceState(null,'','#collection-'+filter);
+ requestAnimationFrame(()=>{
+  const destination=document.getElementById('archiveTools');
+  const top=Math.max(0,destination.getBoundingClientRect().top-content.getBoundingClientRect().top+content.scrollTop-12);
+  content.scrollTo({top,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+ });
+}
+document.addEventListener('portfolio:collection',event=>navigateCollection(event.detail.filter));
+function routeHash(){const hash=location.hash.slice(1);if(hash.startsWith('collection-'))navigateCollection(hash.slice(11),false);else select(hashes[hash]||hash||'intro');}
+window.addEventListener('hashchange',routeHash);
 // Keep card keyboard navigation separate from walking only while a tab has focus.
-select(hashes[location.hash.slice(1)]||location.hash.slice(1)||'intro');
+routeHash();
 })();
