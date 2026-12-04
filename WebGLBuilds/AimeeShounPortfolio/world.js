@@ -1,4 +1,5 @@
 import * as THREE from './vendor/three.module.js';
+import {createRoamer} from './animal-roaming.js?v=random-roaming-1';
 const host=document.getElementById('portfolioWorld'),status=document.getElementById('worldStatus');
 try {
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'low-power'});
@@ -8,7 +9,7 @@ scene.add(new THREE.HemisphereLight(0xe7f8ff,0x555234,2.4));const sun=new THREE.
 const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,250);camera.rotation.order='YXZ';camera.position.set(7,3,-3);
 const keys=new Set(),keyExpiry=new Map(),touchKeys=new Set();let active=true,yaw=0,pitch=-.08,last=performance.now(),ready=false,mixer=null;
 const panel=document.getElementById('worldControls');
-const terrain=[],obstacles=[],groundCache=new Map(),ray=new THREE.Raycaster(),bounds=new THREE.Box3();
+const animals=[],terrain=[],obstacles=[],groundCache=new Map(),ray=new THREE.Raycaster(),bounds=new THREE.Box3();
 const down=new THREE.Vector3(0,-1,0),origin=new THREE.Vector3();
 function typing(e){return e.target.closest?.('input,textarea,select,[contenteditable="true"],[role="tab"]');}
 
@@ -53,6 +54,65 @@ function canMove(x,z){
  for(const level of [.65,1.35]){ray.set(origin.set(camera.position.x,current+level,camera.position.z),direction);ray.near=0;ray.far=len+.3;if(ray.intersectObjects(nearby,false).length)return false;}
  return true;
 }
+// Keep edited model placement/materials; replace only animal travel animation.
+function initAnimals(root){
+ const nodes=[];
+ root.traverse(node=>{if(/^Animal_\d+_(?!.*_Body$)/i.test(node.name)&&!node.isMesh)nodes.push(node);});
+ for(const node of nodes){
+  // Root-parent coordinates are used consistently by the imported world.
+  const box=new THREE.Box3().setFromObject(node),size=box.getSize(new THREE.Vector3());
+  const floor=groundAt(node.position.x,node.position.z);
+  if(floor===null)continue;
+  const flying=/Owl|Bee/i.test(node.name),aquatic=/Fish|Octopus|Crab/i.test(node.name);
+  const clearance=Math.max(.18,Math.min(.65,Math.min(size.x,size.z)*.28));
+  const animal={node,baseY:node.position.y,homeFloor:floor,flying,aquatic,
+   radius:clearance,height:Math.max(.35,Math.min(size.y*.55,1.6)),
+   offset:node.position.y-box.min.y,phase:Math.random()*Math.PI*2};
+  const canStep=(fx,fz,x,z)=>{
+   if(x<bounds.min.x+1||x>bounds.max.x-1||z<bounds.min.z+1||z>bounds.max.z-1)return false;
+   const next=groundAt(x,z),previous=groundAt(fx,fz);
+   if(next===null||previous===null)return false;
+   if(!flying&&Math.abs(next-previous)>.3)return false;
+   if(aquatic&&Math.abs(next-animal.homeFloor)>.15)return false;
+   for(const other of animals){
+    if(other===animal||other.flying!==flying)continue;
+    const separation=clearance+other.radius+.2;
+    const d=Math.hypot(x-other.node.position.x,z-other.node.position.z);
+    // Allow initially overlapping animals to separate.
+    if(d<separation&&d<Math.hypot(fx-other.node.position.x,fz-other.node.position.z))return false;
+   }
+   const dx=x-fx,dz=z-fz,len=Math.hypot(dx,dz);if(len<.00001)return true;
+   const direction=new THREE.Vector3(dx/len,0,dz/len);
+   const y=flying?Math.max(animal.baseY,next+1.8):next+animal.height;
+   const nearby=obstacles.filter(item=>x>item.box.min.x-clearance&&x<item.box.max.x+clearance&&z>item.box.min.z-clearance&&z<item.box.max.z+clearance&&y>=item.box.min.y&&y<=item.box.max.y).map(item=>item.mesh);
+   // Three probes give bodies clearance around trunks and rocks.
+   for(const side of [-clearance,0,clearance]){
+    ray.set(origin.set(fx+direction.z*side,y,fz-direction.x*side),direction);ray.near=0;ray.far=len+clearance;
+    if(ray.intersectObjects(nearby,false).length)return false;
+   }
+   return true;
+  };
+  animal.brain=createRoamer({x:node.position.x,z:node.position.z,yaw:node.rotation.y,
+   radius:aquatic?2.2:flying?9:10+Math.random()*6,
+   speed:/Snail|Turtle/i.test(node.name)?.22:flying?1.1:.45+Math.random()*.45,canStep});
+  animals.push(animal);
+ }
+}
+function updateAnimals(dt){
+ for(const animal of animals){
+  const r=animal.brain.update(dt),node=animal.node;
+  node.position.x=r.x;node.position.z=r.z;node.rotation.y=r.yaw;
+  const floor=groundAt(r.x,r.z);
+  if(floor!==null){
+   const target=animal.flying?Math.max(animal.baseY,floor+1.8):animal.aquatic?animal.baseY:floor+animal.offset;
+   node.position.y+=(target-node.position.y)*Math.min(dt*10,1);
+  }
+  // The imported animals have merged bodies, so use a subtle walk sway.
+  // It settles to rest during idle; butterflies retain their original wing clips.
+  if(r.moving)animal.phase+=dt*7;
+  node.rotation.z+=( (r.moving?Math.sin(animal.phase)*.025:0)-node.rotation.z)*Math.min(dt*12,1);
+ }
+}
 async function loadEditedWorld(){
  status.textContent='Loading your edited world…';
  try{
@@ -76,7 +136,14 @@ async function loadEditedWorld(){
  if(!terrain.length)terrain.push(...allStatic.filter(item=>item.box.min.y<6));
  if(!terrain.length)throw Error('No walkable terrain found in this model');
  terrain.forEach(item=>bounds.union(item.box));scene.add(root);root.updateMatrixWorld(true);
- if(gltf.animations.length){mixer=new THREE.AnimationMixer(root);gltf.animations.forEach(clip=>mixer.clipAction(clip).play());}
+ initAnimals(root);
+ if(gltf.animations.length){
+  mixer=new THREE.AnimationMixer(root);
+  gltf.animations.forEach(clip=>{
+   const tracks=clip.tracks.filter(track=>!/^Animal_/i.test(track.name));
+   if(tracks.length)mixer.clipAction(new THREE.AnimationClip(clip.name,clip.duration,tracks)).play();
+  });
+ }
  let floor=groundAt(7,-3);
  if(floor===null){const center=bounds.getCenter(new THREE.Vector3());camera.position.x=center.x;camera.position.z=center.z;floor=groundAt(center.x,center.z);}
  if(floor===null){const top=terrain[0].box.getCenter(new THREE.Vector3());camera.position.x=top.x;camera.position.z=top.z;floor=groundAt(top.x,top.z);}
@@ -87,7 +154,7 @@ async function loadEditedWorld(){
 loadEditedWorld();
 function frame(now){
  requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;
- if(!document.hidden&&mixer)mixer.update(dt);
+ if(!document.hidden){if(mixer)mixer.update(dt);if(ready)updateAnimals(dt);}
  for(const [key,expiry]of keyExpiry)if(now>expiry){keys.delete(key);keyExpiry.delete(key);}
  if(blocked()){stopMovement();renderer.render(scene,camera);return;}
  if(ready&&active&&keys.size>0){
