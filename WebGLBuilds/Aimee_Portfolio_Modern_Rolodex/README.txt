@@ -23,3 +23,5 @@ YouTube videos and external demos need internet access. Existing optional legacy
 
 FOREST PROJECT SIGNS
 Eight wooden GLB designs are included in assets/signs. Explore world, walk toward a sign, then click/tap it or press F when nearby. Existing Q/E turning controls are unchanged. Close the project dialog to return to your location. The sign placement is selected from walkable ground around the original spawn. Existing demo links and project records are reused. Serve over HTTP(S) (GitHub Pages or a local server), not file://.
+
+Ocean mode: choose Ocean or Forest in the movement panel. Walk with the same keys or touch controls. Ocean has procedural coral, swaying kelp, animated sand caustics and 48 autonomous schooling fish. Fish steer using local separation, cohesion, alignment and player avoidance; no API needed. Forest signs and garden tools remain in Forest mode. Each world saves its camera position during the current visit.
