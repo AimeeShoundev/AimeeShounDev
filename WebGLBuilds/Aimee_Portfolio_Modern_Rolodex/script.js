@@ -1333,3 +1333,27 @@ devModeButton.addEventListener("click", () => {
 
 renderProjects();
 selectFeature(0);
+
+// Forest sign bridge: open the original archive modal, or a matching live demo.
+window.openPortfolioSignProject = function(title) {
+  const project = projects.find(p => p.title === title);
+  if (project) { openProjectModal(project); return; }
+  const row = [...document.querySelectorAll('.demo-row')].find(a => a.querySelector('h3')?.textContent.trim() === title);
+  if (!row) return;
+  let dialog = document.getElementById('forestDemoDialog');
+  if (!dialog) {
+    dialog = document.createElement('dialog');dialog.id='forestDemoDialog';dialog.className='project-modal';
+    dialog.setAttribute('aria-label','Live project');
+    dialog.addEventListener('close',()=>{dialog.replaceChildren();document.getElementById('exploreToggle')?.focus({preventScroll:true});});
+    document.body.append(dialog);
+  }
+  dialog.replaceChildren();
+  const close=document.createElement('button');close.type='button';close.className='modal-close';close.textContent='×';close.setAttribute('aria-label','Close project');close.onclick=()=>dialog.close();
+  const body=document.createElement('div');body.className='forest-demo-content';
+  const heading=document.createElement('h2');heading.textContent=title;
+  const description=document.createElement('p');description.textContent=row.querySelector('p')?.textContent||'';
+  const link=document.createElement('a');link.className='solid-link';link.href=row.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Launch live experience ↗';
+  body.append(heading,description,link);
+  if(row.nextElementSibling?.classList.contains('demo-video'))body.append(row.nextElementSibling.cloneNode(true));
+  dialog.append(close,body);dialog.showModal();close.focus();
+};

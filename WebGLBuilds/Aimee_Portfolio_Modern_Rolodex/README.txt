@@ -20,3 +20,6 @@ Select Plant flowers, then click clear flat ground nearby. Flowers last until re
 VIEWING
 Use your existing GitHub Pages address or a local HTTP server; double-clicking index.html cannot load browser ES modules or the model from file://.
 YouTube videos and external demos need internet access. Existing optional legacy thumbnail references that were absent from the live site use its original project-title fallback panels. Project links, descriptions and embedded videos are retained.
+
+FOREST PROJECT SIGNS
+Eight wooden GLB designs are included in assets/signs. Explore world, walk toward a sign, then click/tap it or press F when nearby. Existing Q/E turning controls are unchanged. Close the project dialog to return to your location. The sign placement is selected from walkable ground around the original spawn. Existing demo links and project records are reused. Serve over HTTP(S) (GitHub Pages or a local server), not file://.

@@ -30,3 +30,4 @@ body.is-exploring .garden-tools{display:block}
 .garden-actions button[aria-pressed="true"]{background:#e0efda;border-color:#669663}
 .garden-actions button:focus-visible{outline:3px solid #2677b6;outline-offset:2px}
 #worldControls .garden-hint{display:block;font:12px/1.5 Arial,sans-serif;color:#315340;margin-top:6px}
+.project-sign-tools{display:none;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font:12px/1.35 Arial,sans-serif;color:#315340;padding-top:6px}body.is-exploring .project-sign-tools{display:flex}.project-sign-tools button{background:#f37535;color:#fff;border:0;border-radius:18px;padding:8px 14px;font-weight:bold;cursor:pointer}.project-sign-tools button[hidden]{display:none}.forest-demo-content{padding:clamp(20px,5vw,48px);display:grid;gap:16px}.forest-demo-content .demo-video{margin:0;width:100%}.forest-demo-content .solid-link{width:fit-content}#forestDemoDialog .modal-close{position:absolute;right:12px;top:12px;z-index:2}
