@@ -1344,10 +1344,15 @@ function desktopButton(url,title){const b=document.createElement('button');b.typ
 // Keep live demo rows within the portfolio; modified clicks still open a tab.
 document.querySelectorAll('.demo-row').forEach(row=>{if(!row.href.includes('/WebGLBuilds/'))return;row.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();window.openPortfolioDesktop(row.href,row.querySelector('h3')?.textContent.trim()||'Desktop experience');});});
 // Forest sign bridge: open the original archive modal, or a matching live demo.
-window.openPortfolioSignProject = function(title) {
-  const project = projects.find(p => p.title === title);
-  const row = [...document.querySelectorAll('.demo-row')].find(a => a.querySelector('h3')?.textContent.trim() === title);
-  if (!row) { if(project) openProjectModal(project); return; }
+window.openPortfolioSignProject = function(title, experienceUrl) {
+  const key = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const aliases = {skyboundarbasketball:'multiplayerbasketballar', arbasketball:'multiplayerbasketballar', vowspaceweddingplanner:'weddingplannerar', weddingplanner:'weddingplannerar', rewindar:'rewindartapeshelf', vrescaperoom:'worldwariiescaperoom'};
+  const normalize = value => aliases[key(value)] || key(value);
+  const project = projects.find(p => normalize(p.title) === normalize(title));
+  const rows = [...document.querySelectorAll('.demo-row')];
+  const row = (experienceUrl && rows.find(a => a.href === new URL(experienceUrl,location.href).href)) || rows.find(a => normalize(a.querySelector('h3')?.textContent) === normalize(title));
+  if (!row && project) { openProjectModal(project); return true; }
+  if (!row && !experienceUrl) { console.warn('No project details found:',title); return false; }
   let dialog = document.getElementById('forestDemoDialog');
   if (!dialog) {
     dialog = document.createElement('dialog');dialog.id='forestDemoDialog';dialog.className='project-modal';
@@ -1359,11 +1364,11 @@ window.openPortfolioSignProject = function(title) {
   const close=document.createElement('button');close.type='button';close.className='modal-close';close.textContent='×';close.setAttribute('aria-label','Close project');close.onclick=()=>dialog.close();
   const body=document.createElement('div');body.className='forest-demo-content';
   const heading=document.createElement('h2');heading.textContent=title;
-  const description=document.createElement('p');description.textContent=row.querySelector('p')?.textContent||'';
-  const link=desktopButton(row.href,title);const separate=document.createElement('a');separate.href=row.href;separate.target='_blank';separate.rel='noopener noreferrer';separate.textContent='Open in separate tab ↗';
+  const description=document.createElement('p');description.textContent=project?.description||row?.querySelector('p')?.textContent||'Explore this interactive AR experience.';
+  const url=row?.href||experienceUrl;const link=desktopButton(url,title);const separate=document.createElement('a');separate.href=url;separate.target='_blank';separate.rel='noopener noreferrer';separate.textContent='Open in separate tab ↗';
   body.append(heading,description,link,separate);if(project?.contribution){const contribution=document.createElement('p');contribution.textContent=project.contribution;body.append(contribution);}
-  if(row.nextElementSibling?.classList.contains('demo-video')){const video=row.nextElementSibling.cloneNode(true);video.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));video.querySelectorAll('iframe').forEach(frame=>{frame.loading='eager';const url=new URL(frame.src);if(/^https?:$/.test(location.protocol))url.searchParams.set('origin',location.origin);url.searchParams.set('playsinline','1');frame.src=url.href;frame.referrerPolicy='strict-origin-when-cross-origin';});body.append(video);}else if(project?.videoFile){const v=document.createElement('video');v.src=project.videoFile;v.controls=true;v.playsInline=true;body.append(v);}else{const note=document.createElement('p');note.textContent='No demonstration video is currently available for this project.';body.append(note);}
-  dialog.append(close,body);dialog.showModal();close.focus();
+  if(row?.nextElementSibling?.classList.contains('demo-video')){const video=row.nextElementSibling.cloneNode(true);video.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));video.querySelectorAll('iframe').forEach(frame=>{frame.loading='eager';const url=new URL(frame.src);if(/^https?:$/.test(location.protocol))url.searchParams.set('origin',location.origin);url.searchParams.set('playsinline','1');frame.src=url.href;frame.referrerPolicy='strict-origin-when-cross-origin';});body.append(video);}else if(project?.videoFile){const v=document.createElement('video');v.src=project.videoFile;v.controls=true;v.playsInline=true;body.append(v);}else{const note=document.createElement('p');note.textContent='No demonstration video is currently available for this project.';body.append(note);}
+  dialog.append(close,body);dialog.showModal();close.focus();return true;
 };
 
 // Keep direct playback links available if an external embed is blocked.

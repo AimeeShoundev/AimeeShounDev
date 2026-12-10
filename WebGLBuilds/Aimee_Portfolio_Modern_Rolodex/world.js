@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
-import {createOcean} from './ocean.js?v=straight-2';
-import {createProjectSigns} from './project-signs.js?v=straight-2';
+import {createOcean} from './ocean.js?v=details-3';
+import {createProjectSigns} from './project-signs.js?v=details-3';
 
 function createGardenInteractions({scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
  const ui=document.createElement('div');ui.className='garden-tools';

@@ -105,7 +105,7 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  const caption=document.createElement('p');caption.textContent='Scan with your phone camera to open the AR experience.';
  const img=document.createElement('img');img.src=info.image;img.alt='QR code for '+s.label;img.width=300;img.height=300;
  const launch=document.createElement('a');launch.href=info.url;launch.target='_blank';launch.rel='noopener noreferrer';launch.className='qr-launch';launch.textContent='Launch desktop experience';launch.onclick=e=>{e.preventDefault();dialog.close();window.openPortfolioDesktop?.(info.url,s.title);};
- const details=document.createElement('button');details.type='button';details.className='qr-details';details.textContent='View project details';details.onclick=()=>{dialog.close();window.openPortfolioSignProject?.(s.title);};
+ const details=document.createElement('button');details.type='button';details.className='qr-details';details.textContent='View project details';details.onclick=()=>{dialog.close();requestAnimationFrame(()=>{try{if(!window.openPortfolioSignProject?.(s.title,info.url))throw new Error('Project details unavailable');}catch(error){console.error(error);dialog.showModal();caption.textContent='Project details could not open. You can still launch the experience above.';}});};
  dialog.append(close,heading,caption,img,launch,details);dialog.showModal();
  }
  function open(s){if(!s||document.querySelector('dialog[open]'))return;stopMovement();if(qrProjects[s.label]) showQR(s);else window.openPortfolioSignProject?.(s.title);}
