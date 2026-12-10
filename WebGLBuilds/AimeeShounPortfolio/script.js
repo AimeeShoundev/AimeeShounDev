@@ -954,7 +954,7 @@ let modalOpener = null;
 let imageRequest = 0;
 
 function fileNumber(project) {
-  return String(projects.indexOf(project) + 1).padStart(3, "0");
+  return projects.includes(project) ? String(projects.indexOf(project) + 1).padStart(3, "0") : "DEMO";
 }
 
 function getFilteredProjects(filter, query) {
@@ -991,7 +991,7 @@ function createProjectRow(project) {
   }
   name.append(titleLine);
   name.append(span("project-collection", project.collection));
-  if (!project.video && !project.videoFile) name.append(span("project-collection", "Demo unavailable due to an NDA."));
+  if (!project.video && !project.videoFile) name.append(span("project-collection", "A demonstration video is not currently available for this project."));
   row.append(span("project-file", fileNumber(project)), name,
     span("project-type", project.type), span("project-open", "Open ↗"));
   row.addEventListener("click", () => openProjectModal(project));
@@ -1090,6 +1090,7 @@ function watchUrl(embedUrl) {
 
 function openProjectModal(project) {
   if (!project) return;
+  document.querySelectorAll("[data-marker-action]").forEach(e=>e.remove());
   modalOpener = document.activeElement;
   const thisRequest = ++imageRequest;
   document.getElementById("modalFile").textContent = `THE SHOUN FILES / ${fileNumber(project)}`;
@@ -1146,7 +1147,7 @@ function openProjectModal(project) {
   watchLink.hidden = !hasVideo;
   videoNote.hidden = false;
   videoNote.textContent = !hasVideo
-    ? "Demo unavailable due to an NDA."
+    ? "A demonstration video is not currently available for this project."
     : project.videoFile
     ? "Use the player controls to watch this demonstration."
     : canEmbed
@@ -1333,3 +1334,53 @@ devModeButton.addEventListener("click", () => {
 
 renderProjects();
 selectFeature(0);
+
+// Shared desktop launcher: retain the world and its camera position.
+window.openPortfolioDesktop = function(url,title){
+ const u=new URL(url,location.href);if(!['https:','http:'].includes(u.protocol))return;
+ let d=document.getElementById('desktopExperienceDialog');if(!d){d=document.createElement('dialog');d.id='desktopExperienceDialog';d.className='project-modal desktop-experience';document.body.append(d);d.addEventListener('close',()=>{d.querySelector('iframe')?.remove();d.replaceChildren();});}
+ d.replaceChildren();const bar=document.createElement('div');bar.className='desktop-bar';const h=document.createElement('h2');h.textContent=title;const external=document.createElement('a');external.href=u.href;external.target='_blank';external.rel='noopener noreferrer';external.textContent='Open in separate tab ↗';const close=document.createElement('button');close.type='button';close.className='desktop-close';close.textContent='×';close.setAttribute('aria-label','Close desktop experience');close.onclick=()=>d.close();bar.append(h,external,close);const note=document.createElement('p');note.className='desktop-note';note.textContent='If the experience does not load or needs full-screen AR, open it in a separate tab.';const frame=document.createElement('iframe');frame.title=title;frame.src=u.href;frame.allow='fullscreen; autoplay; camera; microphone; xr-spatial-tracking; accelerometer; gyroscope; gamepad';frame.allowFullscreen=true;d.append(bar,note,frame);d.showModal();close.focus();
+};
+function desktopButton(url,title){const b=document.createElement('button');b.type='button';b.className='solid-link desktop-launch';b.textContent='Launch desktop experience';b.onclick=()=>window.openPortfolioDesktop(url,title);return b;}
+// Keep live demo rows within the portfolio; modified clicks still open a tab.
+document.querySelectorAll('.demo-row').forEach(row=>{if(!row.href.includes('/WebGLBuilds/'))return;row.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();window.openPortfolioDesktop(row.href,row.querySelector('h3')?.textContent.trim()||'Desktop experience');});});
+// Forest sign bridge: open the original archive modal, or a matching live demo.
+window.openPortfolioSignProject = function(title, experienceUrl) {
+  const key = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const aliases = {skyboundarbasketball:'multiplayerbasketballar', arbasketball:'multiplayerbasketballar', vowspaceweddingplanner:'weddingplannerar', weddingplanner:'weddingplannerar', rewindar:'rewindartapeshelf', vrescaperoom:'worldwariiescaperoom'};
+  const normalize = value => aliases[key(value)] || key(value);
+  const project = projects.find(p => normalize(p.title) === normalize(title));
+  const rows = [...document.querySelectorAll('.demo-row')];
+  const row = (experienceUrl && rows.find(a => a.href === new URL(experienceUrl,location.href).href)) || rows.find(a => normalize(a.querySelector('h3')?.textContent) === normalize(title));
+  if (!row && !project && !experienceUrl) { console.warn('No project details found:',title); return false; }
+  let dialog = document.getElementById('forestDemoDialog');
+  if (!dialog) {
+    dialog = document.createElement('dialog');dialog.id='forestDemoDialog';dialog.className='project-modal';
+    dialog.setAttribute('aria-label','Project details');
+    dialog.addEventListener('close',()=>{if(!dialog.open)dialog.replaceChildren();});
+    document.body.append(dialog);
+  }
+  dialog.replaceChildren();
+  const close=document.createElement('button');close.type='button';close.className='modal-close';close.textContent='×';close.setAttribute('aria-label','Close project');close.onclick=()=>dialog.close();
+  const body=document.createElement('div');body.className='forest-demo-content';
+  const heading=document.createElement('h2');heading.textContent=row?.querySelector('h3')?.textContent||project?.title||title;
+  const description=document.createElement('p');description.textContent=project?.description||row?.querySelector('p')?.textContent||'Explore this interactive AR experience.';
+  body.append(heading,description);
+  if(project?.contribution){const contribution=document.createElement('p');contribution.textContent=project.contribution;body.append(contribution);}
+  // The rolodex removes hidden iframe src attributes. Read its saved source instead.
+  const original=row?.nextElementSibling?.classList.contains('demo-video') ? row.nextElementSibling.querySelector('iframe') : null;
+  const source=original?.dataset.rdSource||original?.getAttribute('src')||project?.video;
+  if(source){
+    const u=new URL(source,location.href);u.searchParams.set('playsinline','1');if(/^https?:$/.test(location.protocol))u.searchParams.set('origin',location.origin);
+    const video=document.createElement('div');video.className='demo-video';const player=document.createElement('div');player.className='demo-video-player';
+    const frame=document.createElement('iframe');frame.src=u.href;frame.title=heading.textContent+' — video demonstration';frame.loading='eager';frame.referrerPolicy='strict-origin-when-cross-origin';frame.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen';frame.allowFullscreen=true;
+    const watch=document.createElement('a');watch.href=watchUrl(u.href);watch.target='_blank';watch.rel='noopener noreferrer';watch.textContent='Watch on YouTube ↗';watch.className='text-link';player.append(frame);video.append(player,watch);body.append(video);
+  }
+  if(project?.videoFile){const v=document.createElement('video');v.src=project.videoFile;v.controls=true;v.playsInline=true;body.append(v);}
+  if(!source&&!project?.videoFile){const note=document.createElement('p');note.textContent='A demonstration video is not currently available for this project.';body.append(note);}
+  const url=row?.href||experienceUrl;if(url){const link=desktopButton(url,heading.textContent);const separate=document.createElement('a');separate.href=url;separate.target='_blank';separate.rel='noopener noreferrer';separate.textContent='Open in separate tab ↗';body.append(link,separate);}
+  dialog.append(close,body);dialog.showModal();close.focus();return true;
+};
+
+// Keep direct playback links available if an external embed is blocked.
+document.querySelectorAll('.demo-video iframe').forEach(frame=>{const raw=frame.dataset.rdSource||frame.getAttribute('src');if(!raw)return;const url=new URL(raw,location.href);if(/^https?:$/.test(location.protocol))url.searchParams.set('origin',location.origin);url.searchParams.set('playsinline','1');frame.src=url.href;frame.referrerPolicy='strict-origin-when-cross-origin';const card=frame.closest('.demo-video');if(card&&!card.querySelector('a[href*="youtu"]')){const a=document.createElement('a');a.className='text-link';a.href='https://www.youtube.com/watch?v='+url.pathname.split('/').pop();a.target='_blank';a.rel='noopener noreferrer';a.textContent='Watch on YouTube';card.append(a);}});

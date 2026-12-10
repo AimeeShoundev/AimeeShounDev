@@ -38,7 +38,7 @@
   toggle.addEventListener('click', () => setExploring(!exploring));
   // Capture early so focus and mode changes finish before the world receives the key.
   window.addEventListener('keydown', event => {
-    if (event.code === 'Escape' && exploring) {setExploring(false); return;}
+    if (event.code === 'Escape' && exploring && !document.querySelector('dialog[open]')) {setExploring(false); return;}
     if (exploring || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || document.hidden || !document.hasFocus()) return;
     if (!movement.has(event.code) || document.querySelector('dialog[open]')) return;
     if (event.target.closest?.('input,textarea,select,[contenteditable="true"],iframe,[role="tab"],video')) return;

@@ -1,0 +1,7 @@
+User-supplied GLB assets (original creator names retained):
+reef.glb — underwater_enviro_coral by God Appeasers — 0CrDBiCnI5e
+coral.glb — coral by Kelli Ray — 7Cs3rTEcpcD
+seahorse.glb — Seahorse by Poly by Google — d_36p3CahYa
+fish.glb — Red Tropical Fish by Google Data Arts Team — 5a12Q95pmc
+Original license terms not supplied; verify before public redistribution.
+Runtime changes: scale, placement, randomized material/vertex colors and animation/behavior.
