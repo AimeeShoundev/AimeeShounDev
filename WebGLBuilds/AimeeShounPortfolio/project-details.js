@@ -16,7 +16,7 @@ window.openPortfolioSignProject=function(title,url){
  const actions=document.querySelector('#projectModal .modal-actions')||document.getElementById('modalDoneButton').parentElement;
  if(live){const b=desktopButton(live,project.title);b.dataset.markerAction='true';actions.prepend(b);const a=document.createElement('a');a.href=live;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open in separate tab ↗';a.dataset.markerAction='true';actions.append(a);}
  const qrFile=qr[norm(title)];
- if(qrFile){const box=document.createElement('details');box.dataset.markerAction='true';box.className='marker-qr';const summary=document.createElement('summary');summary.textContent='Scan to launch AR on your phone';const img=document.createElement('img');img.src='./assets/signs/qr/'+qrFile+'.png';img.alt='AR experience QR code';img.width=200;img.height=200;box.append(summary,img);actions.after(box);}
+ if(qrFile){const box=document.createElement('details');box.dataset.markerAction='true';box.className='marker-qr';box.open=true;const summary=document.createElement('summary');summary.textContent='Scan to launch AR on your phone';const img=document.createElement('img');img.src='./assets/signs/qr/'+qrFile+'.png';img.alt='AR experience QR code';img.width=200;img.height=200;box.append(summary,img);actions.after(box);}
  return true;
 };
 })();

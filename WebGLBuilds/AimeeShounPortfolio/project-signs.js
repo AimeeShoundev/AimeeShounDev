@@ -2,16 +2,16 @@ import * as THREE from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
 const definitions = [
- ['01_single_arrow.glb','Rewind AR','Rewind AR Tape Shelf',1.04,1.24,.37,{x:0.00,y:0.01,z:-0.236,rz:0,ry:Math.PI,italic:false}],
- ['02_hanging.glb','Garden AR','Garden AR',.25,1.25,.23,{x:0.00,y:0.02,z:-0.118,rz:0,ry:Math.PI,italic:false}],
- ['03_arch_double.glb','Grammar Glider','Grammar Glider',1.31,1.22,.37,{x:0.00,y:0.02,z:-0.236,rz:0,ry:Math.PI,italic:false}],
- ['04_tall_directional.glb','Thermo Fisher VR','Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator',2.52,1.52,.39,{x:0.02,y:0.03,z:-0.236,rz:0,ry:Math.PI,italic:false}],
- ['05_opposing_arrows.glb','Multiplayer Basketball AR','Multiplayer Basketball AR',1.12,1.40,.38,{x:0.00,y:0.02,z:-0.236,rz:0,ry:Math.PI,italic:false}],
- ['06_three_plank.glb','Digestion Expedition','Digestion Expedition',1.13,1.18,.25,{x:0.00,y:0.00,z:-0.236,rz:0,ry:Math.PI,italic:false}],
- ['07_double_post_rectangular.glb','Wedding Planner AR','Wedding Planner AR',1.02,1.38,.25,{x:0.00,y:0.01,z:-0.236,rz:0,ry:Math.PI,italic:false}],
- ['08_double_post_arch.glb','VR Escape Room','World War II Escape Room',1.15,1.40,.35,{x:0.00,y:0.02,z:-0.236,rz:0,ry:Math.PI,italic:false}],
- ['01_single_arrow.glb','Poolscape AR','Poolscape AR',1.04,1.24,.37,{x:0,y:.01,z:-.236,rz:0,ry:Math.PI}],
- ['07_double_post_rectangular.glb','TinyTroops AR','TinyTroops AR',1.02,1.38,.25,{x:0,y:.01,z:-.236,rz:0,ry:Math.PI}]
+ ['01_single_arrow.glb','Rewind AR','Rewind AR Tape Shelf','AR EXPERIENCE',1.04,1.24,.37,{x:0.00,y:0.01,z:-0.246,ry:Math.PI}],
+ ['02_hanging.glb','Garden AR','Garden AR','AR EXPERIENCE',.25,1.25,.23,{x:0.00,y:0.02,z:-0.128,ry:Math.PI}],
+ ['03_arch_double.glb','Grammar Glider','Grammar Glider','GAME-BASED ELA',1.31,1.22,.37,{x:0.00,y:0.02,z:-0.246,ry:Math.PI}],
+ ['04_tall_directional.glb','Thermo Fisher VR','Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator','VR TRAINING',2.52,1.52,.39,{x:0.02,y:0.03,z:-0.246,ry:Math.PI}],
+ ['05_opposing_arrows.glb','Multiplayer Basketball AR','Multiplayer Basketball AR','AR EXPERIENCE',1.12,1.40,.38,{x:0.00,y:0.02,z:-0.246,ry:Math.PI}],
+ ['06_three_plank.glb','Digestion Expedition','Digestion Expedition','SCIENCE EXPERIENCE',1.13,1.18,.25,{x:0.00,y:0.00,z:-0.246,ry:Math.PI}],
+ ['07_double_post_rectangular.glb','Wedding Planner AR','Wedding Planner AR','AR EXPERIENCE',1.02,1.38,.25,{x:0.00,y:0.01,z:-0.246,ry:Math.PI}],
+ ['08_double_post_arch.glb','VR Escape Room','World War II Escape Room','WEBGL ESCAPE ROOM',1.15,1.40,.35,{x:0.00,y:0.02,z:-0.246,ry:Math.PI}],
+ ['01_single_arrow.glb','Poolscape AR','Poolscape AR','AR EXPERIENCE',1.04,1.24,.37,{x:0,y:.01,z:-.246,ry:Math.PI}],
+ ['07_double_post_rectangular.glb','TinyTroops AR','TinyTroops AR','AR GAME',1.02,1.38,.25,{x:0,y:.01,z:-.246,ry:Math.PI}]
 ];
 
 const qrProjects = {"Rewind AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Rewind_AR_Tape_Shelf/index.html", "image": "./assets/signs/qr/rewind_ar_tape_shelf.png"}, "Garden AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/GardenAR/index.html", "image": "./assets/signs/qr/gardenar.png"}, "Wedding Planner AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/VOWSPACE/index.html", "image": "./assets/signs/qr/vowspace.png"}, "Poolscape AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Poolscape_AR/index.html", "image": "./assets/signs/qr/poolscape_ar.png"}, "TinyTroops AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/TinyTroopsAR/index.html", "image": "./assets/signs/qr/tinytroopsar.png"}, "Multiplayer Basketball AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/SkyboundWorld_GitHub_Render_Ready/github-pages/index.html", "image": "./assets/signs/qr/skyboundworld_github_render_ready.png"}};
@@ -38,39 +38,71 @@ async function ensureFonts(){
  }
 }
 
-function makeLettering(label, boardW, boardH, placement){
+function roundedRect(ctx,x,y,w,h,r){
+ ctx.beginPath();
+ ctx.moveTo(x+r,y);
+ ctx.arcTo(x+w,y,x+w,y+h,r);
+ ctx.arcTo(x+w,y+h,x,y+h,r);
+ ctx.arcTo(x,y+h,x,y,r);
+ ctx.arcTo(x,y,x+w,y,r);
+ ctx.closePath();
+}
+
+function makeLettering(label, category, boardW, boardH, placement){
  const c = document.createElement('canvas');
  c.width = 1024;
- c.height = 320;
+ c.height = 384;
  const ctx = c.getContext('2d');
  ctx.clearRect(0,0,c.width,c.height);
- const lines = label === 'Multiplayer Basketball AR' ? ['Multiplayer','Basketball AR'] : [label];
- const size = Math.min(...lines.map(line => fitText(ctx,line,910,lines.length>1?126:148))); 
- ctx.textAlign = 'center';
- ctx.textBaseline = 'middle';
- ctx.save();
- ctx.translate(512, 160);
- 
- ctx.font = `700 ${size}px Lato, Arial, sans-serif`;
- ctx.lineJoin = 'round';
- ctx.miterLimit = 2;
- ctx.strokeStyle = 'rgba(78, 43, 20, 0.9)';
- ctx.lineWidth = 10;
- lines.forEach((line,i)=>ctx.strokeText(line,0,(i-(lines.length-1)/2)*size*1.02,900));
- ctx.fillStyle = '#f7ebc9';
- ctx.shadowColor = 'rgba(0,0,0,0.22)';
- ctx.shadowBlur = 5;
- ctx.shadowOffsetY = 2;
- lines.forEach((line,i)=>ctx.fillText(line,0,(i-(lines.length-1)/2)*size*1.02,900));
- ctx.restore();
+ const pad=46, radius=44;
+ const panel={x:pad,y:36,w:c.width-pad*2,h:c.height-72};
+ roundedRect(ctx,panel.x,panel.y,panel.w,panel.h,radius);
+ const gradient=ctx.createLinearGradient(0,panel.y,0,panel.y+panel.h);
+ gradient.addColorStop(0,'#253027');
+ gradient.addColorStop(1,'#1b231d');
+ ctx.fillStyle=gradient;
+ ctx.fill();
+ ctx.lineWidth=8;
+ ctx.strokeStyle='#d8bf7a';
+ ctx.stroke();
+ ctx.lineWidth=2;
+ ctx.strokeStyle='rgba(255,245,214,0.35)';
+ roundedRect(ctx,panel.x+12,panel.y+12,panel.w-24,panel.h-24,34);
+ ctx.stroke();
+ ctx.fillStyle='#d8bf7a';
+ ctx.font='700 34px Lato, Arial, sans-serif';
+ ctx.textAlign='center';
+ ctx.textBaseline='middle';
+ ctx.letterSpacing='2px';
+ ctx.fillText(category,512,96,860);
+ ctx.strokeStyle='rgba(216,191,122,0.5)';
+ ctx.lineWidth=2;
+ ctx.beginPath(); ctx.moveTo(190,124); ctx.lineTo(834,124); ctx.stroke();
+ const lines = label === 'Multiplayer Basketball AR' ? ['Multiplayer','Basketball AR'] : (label.length>18 && label.includes(' ') ? [label.split(' ').slice(0,-1).join(' '), label.split(' ').slice(-1)[0]] : [label]);
+ const maxWidth = 820;
+ let size = lines.length>1?82:104;
+ do {
+   ctx.font = `700 ${size}px Lato, Arial, sans-serif`;
+   size -= 2;
+ } while(lines.some(line=>ctx.measureText(line).width>maxWidth) && size>34);
+ ctx.fillStyle='#fbf3de';
+ ctx.shadowColor='rgba(0,0,0,0.28)';
+ ctx.shadowBlur=8;
+ ctx.shadowOffsetY=3;
+ lines.forEach((line,i)=>ctx.fillText(line,512, lines.length>1 ? 198 + i*78 : 214, 860));
+ ctx.shadowColor='transparent';
+ ctx.font='600 24px Lato, Arial, sans-serif';
+ ctx.fillStyle='rgba(251,243,222,0.8)';
+ ctx.fillText('CLICK TO OPEN PROJECT',512,312,820);
  const tex = new THREE.CanvasTexture(c);
  tex.colorSpace = THREE.SRGBColorSpace;
  tex.needsUpdate = true;
- const mat = new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false, side:THREE.DoubleSide});
- const lettering = new THREE.Mesh(new THREE.PlaneGeometry(boardW, boardH), mat);
- lettering.position.set(placement?.x || 0, placement?.y || 0, placement?.z || -0.236);
+ const mat = new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false, side:THREE.DoubleSide, color:0xffffff});
+ const lettering = new THREE.Mesh(new THREE.PlaneGeometry(boardW*0.92, boardH*1.02), mat);
+ lettering.position.set(placement?.x || 0, placement?.y || 0, placement?.z || -0.246);
  lettering.rotation.y = placement?.ry ?? Math.PI;
- lettering.rotation.z = 0;
+ lettering.userData.defaultScale = new THREE.Vector3(1,1,1);
+ lettering.userData.material = mat;
  return lettering;
 }
 
@@ -89,11 +121,11 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  const locations=[];
  for(let i=0;i<definitions.length;i++){const angle=i*2*Math.PI/definitions.length;const target={x:start.x+Math.sin(angle)*(i===0?6:12+(i%3)*2),z:start.z-Math.cos(angle)*(i===0?6:12+(i%3)*2)};let pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>4));if(!pool.length)pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>2.5));pool.sort((a,b)=>horizontal(a,target)-horizontal(b,target));locations.push(pool[0]||null);}
  await ensureFonts();
- await Promise.all(definitions.map(async(def,i)=>{const p=locations[i];if(!p)return;const [file,label,title,boardY,boardW,boardH,placement]=def;try{const gltf=await loader.loadAsync('./assets/signs/'+file);const group=new THREE.Group();group.name='ProjectSign_'+label;const model=gltf.scene;model.rotation.x=-Math.PI/2;group.add(model);const scale=[.78,.72,.86,.57,.76,.82,.91,.83,.68,.75][i]??.8;group.scale.setScalar(scale);const offset=i===1?1.1:0;model.position.y=offset;group.position.set(p.x,p.y,p.z);group.rotation.y=Math.atan2(p.x-start.x,p.z-start.z);scene.add(group);
+ await Promise.all(definitions.map(async(def,i)=>{const p=locations[i];if(!p)return;const [file,label,title,category,boardY,boardW,boardH,placement]=def;try{const gltf=await loader.loadAsync('./assets/signs/'+file);const group=new THREE.Group();group.name='ProjectSign_'+label;const model=gltf.scene;model.rotation.x=-Math.PI/2;model.traverse(o=>{if(!o.isMesh)return;const mats=Array.isArray(o.material)?o.material:[o.material];for(const m of mats){if(m?.color){m.color.multiply(new THREE.Color(0.78,0.72,0.66));}if('roughness' in m)m.roughness=Math.min(1,(m.roughness??0.8)*1.05);if('metalness' in m)m.metalness=Math.max(0,m.metalness??0);}});group.add(model);const scale=[.78,.72,.86,.57,.76,.82,.91,.83,.68,.75][i]??.8;group.scale.setScalar(scale);const offset=i===1?1.1:0;model.position.y=offset;group.position.set(p.x,p.y,p.z);group.rotation.y=Math.atan2(p.x-start.x,p.z-start.z);scene.add(group);
  if(i===1){const post=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,2.15,7),new THREE.MeshStandardMaterial({color:0x795033}));post.position.set(-.94,1.075,0);group.add(post);const bar=new THREE.Mesh(new THREE.BoxGeometry(1.08,.09,.12),post.material);bar.position.set(-.48,2.12,0);group.add(bar);}
- const lettering=makeLettering(label, boardW, boardH, { ...placement, y:(placement?.y||0)+boardY+offset });
+ const lettering=makeLettering(label, category, boardW, boardH, { ...placement, y:(placement?.y||0)+boardY+offset });
  group.add(lettering);
- group.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(group);const height=box.max.y-p.y;const hit=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.75,box.max.x-box.min.x+.25),height+.3,Math.max(.65,box.max.z-box.min.z+.25)),new THREE.MeshBasicMaterial({visible:false}));hit.position.copy(box.getCenter(new THREE.Vector3()));scene.add(hit);signs.push({group,hit,label,title,p});
+ group.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(group);const height=box.max.y-p.y;const hit=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.75,box.max.x-box.min.x+.25),height+.3,Math.max(.65,box.max.z-box.min.z+.25)),new THREE.MeshBasicMaterial({visible:false}));hit.position.copy(box.getCenter(new THREE.Vector3()));scene.add(hit);signs.push({group,hit,label,title,p,lettering});
  }catch(e){console.error('Project sign failed',file,e);}}));
  function showQR(s){
  const info=qrProjects[s.label];
@@ -113,6 +145,6 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  host.addEventListener('click',e=>{const s=pick(e);if(!s)return;e.stopImmediatePropagation();open(s);},true);
  host.addEventListener('pointermove',e=>{if(!document.body.classList.contains('ocean-active'))canvas.style.cursor=pick(e)?'pointer':'';});
  button.addEventListener('click',()=>open(nearest));window.addEventListener('keydown',e=>{if(!document.body.classList.contains('ocean-active')&&e.code==='KeyF'&&document.body.classList.contains('is-exploring')&&nearest&&!document.querySelector('dialog[open]')){e.preventDefault();open(nearest);}});
- function update(){nearest=null;let best=5;for(const s of signs){const d=horizontal(camera.position,s.p);if(d<best){best=d;nearest=s;}}button.hidden=!nearest;button.textContent=nearest?'View '+nearest.label+' · F':'';hint.textContent=nearest?'Click or tap the wooden sign to view the project, or press F.':`Walk up to any wooden sign and click or tap it to view my work or launch AR.`;}
+ function update(){nearest=null;let best=5;for(const s of signs){const d=horizontal(camera.position,s.p);const active=d<6;if(s.lettering){const scale=active?1.035:1; s.lettering.scale.set(scale,scale,1); if(s.lettering.material?.color)s.lettering.material.color.set(active?0xfff8ee:0xffffff);} if(d<best){best=d;nearest=s;}}button.hidden=!nearest;button.textContent=nearest?'View '+nearest.label+' · F':'';hint.textContent=nearest?'Click or tap this project marker to open the matching work, or press F.':`Walk up to any project marker and click or tap it to open the matching project.`;}
  return {update,signs,open,pick};
 }
