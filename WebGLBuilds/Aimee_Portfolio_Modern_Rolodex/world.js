@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
-import {createOcean} from './ocean.js';
-import {createProjectSigns} from './project-signs.js?v=qr-signs-3';
+import {createOcean} from './ocean.js?v=straight-2';
+import {createProjectSigns} from './project-signs.js?v=straight-2';
 
 function createGardenInteractions({scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
  const ui=document.createElement('div');ui.className='garden-tools';
@@ -144,7 +144,9 @@ const keys=new Set(),keyExpiry=new Map(),touchKeys=new Set();let active=true,yaw
 const panel=document.getElementById('worldControls');
 let ocean=null,underwater=false,forestPose=null,oceanPose=null;
 const switcher=document.createElement("div");switcher.className="world-picker";switcher.innerHTML='<button type="button" data-world="forest" aria-pressed="true">🌳 Forest</button><button type="button" data-world="ocean" aria-pressed="false">🐠 Ocean</button>';panel.prepend(switcher);
-switcher.addEventListener("click",e=>{const b=e.target.closest("[data-world]");if(!b||!ready)return;const next=b.dataset.world==="ocean";if(next===underwater)return;stopMovement();if(next){ocean??=createOcean();forestPose={p:camera.position.clone(),yaw};camera.position.copy(oceanPose?.p||new THREE.Vector3(0,1.7,0));yaw=oceanPose?.yaw||0;}else{oceanPose={p:camera.position.clone(),yaw};camera.position.copy(forestPose.p);yaw=forestPose.yaw;}underwater=next;document.body.classList.toggle("ocean-active",next);for(const btn of switcher.querySelectorAll("button"))btn.setAttribute("aria-pressed",String(btn===b));status.textContent=next?"Walk the ocean floor · Watch the fish explore.":"Walk around the forest and click wooden signs to view projects.";});
+switcher.addEventListener("click",e=>{const b=e.target.closest("[data-world]");if(!b||!ready)return;const next=b.dataset.world==="ocean";if(next===underwater)return;stopMovement();if(next){ocean??=createOcean();forestPose={p:camera.position.clone(),yaw};camera.position.copy(oceanPose?.p||new THREE.Vector3(0,1.7,0));yaw=oceanPose?.yaw||0;}else{oceanPose={p:camera.position.clone(),yaw};camera.position.copy(forestPose.p);yaw=forestPose.yaw;}underwater=next;document.body.classList.toggle("ocean-active",next);for(const btn of switcher.querySelectorAll("button"))btn.setAttribute("aria-pressed",String(btn===b));status.textContent=next?"Walk the ocean floor · Click or tap labeled rocks to explore projects.":"Walk around the forest and click wooden signs to view projects.";});
+host.addEventListener('click',e=>{if(!underwater||!document.body.classList.contains('is-exploring')||e.target!==renderer.domElement||document.querySelector('dialog[open]'))return;const rock=ocean?.pick(e,camera,renderer.domElement);if(rock){e.stopImmediatePropagation();stopMovement();window.openPortfolioSignProject?.(rock.title);}},true);
+host.addEventListener('pointermove',e=>{if(underwater&&e.target===renderer.domElement)renderer.domElement.style.cursor=ocean?.pick(e,camera,renderer.domElement)?'pointer':'';});
 const animals=[],terrain=[],obstacles=[],groundCache=new Map(),ray=new THREE.Raycaster(),bounds=new THREE.Box3();
 const down=new THREE.Vector3(0,-1,0),origin=new THREE.Vector3();
 function typing(e){return e.target.closest?.('input,textarea,select,[contenteditable="true"],[role="tab"]');}

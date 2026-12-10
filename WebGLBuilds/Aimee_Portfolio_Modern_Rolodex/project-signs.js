@@ -2,24 +2,24 @@ import * as THREE from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
 const definitions = [
- ['01_single_arrow.glb','Rewind AR','Rewind AR Tape Shelf',1.04,1.24,.37,{x:0.00,y:0.01,z:-0.236,rz:-0.06,ry:Math.PI,italic:true}],
- ['02_hanging.glb','Garden AR','Garden AR',.25,1.25,.23,{x:0.00,y:0.02,z:-0.118,rz:-0.025,ry:Math.PI,italic:true}],
- ['03_arch_double.glb','Grammar Glider','Grammar Glider',1.31,1.22,.37,{x:0.00,y:0.02,z:-0.236,rz:-0.04,ry:Math.PI,italic:true}],
- ['04_tall_directional.glb','Thermo Fisher VR','Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator',2.52,1.52,.39,{x:0.02,y:0.03,z:-0.236,rz:-0.055,ry:Math.PI,italic:true}],
- ['05_opposing_arrows.glb','AR Basketball','Skybound AR Basketball',1.12,1.40,.38,{x:0.00,y:0.02,z:-0.236,rz:0.045,ry:Math.PI,italic:true}],
- ['06_three_plank.glb','Digestion Expedition','Digestion Expedition',1.13,1.18,.25,{x:0.00,y:0.00,z:-0.236,rz:-0.03,ry:Math.PI,italic:true}],
- ['07_double_post_rectangular.glb','Wedding Planner AR','Wedding Planner AR',1.02,1.38,.25,{x:0.00,y:0.01,z:-0.236,rz:0.03,ry:Math.PI,italic:true}],
- ['08_double_post_arch.glb','VR Escape Room','World War II Escape Room',1.15,1.40,.35,{x:0.00,y:0.02,z:-0.236,rz:-0.02,ry:Math.PI,italic:true}],
- ['01_single_arrow.glb','Poolscape AR','Poolscape AR',1.04,1.24,.37,{x:0,y:.01,z:-.236,rz:-.06,ry:Math.PI}],
- ['07_double_post_rectangular.glb','TinyTroops AR','TinyTroops AR',1.02,1.38,.25,{x:0,y:.01,z:-.236,rz:.03,ry:Math.PI}]
+ ['01_single_arrow.glb','Rewind AR','Rewind AR Tape Shelf',1.04,1.24,.37,{x:0.00,y:0.01,z:-0.236,rz:0,ry:Math.PI,italic:false}],
+ ['02_hanging.glb','Garden AR','Garden AR',.25,1.25,.23,{x:0.00,y:0.02,z:-0.118,rz:0,ry:Math.PI,italic:false}],
+ ['03_arch_double.glb','Grammar Glider','Grammar Glider',1.31,1.22,.37,{x:0.00,y:0.02,z:-0.236,rz:0,ry:Math.PI,italic:false}],
+ ['04_tall_directional.glb','Thermo Fisher VR','Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator',2.52,1.52,.39,{x:0.02,y:0.03,z:-0.236,rz:0,ry:Math.PI,italic:false}],
+ ['05_opposing_arrows.glb','Multiplayer Basketball AR','Multiplayer Basketball AR',1.12,1.40,.38,{x:0.00,y:0.02,z:-0.236,rz:0,ry:Math.PI,italic:false}],
+ ['06_three_plank.glb','Digestion Expedition','Digestion Expedition',1.13,1.18,.25,{x:0.00,y:0.00,z:-0.236,rz:0,ry:Math.PI,italic:false}],
+ ['07_double_post_rectangular.glb','Wedding Planner AR','Wedding Planner AR',1.02,1.38,.25,{x:0.00,y:0.01,z:-0.236,rz:0,ry:Math.PI,italic:false}],
+ ['08_double_post_arch.glb','VR Escape Room','World War II Escape Room',1.15,1.40,.35,{x:0.00,y:0.02,z:-0.236,rz:0,ry:Math.PI,italic:false}],
+ ['01_single_arrow.glb','Poolscape AR','Poolscape AR',1.04,1.24,.37,{x:0,y:.01,z:-.236,rz:0,ry:Math.PI}],
+ ['07_double_post_rectangular.glb','TinyTroops AR','TinyTroops AR',1.02,1.38,.25,{x:0,y:.01,z:-.236,rz:0,ry:Math.PI}]
 ];
 
-const qrProjects = {"Rewind AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Rewind_AR_Tape_Shelf/index.html", "image": "./assets/signs/qr/rewind_ar_tape_shelf.png"}, "Garden AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/GardenAR/index.html", "image": "./assets/signs/qr/gardenar.png"}, "Wedding Planner AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/VOWSPACE/index.html", "image": "./assets/signs/qr/vowspace.png"}, "Poolscape AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Poolscape_AR/index.html", "image": "./assets/signs/qr/poolscape_ar.png"}, "TinyTroops AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/TinyTroopsAR/index.html", "image": "./assets/signs/qr/tinytroopsar.png"}, "AR Basketball": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/SkyboundWorld_GitHub_Render_Ready/github-pages/index.html", "image": "./assets/signs/qr/skyboundworld_github_render_ready.png"}};
+const qrProjects = {"Rewind AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Rewind_AR_Tape_Shelf/index.html", "image": "./assets/signs/qr/rewind_ar_tape_shelf.png"}, "Garden AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/GardenAR/index.html", "image": "./assets/signs/qr/gardenar.png"}, "Wedding Planner AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/VOWSPACE/index.html", "image": "./assets/signs/qr/vowspace.png"}, "Poolscape AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Poolscape_AR/index.html", "image": "./assets/signs/qr/poolscape_ar.png"}, "TinyTroops AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/TinyTroopsAR/index.html", "image": "./assets/signs/qr/tinytroopsar.png"}, "Multiplayer Basketball AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/SkyboundWorld_GitHub_Render_Ready/github-pages/index.html", "image": "./assets/signs/qr/skyboundworld_github_render_ready.png"}};
 
 function fitText(ctx, label, maxWidth, startSize, family='Lato') {
  let size = startSize;
  do {
-   ctx.font = `italic 700 ${size}px ${family}, Arial, sans-serif`;
+   ctx.font = `700 ${size}px ${family}, Arial, sans-serif`;
    size -= 2;
  } while (ctx.measureText(label).width > maxWidth && size > 28);
  return size;
@@ -29,7 +29,7 @@ async function ensureFonts(){
  if (document.fonts?.load) {
    try {
      await Promise.all([
-       document.fonts.load('italic 700 64px Lato'),
+       document.fonts.load('700 64px Lato'),
        document.fonts.load('700 64px Lato')
      ]);
    } catch (e) {
@@ -44,23 +44,24 @@ function makeLettering(label, boardW, boardH, placement){
  c.height = 320;
  const ctx = c.getContext('2d');
  ctx.clearRect(0,0,c.width,c.height);
- const size = fitText(ctx, label, 910, 118);
+ const lines = label === 'Multiplayer Basketball AR' ? ['Multiplayer','Basketball AR'] : [label];
+ const size = Math.min(...lines.map(line => fitText(ctx,line,910,lines.length>1?126:148))); 
  ctx.textAlign = 'center';
  ctx.textBaseline = 'middle';
  ctx.save();
  ctx.translate(512, 160);
- ctx.rotate(placement?.rz || 0);
- ctx.font = `italic 700 ${size}px Lato, Arial, sans-serif`;
+ 
+ ctx.font = `700 ${size}px Lato, Arial, sans-serif`;
  ctx.lineJoin = 'round';
  ctx.miterLimit = 2;
  ctx.strokeStyle = 'rgba(78, 43, 20, 0.9)';
  ctx.lineWidth = 10;
- ctx.strokeText(label, 0, 0, 900);
+ lines.forEach((line,i)=>ctx.strokeText(line,0,(i-(lines.length-1)/2)*size*1.02,900));
  ctx.fillStyle = '#f7ebc9';
  ctx.shadowColor = 'rgba(0,0,0,0.22)';
  ctx.shadowBlur = 5;
  ctx.shadowOffsetY = 2;
- ctx.fillText(label, 0, 0, 900);
+ lines.forEach((line,i)=>ctx.fillText(line,0,(i-(lines.length-1)/2)*size*1.02,900));
  ctx.restore();
  const tex = new THREE.CanvasTexture(c);
  tex.colorSpace = THREE.SRGBColorSpace;
@@ -69,7 +70,7 @@ function makeLettering(label, boardW, boardH, placement){
  const lettering = new THREE.Mesh(new THREE.PlaneGeometry(boardW, boardH), mat);
  lettering.position.set(placement?.x || 0, placement?.y || 0, placement?.z || -0.236);
  lettering.rotation.y = placement?.ry ?? Math.PI;
- lettering.rotation.z = placement?.rz || 0;
+ lettering.rotation.z = 0;
  return lettering;
 }
 
@@ -103,7 +104,7 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  const heading=document.createElement('h2');heading.textContent=s.label;heading.id='forestQRTitle';dialog.setAttribute('aria-labelledby',heading.id);
  const caption=document.createElement('p');caption.textContent='Scan with your phone camera to open the AR experience.';
  const img=document.createElement('img');img.src=info.image;img.alt='QR code for '+s.label;img.width=300;img.height=300;
- const launch=document.createElement('a');launch.href=info.url;launch.target='_blank';launch.rel='noopener noreferrer';launch.className='qr-launch';launch.textContent='Launch experience';
+ const launch=document.createElement('a');launch.href=info.url;launch.target='_blank';launch.rel='noopener noreferrer';launch.className='qr-launch';launch.textContent='Launch desktop experience';launch.onclick=e=>{e.preventDefault();dialog.close();window.openPortfolioDesktop?.(info.url,s.title);};
  const details=document.createElement('button');details.type='button';details.className='qr-details';details.textContent='View project details';details.onclick=()=>{dialog.close();window.openPortfolioSignProject?.(s.title);};
  dialog.append(close,heading,caption,img,launch,details);dialog.showModal();
  }

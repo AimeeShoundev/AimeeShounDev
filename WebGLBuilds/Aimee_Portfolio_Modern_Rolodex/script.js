@@ -1334,12 +1334,20 @@ devModeButton.addEventListener("click", () => {
 renderProjects();
 selectFeature(0);
 
+// Shared desktop launcher: retain the world and its camera position.
+window.openPortfolioDesktop = function(url,title){
+ const u=new URL(url,location.href);if(!['https:','http:'].includes(u.protocol))return;
+ let d=document.getElementById('desktopExperienceDialog');if(!d){d=document.createElement('dialog');d.id='desktopExperienceDialog';d.className='project-modal desktop-experience';document.body.append(d);d.addEventListener('close',()=>{d.querySelector('iframe')?.remove();d.replaceChildren();});}
+ d.replaceChildren();const bar=document.createElement('div');bar.className='desktop-bar';const h=document.createElement('h2');h.textContent=title;const external=document.createElement('a');external.href=u.href;external.target='_blank';external.rel='noopener noreferrer';external.textContent='Open in separate tab ↗';const close=document.createElement('button');close.type='button';close.className='desktop-close';close.textContent='×';close.setAttribute('aria-label','Close desktop experience');close.onclick=()=>d.close();bar.append(h,external,close);const note=document.createElement('p');note.className='desktop-note';note.textContent='If the experience does not load or needs full-screen AR, open it in a separate tab.';const frame=document.createElement('iframe');frame.title=title;frame.src=u.href;frame.allow='fullscreen; autoplay; camera; microphone; xr-spatial-tracking; accelerometer; gyroscope; gamepad';frame.allowFullscreen=true;d.append(bar,note,frame);d.showModal();close.focus();
+};
+function desktopButton(url,title){const b=document.createElement('button');b.type='button';b.className='solid-link desktop-launch';b.textContent='Launch desktop experience';b.onclick=()=>window.openPortfolioDesktop(url,title);return b;}
+// Keep live demo rows within the portfolio; modified clicks still open a tab.
+document.querySelectorAll('.demo-row').forEach(row=>{if(!row.href.includes('/WebGLBuilds/'))return;row.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();window.openPortfolioDesktop(row.href,row.querySelector('h3')?.textContent.trim()||'Desktop experience');});});
 // Forest sign bridge: open the original archive modal, or a matching live demo.
 window.openPortfolioSignProject = function(title) {
   const project = projects.find(p => p.title === title);
-  if (project) { openProjectModal(project); return; }
   const row = [...document.querySelectorAll('.demo-row')].find(a => a.querySelector('h3')?.textContent.trim() === title);
-  if (!row) return;
+  if (!row) { if(project) openProjectModal(project); return; }
   let dialog = document.getElementById('forestDemoDialog');
   if (!dialog) {
     dialog = document.createElement('dialog');dialog.id='forestDemoDialog';dialog.className='project-modal';
@@ -1352,9 +1360,9 @@ window.openPortfolioSignProject = function(title) {
   const body=document.createElement('div');body.className='forest-demo-content';
   const heading=document.createElement('h2');heading.textContent=title;
   const description=document.createElement('p');description.textContent=row.querySelector('p')?.textContent||'';
-  const link=document.createElement('a');link.className='solid-link';link.href=row.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Launch live experience ↗';
-  body.append(heading,description,link);
-  if(row.nextElementSibling?.classList.contains('demo-video')){const video=row.nextElementSibling.cloneNode(true);video.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));video.querySelectorAll('iframe').forEach(frame=>{frame.loading='eager';const url=new URL(frame.src);if(/^https?:$/.test(location.protocol))url.searchParams.set('origin',location.origin);url.searchParams.set('playsinline','1');frame.src=url.href;frame.referrerPolicy='strict-origin-when-cross-origin';});body.append(video);}
+  const link=desktopButton(row.href,title);const separate=document.createElement('a');separate.href=row.href;separate.target='_blank';separate.rel='noopener noreferrer';separate.textContent='Open in separate tab ↗';
+  body.append(heading,description,link,separate);if(project?.contribution){const contribution=document.createElement('p');contribution.textContent=project.contribution;body.append(contribution);}
+  if(row.nextElementSibling?.classList.contains('demo-video')){const video=row.nextElementSibling.cloneNode(true);video.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));video.querySelectorAll('iframe').forEach(frame=>{frame.loading='eager';const url=new URL(frame.src);if(/^https?:$/.test(location.protocol))url.searchParams.set('origin',location.origin);url.searchParams.set('playsinline','1');frame.src=url.href;frame.referrerPolicy='strict-origin-when-cross-origin';});body.append(video);}else if(project?.videoFile){const v=document.createElement('video');v.src=project.videoFile;v.controls=true;v.playsInline=true;body.append(v);}else{const note=document.createElement('p');note.textContent='No demonstration video is currently available for this project.';body.append(note);}
   dialog.append(close,body);dialog.showModal();close.focus();
 };
 
