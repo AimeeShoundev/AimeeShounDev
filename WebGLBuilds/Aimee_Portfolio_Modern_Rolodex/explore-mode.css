@@ -64,3 +64,5 @@ body.is-exploring .project-sign-tools{width:100%;font:700 14px/1.4 Lato,Arial,sa
 }
 
 .marker-menu{display:none;max-width:100%;border:1px solid #b5cbb1;border-radius:12px;padding:8px 12px;background:#fff;color:#244b36;font:700 13px Lato,Arial,sans-serif;}body.is-exploring .marker-menu{display:block;}#portfolioWorld canvas{touch-action:manipulation;}
+
+.marker-qr{margin-top:12px}.marker-qr summary{cursor:pointer;font-weight:700}.marker-qr img{display:block;max-width:100%;height:auto;margin-top:8px}

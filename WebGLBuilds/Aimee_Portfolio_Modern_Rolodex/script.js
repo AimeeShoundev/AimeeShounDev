@@ -954,7 +954,7 @@ let modalOpener = null;
 let imageRequest = 0;
 
 function fileNumber(project) {
-  return String(projects.indexOf(project) + 1).padStart(3, "0");
+  return projects.includes(project) ? String(projects.indexOf(project) + 1).padStart(3, "0") : "DEMO";
 }
 
 function getFilteredProjects(filter, query) {
@@ -991,7 +991,7 @@ function createProjectRow(project) {
   }
   name.append(titleLine);
   name.append(span("project-collection", project.collection));
-  if (!project.video && !project.videoFile) name.append(span("project-collection", "Demo unavailable due to an NDA."));
+  if (!project.video && !project.videoFile) name.append(span("project-collection", "A demonstration video is not currently available for this project."));
   row.append(span("project-file", fileNumber(project)), name,
     span("project-type", project.type), span("project-open", "Open ↗"));
   row.addEventListener("click", () => openProjectModal(project));
@@ -1090,6 +1090,7 @@ function watchUrl(embedUrl) {
 
 function openProjectModal(project) {
   if (!project) return;
+  document.querySelectorAll("[data-marker-action]").forEach(e=>e.remove());
   modalOpener = document.activeElement;
   const thisRequest = ++imageRequest;
   document.getElementById("modalFile").textContent = `THE SHOUN FILES / ${fileNumber(project)}`;
@@ -1146,7 +1147,7 @@ function openProjectModal(project) {
   watchLink.hidden = !hasVideo;
   videoNote.hidden = false;
   videoNote.textContent = !hasVideo
-    ? "Demo unavailable due to an NDA."
+    ? "A demonstration video is not currently available for this project."
     : project.videoFile
     ? "Use the player controls to watch this demonstration."
     : canEmbed
