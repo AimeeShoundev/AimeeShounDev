@@ -8,13 +8,13 @@ const definitions = [
  ['04_tall_directional.glb','Thermo Fisher VR','Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator',2.52,1.52,.39,{x:0.02,y:0.03,z:-0.236,rz:-0.055,ry:Math.PI,italic:true}],
  ['05_opposing_arrows.glb','AR Basketball','Skybound AR Basketball',1.12,1.40,.38,{x:0.00,y:0.02,z:-0.236,rz:0.045,ry:Math.PI,italic:true}],
  ['06_three_plank.glb','Digestion Expedition','Digestion Expedition',1.13,1.18,.25,{x:0.00,y:0.00,z:-0.236,rz:-0.03,ry:Math.PI,italic:true}],
- ['07_double_post_rectangular.glb','Wedding Planner','VOWSPACE Wedding Planner',1.02,1.38,.25,{x:0.00,y:0.01,z:-0.236,rz:0.03,ry:Math.PI,italic:true}],
+ ['07_double_post_rectangular.glb','Wedding Planner AR','Wedding Planner AR',1.02,1.38,.25,{x:0.00,y:0.01,z:-0.236,rz:0.03,ry:Math.PI,italic:true}],
  ['08_double_post_arch.glb','VR Escape Room','World War II Escape Room',1.15,1.40,.35,{x:0.00,y:0.02,z:-0.236,rz:-0.02,ry:Math.PI,italic:true}],
  ['01_single_arrow.glb','Poolscape AR','Poolscape AR',1.04,1.24,.37,{x:0,y:.01,z:-.236,rz:-.06,ry:Math.PI}],
  ['07_double_post_rectangular.glb','TinyTroops AR','TinyTroops AR',1.02,1.38,.25,{x:0,y:.01,z:-.236,rz:.03,ry:Math.PI}]
 ];
 
-const qrProjects = {"Rewind AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Rewind_AR_Tape_Shelf/index.html", "image": "./assets/signs/qr/rewind_ar_tape_shelf.png"}, "Garden AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/GardenAR/index.html", "image": "./assets/signs/qr/gardenar.png"}, "Wedding Planner": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/VOWSPACE/index.html", "image": "./assets/signs/qr/vowspace.png"}, "Poolscape AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Poolscape_AR/index.html", "image": "./assets/signs/qr/poolscape_ar.png"}, "TinyTroops AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/TinyTroopsAR/index.html", "image": "./assets/signs/qr/tinytroopsar.png"}, "AR Basketball": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/SkyboundWorld_GitHub_Render_Ready/github-pages/index.html", "image": "./assets/signs/qr/skyboundworld_github_render_ready.png"}};
+const qrProjects = {"Rewind AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Rewind_AR_Tape_Shelf/index.html", "image": "./assets/signs/qr/rewind_ar_tape_shelf.png"}, "Garden AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/GardenAR/index.html", "image": "./assets/signs/qr/gardenar.png"}, "Wedding Planner AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/VOWSPACE/index.html", "image": "./assets/signs/qr/vowspace.png"}, "Poolscape AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Poolscape_AR/index.html", "image": "./assets/signs/qr/poolscape_ar.png"}, "TinyTroops AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/TinyTroopsAR/index.html", "image": "./assets/signs/qr/tinytroopsar.png"}, "AR Basketball": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/SkyboundWorld_GitHub_Render_Ready/github-pages/index.html", "image": "./assets/signs/qr/skyboundworld_github_render_ready.png"}};
 
 function fitText(ctx, label, maxWidth, startSize, family='Lato') {
  let size = startSize;
@@ -77,7 +77,7 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  const ray=new THREE.Raycaster(), pointer=new THREE.Vector2(), loader=new GLTFLoader(), signs=[];
  const start=camera.position.clone(); const canvas=host.querySelector('canvas');
  const ui=document.createElement('div');ui.className='project-sign-tools';
- const hint=document.createElement('span');hint.setAttribute('role','status');hint.textContent='Explore the wooden project signs.';
+ const hint=document.createElement('span');hint.setAttribute('role','status');hint.textContent='Walk up to a wooden sign and click or tap it to view a project.';
  const button=document.createElement('button');button.type='button';button.hidden=true;ui.append(hint,button);panel.append(ui);
  let nearest=null;
  const horizontal=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -112,6 +112,6 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  host.addEventListener('click',e=>{const s=pick(e);if(!s)return;e.stopImmediatePropagation();if(horizontal(camera.position,s.p)<=5)open(s);else hint.textContent='Walk closer to '+s.label+' to explore.';},true);
  host.addEventListener('pointermove',e=>{canvas.style.cursor=pick(e)?'pointer':'';});
  button.addEventListener('click',()=>open(nearest));window.addEventListener('keydown',e=>{if(!document.body.classList.contains('ocean-active')&&e.code==='KeyF'&&document.body.classList.contains('is-exploring')&&nearest&&!document.querySelector('dialog[open]')){e.preventDefault();open(nearest);}});
- function update(){nearest=null;let best=5;for(const s of signs){const d=horizontal(camera.position,s.p);if(d<best){best=d;nearest=s;}}button.hidden=!nearest;button.textContent=nearest?'View '+nearest.label+' · F':'';hint.textContent=nearest?'Click the nearby sign or use the button.':`Explore ${signs.length} wooden project signs around the forest.`;}
+ function update(){nearest=null;let best=5;for(const s of signs){const d=horizontal(camera.position,s.p);if(d<best){best=d;nearest=s;}}button.hidden=!nearest;button.textContent=nearest?'View '+nearest.label+' · F':'';hint.textContent=nearest?'Click or tap the wooden sign to view the project, or press F.':`Walk up to any wooden sign and click or tap it to view my work or launch AR.`;}
  return {update,signs};
 }

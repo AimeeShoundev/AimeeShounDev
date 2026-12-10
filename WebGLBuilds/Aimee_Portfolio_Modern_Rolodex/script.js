@@ -1354,6 +1354,9 @@ window.openPortfolioSignProject = function(title) {
   const description=document.createElement('p');description.textContent=row.querySelector('p')?.textContent||'';
   const link=document.createElement('a');link.className='solid-link';link.href=row.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Launch live experience ↗';
   body.append(heading,description,link);
-  if(row.nextElementSibling?.classList.contains('demo-video'))body.append(row.nextElementSibling.cloneNode(true));
+  if(row.nextElementSibling?.classList.contains('demo-video')){const video=row.nextElementSibling.cloneNode(true);video.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));video.querySelectorAll('iframe').forEach(frame=>{frame.loading='eager';const url=new URL(frame.src);if(/^https?:$/.test(location.protocol))url.searchParams.set('origin',location.origin);url.searchParams.set('playsinline','1');frame.src=url.href;frame.referrerPolicy='strict-origin-when-cross-origin';});body.append(video);}
   dialog.append(close,body);dialog.showModal();close.focus();
 };
+
+// Keep direct playback links available if an external embed is blocked.
+document.querySelectorAll('.demo-video iframe').forEach(frame=>{const url=new URL(frame.src);if(/^https?:$/.test(location.protocol))url.searchParams.set('origin',location.origin);url.searchParams.set('playsinline','1');frame.src=url.href;frame.referrerPolicy='strict-origin-when-cross-origin';const card=frame.closest('.demo-video');if(card&&!card.querySelector('a[href*="youtu"]')){const a=document.createElement('a');a.className='text-link';a.href='https://www.youtube.com/watch?v='+url.pathname.split('/').pop();a.target='_blank';a.rel='noopener noreferrer';a.textContent='Watch on YouTube';card.append(a);}});
