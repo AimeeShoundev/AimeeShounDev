@@ -1351,25 +1351,35 @@ window.openPortfolioSignProject = function(title, experienceUrl) {
   const project = projects.find(p => normalize(p.title) === normalize(title));
   const rows = [...document.querySelectorAll('.demo-row')];
   const row = (experienceUrl && rows.find(a => a.href === new URL(experienceUrl,location.href).href)) || rows.find(a => normalize(a.querySelector('h3')?.textContent) === normalize(title));
-  if (!row && project) { openProjectModal(project); return true; }
-  if (!row && !experienceUrl) { console.warn('No project details found:',title); return false; }
+  if (!row && !project && !experienceUrl) { console.warn('No project details found:',title); return false; }
   let dialog = document.getElementById('forestDemoDialog');
   if (!dialog) {
     dialog = document.createElement('dialog');dialog.id='forestDemoDialog';dialog.className='project-modal';
-    dialog.setAttribute('aria-label','Live project');
-    dialog.addEventListener('close',()=>{dialog.replaceChildren();document.getElementById('exploreToggle')?.focus({preventScroll:true});});
+    dialog.setAttribute('aria-label','Project details');
+    dialog.addEventListener('close',()=>{if(!dialog.open)dialog.replaceChildren();});
     document.body.append(dialog);
   }
   dialog.replaceChildren();
   const close=document.createElement('button');close.type='button';close.className='modal-close';close.textContent='×';close.setAttribute('aria-label','Close project');close.onclick=()=>dialog.close();
   const body=document.createElement('div');body.className='forest-demo-content';
-  const heading=document.createElement('h2');heading.textContent=title;
+  const heading=document.createElement('h2');heading.textContent=row?.querySelector('h3')?.textContent||project?.title||title;
   const description=document.createElement('p');description.textContent=project?.description||row?.querySelector('p')?.textContent||'Explore this interactive AR experience.';
-  const url=row?.href||experienceUrl;const link=desktopButton(url,title);const separate=document.createElement('a');separate.href=url;separate.target='_blank';separate.rel='noopener noreferrer';separate.textContent='Open in separate tab ↗';
-  body.append(heading,description,link,separate);if(project?.contribution){const contribution=document.createElement('p');contribution.textContent=project.contribution;body.append(contribution);}
-  if(row?.nextElementSibling?.classList.contains('demo-video')){const video=row.nextElementSibling.cloneNode(true);video.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));video.querySelectorAll('iframe').forEach(frame=>{frame.loading='eager';const url=new URL(frame.src);if(/^https?:$/.test(location.protocol))url.searchParams.set('origin',location.origin);url.searchParams.set('playsinline','1');frame.src=url.href;frame.referrerPolicy='strict-origin-when-cross-origin';});body.append(video);}else if(project?.videoFile){const v=document.createElement('video');v.src=project.videoFile;v.controls=true;v.playsInline=true;body.append(v);}else{const note=document.createElement('p');note.textContent='No demonstration video is currently available for this project.';body.append(note);}
+  body.append(heading,description);
+  if(project?.contribution){const contribution=document.createElement('p');contribution.textContent=project.contribution;body.append(contribution);}
+  // The rolodex removes hidden iframe src attributes. Read its saved source instead.
+  const original=row?.nextElementSibling?.classList.contains('demo-video') ? row.nextElementSibling.querySelector('iframe') : null;
+  const source=original?.dataset.rdSource||original?.getAttribute('src')||project?.video;
+  if(source){
+    const u=new URL(source,location.href);u.searchParams.set('playsinline','1');if(/^https?:$/.test(location.protocol))u.searchParams.set('origin',location.origin);
+    const video=document.createElement('div');video.className='demo-video';const player=document.createElement('div');player.className='demo-video-player';
+    const frame=document.createElement('iframe');frame.src=u.href;frame.title=heading.textContent+' — video demonstration';frame.loading='eager';frame.referrerPolicy='strict-origin-when-cross-origin';frame.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen';frame.allowFullscreen=true;
+    const watch=document.createElement('a');watch.href=watchUrl(u.href);watch.target='_blank';watch.rel='noopener noreferrer';watch.textContent='Watch on YouTube ↗';watch.className='text-link';player.append(frame);video.append(player,watch);body.append(video);
+  }
+  if(project?.videoFile){const v=document.createElement('video');v.src=project.videoFile;v.controls=true;v.playsInline=true;body.append(v);}
+  if(!source&&!project?.videoFile){const note=document.createElement('p');note.textContent='A demonstration video is not currently available for this project.';body.append(note);}
+  const url=row?.href||experienceUrl;if(url){const link=desktopButton(url,heading.textContent);const separate=document.createElement('a');separate.href=url;separate.target='_blank';separate.rel='noopener noreferrer';separate.textContent='Open in separate tab ↗';body.append(link,separate);}
   dialog.append(close,body);dialog.showModal();close.focus();return true;
 };
 
 // Keep direct playback links available if an external embed is blocked.
-document.querySelectorAll('.demo-video iframe').forEach(frame=>{const url=new URL(frame.src);if(/^https?:$/.test(location.protocol))url.searchParams.set('origin',location.origin);url.searchParams.set('playsinline','1');frame.src=url.href;frame.referrerPolicy='strict-origin-when-cross-origin';const card=frame.closest('.demo-video');if(card&&!card.querySelector('a[href*="youtu"]')){const a=document.createElement('a');a.className='text-link';a.href='https://www.youtube.com/watch?v='+url.pathname.split('/').pop();a.target='_blank';a.rel='noopener noreferrer';a.textContent='Watch on YouTube';card.append(a);}});
+document.querySelectorAll('.demo-video iframe').forEach(frame=>{const raw=frame.dataset.rdSource||frame.getAttribute('src');if(!raw)return;const url=new URL(raw,location.href);if(/^https?:$/.test(location.protocol))url.searchParams.set('origin',location.origin);url.searchParams.set('playsinline','1');frame.src=url.href;frame.referrerPolicy='strict-origin-when-cross-origin';const card=frame.closest('.demo-video');if(card&&!card.querySelector('a[href*="youtu"]')){const a=document.createElement('a');a.className='text-link';a.href='https://www.youtube.com/watch?v='+url.pathname.split('/').pop();a.target='_blank';a.rel='noopener noreferrer';a.textContent='Watch on YouTube';card.append(a);}});
