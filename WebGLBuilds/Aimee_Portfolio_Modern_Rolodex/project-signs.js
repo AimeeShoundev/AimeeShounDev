@@ -144,7 +144,7 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  const ray=new THREE.Raycaster(), pointer=new THREE.Vector2(), loader=new GLTFLoader(), signs=[];
  const start=camera.position.clone(); const canvas=host.querySelector('canvas');
  const ui=document.createElement('div');ui.className='project-sign-tools';
- const hint=document.createElement('span');hint.setAttribute('role','status');hint.textContent='Walk up to a wooden sign and click or tap it to view a project.';
+ const hint=document.createElement('span');hint.setAttribute('role','status');hint.textContent='Follow the project trail. Walk up to a wooden sign and click or tap it to view a project.';
  const button=document.createElement('button');button.type='button';button.hidden=true;ui.append(hint,button);panel.append(ui);
  let nearest=null;
  const horizontal=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -152,10 +152,35 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  function walkable(a,b){const y=groundAt(b.x,b.z);if(y===null||Math.abs(y-a.y)>.75)return false;const d=new THREE.Vector3(b.x-a.x,0,b.z-a.z),len=d.length();for(const h of [.65,1.35]){ray.set(new THREE.Vector3(a.x,a.y+h,a.z),d.clone().normalize());ray.near=0;ray.far=len+.25;const meshes=obstacles.filter(o=>b.x>o.box.min.x-2&&b.x<o.box.max.x+2&&b.z>o.box.min.z-2&&b.z<o.box.max.z+2).map(o=>o.mesh);if(ray.intersectObjects(meshes,false).length)return false;}return true;}
  const queue=[{x:start.x,z:start.z,y:groundAt(start.x,start.z)}], seen=new Set(['0,0']), candidates=[];const step=1.5;
  for(let i=0;i<queue.length&&i<950;i++){const p=queue[i];const distance=horizontal(p,start);if(distance>=4&&distance<=23&&clear(p.x,p.z,p.y))candidates.push(p);if(distance>24)continue;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=p.x+dx*step,z=p.z+dz*step,key=Math.round((x-start.x)/step)+','+Math.round((z-start.z)/step);if(seen.has(key))continue;const b={x,z};if(!walkable(p,b))continue;seen.add(key);b.y=groundAt(x,z);queue.push(b);}}
+ const curatedTargets={
+  'Rewind AR': {x:-9,z:-7},
+  'Garden AR': {x:-4.5,z:-7},
+  'Wedding Planner AR': {x:0,z:-7},
+  'Poolscape AR': {x:4.5,z:-7},
+  'TinyTroops AR': {x:9,z:-7},
+  'Multiplayer Basketball AR': {x:-9,z:-13},
+  'Grammar Glider': {x:-4.5,z:-13},
+  'Digestion Expedition': {x:0,z:-13},
+  'Thermo Fisher VR': {x:4.5,z:-13},
+  'VR Escape Room': {x:9,z:-13}
+ };
  const locations=[];
- for(let i=0;i<definitions.length;i++){const angle=i*2*Math.PI/definitions.length;const target={x:start.x+Math.sin(angle)*(i===0?6:12+(i%3)*2),z:start.z-Math.cos(angle)*(i===0?6:12+(i%3)*2)};let pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>4));if(!pool.length)pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>2.5));pool.sort((a,b)=>horizontal(a,target)-horizontal(b,target));locations.push(pool[0]||null);}
+ const used=new Set();
+ const pointKey=point=>`${point.x.toFixed(2)},${point.z.toFixed(2)}`;
+ for(let i=0;i<definitions.length;i++){
+   const signLabel = definitions[i][1];
+   const offset=curatedTargets[signLabel]||{x:0,z:-10-i*2};
+   const target={x:start.x+offset.x,z:start.z+offset.z};
+   let pool=candidates.filter(point=>!used.has(pointKey(point))&&locations.every(other=>!other||horizontal(point,other)>3.5));
+   if(!pool.length)pool=candidates.filter(point=>!used.has(pointKey(point))&&locations.every(other=>!other||horizontal(point,other)>2.5));
+   if(!pool.length)pool=candidates.filter(point=>!used.has(pointKey(point)));
+   pool.sort((a,b)=>horizontal(a,target)-horizontal(b,target));
+   const picked=pool[0]||null;
+   if(picked)used.add(pointKey(picked));
+   locations.push(picked);
+ }
  await ensureFonts();
- await Promise.all(definitions.map(async(def,i)=>{const p=locations[i];if(!p)return;const [file,label,title,category,boardY,boardW,boardH,placement]=def;try{const gltf=await loader.loadAsync('./assets/signs/'+file);const group=new THREE.Group();group.name='ProjectSign_'+label;const model=gltf.scene;model.rotation.x=-Math.PI/2;model.traverse(o=>{if(!o.isMesh)return;const mats=Array.isArray(o.material)?o.material:[o.material];for(const m of mats){if(m?.color){m.color.multiply(new THREE.Color(0.78,0.72,0.66));}if('roughness' in m)m.roughness=Math.min(1,(m.roughness??0.8)*1.05);if('metalness' in m)m.metalness=Math.max(0,m.metalness??0);}});group.add(model);const scale=[.78,.72,.86,.57,.76,.82,.91,.83,.68,.75][i]??.8;group.scale.setScalar(scale);const offset=i===1?1.1:0;model.position.y=offset;group.position.set(p.x,p.y,p.z);group.rotation.y=Math.atan2(p.x-start.x,p.z-start.z);scene.add(group);
+ await Promise.all(definitions.map(async(def,i)=>{const p=locations[i];if(!p)return;const [file,label,title,category,boardY,boardW,boardH,placement]=def;try{const gltf=await loader.loadAsync('./assets/signs/'+file);const group=new THREE.Group();group.name='ProjectSign_'+label;const model=gltf.scene;model.rotation.x=-Math.PI/2;model.traverse(o=>{if(!o.isMesh)return;const mats=Array.isArray(o.material)?o.material:[o.material];for(const m of mats){if(m?.color){m.color.multiply(new THREE.Color(0.78,0.72,0.66));}if('roughness' in m)m.roughness=Math.min(1,(m.roughness??0.8)*1.05);if('metalness' in m)m.metalness=Math.max(0,m.metalness??0);}});group.add(model);const scale=[.78,.72,.86,.57,.76,.82,.91,.83,.68,.75][i]??.8;group.scale.setScalar(scale);const offset=i===1?1.1:0;model.position.y=offset;group.position.set(p.x,p.y,p.z);const faceTarget=new THREE.Vector3(start.x,p.y,start.z+1.5);group.lookAt(faceTarget);group.rotation.x=0;group.rotation.z=0;scene.add(group);
  if(i===1){const post=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,2.15,7),new THREE.MeshStandardMaterial({color:0x795033}));post.position.set(-.94,1.075,0);group.add(post);const bar=new THREE.Mesh(new THREE.BoxGeometry(1.08,.09,.12),post.material);bar.position.set(-.48,2.12,0);group.add(bar);}
  const lettering=makeLettering(label, category, boardW, boardH, { ...placement, y:(placement?.y||0)+boardY+offset });
  group.add(lettering);
@@ -179,6 +204,6 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  host.addEventListener('click',e=>{const s=pick(e);if(!s)return;e.stopImmediatePropagation();open(s);},true);
  host.addEventListener('pointermove',e=>{if(!document.body.classList.contains('ocean-active'))canvas.style.cursor=pick(e)?'pointer':'';});
  button.addEventListener('click',()=>open(nearest));window.addEventListener('keydown',e=>{if(!document.body.classList.contains('ocean-active')&&e.code==='KeyF'&&document.body.classList.contains('is-exploring')&&nearest&&!document.querySelector('dialog[open]')){e.preventDefault();open(nearest);}});
- function update(){nearest=null;let best=5;for(const s of signs){const d=horizontal(camera.position,s.p);const active=d<6;if(s.lettering){const scale=active?1.035:1; s.lettering.scale.set(scale,scale,1); if(s.lettering.material?.color)s.lettering.material.color.set(active?0xfff8ee:0xffffff);} if(d<best){best=d;nearest=s;}}button.hidden=!nearest;button.textContent=nearest?'View '+nearest.label+' · F':'';hint.textContent=nearest?'Click or tap this project marker to open the matching work, or press F.':`Walk up to any project marker and click or tap it to open the matching project.`;}
+ function update(){nearest=null;let best=5;for(const s of signs){const d=horizontal(camera.position,s.p);const active=d<6;if(s.lettering){const scale=active?1.035:1; s.lettering.scale.set(scale,scale,1); if(s.lettering.material?.color)s.lettering.material.color.set(active?0xfff8ee:0xffffff);} if(d<best){best=d;nearest=s;}}button.hidden=!nearest;button.textContent=nearest?'View '+nearest.label+' · F':'';hint.textContent=nearest?'Click or tap this sign to open the matching project, or press F.':`The forest signs are arranged in two easy-to-follow rows ahead of you. Click or tap any sign to open the matching project.`;}
  return {update,signs,open,pick};
 }
