@@ -48,17 +48,43 @@ function roundedRect(ctx,x,y,w,h,r){
  ctx.closePath();
 }
 
+
+function splitSignLabel(label){
+ const presets = {
+   'Wedding Planner AR': ['Wedding','Planner AR'],
+   'Multiplayer Basketball AR': ['Multiplayer','Basketball AR'],
+   'Digestion Expedition': ['Digestion','Expedition'],
+   'Grammar Glider': ['Grammar','Glider'],
+   'Poolscape AR': ['Poolscape','AR'],
+   'TinyTroops AR': ['TinyTroops','AR'],
+   'VR Escape Room': ['VR Escape','Room'],
+   'Thermo Fisher VR': ['Thermo Fisher','VR']
+ };
+ if (presets[label]) return presets[label];
+ const words = label.trim().split(/\s+/);
+ if (words.length <= 1) return [label];
+ if (label.length <= 12) return [label];
+ let best = [label], bestScore = Infinity;
+ for (let i=1;i<words.length;i++){
+   const left = words.slice(0,i).join(' ');
+   const right = words.slice(i).join(' ');
+   const score = Math.abs(left.length-right.length) + (left.length>16?4:0) + (right.length>16?4:0);
+   if (score < bestScore){ bestScore=score; best=[left,right]; }
+ }
+ return best;
+}
+
 function makeLettering(label, category, boardW, boardH, placement){
  const c = document.createElement('canvas');
- c.width = 1024;
- c.height = 384;
+ c.width = 960;
+ c.height = 460;
  const ctx = c.getContext('2d');
  ctx.clearRect(0,0,c.width,c.height);
- const pad=46, radius=44;
- const panel={x:pad,y:36,w:c.width-pad*2,h:c.height-72};
+ const padX=88, padY=32, radius=42;
+ const panel={x:padX,y:padY,w:c.width-padX*2,h:c.height-padY*2};
  roundedRect(ctx,panel.x,panel.y,panel.w,panel.h,radius);
  const gradient=ctx.createLinearGradient(0,panel.y,0,panel.y+panel.h);
- gradient.addColorStop(0,'#253027');
+ gradient.addColorStop(0,'#26332a');
  gradient.addColorStop(1,'#1b231d');
  ctx.fillStyle=gradient;
  ctx.fill();
@@ -67,38 +93,46 @@ function makeLettering(label, category, boardW, boardH, placement){
  ctx.stroke();
  ctx.lineWidth=2;
  ctx.strokeStyle='rgba(255,245,214,0.35)';
- roundedRect(ctx,panel.x+12,panel.y+12,panel.w-24,panel.h-24,34);
+ roundedRect(ctx,panel.x+10,panel.y+10,panel.w-20,panel.h-20,32);
  ctx.stroke();
+
  ctx.fillStyle='#d8bf7a';
- ctx.font='700 34px Lato, Arial, sans-serif';
+ ctx.font='700 28px Lato, Arial, sans-serif';
  ctx.textAlign='center';
  ctx.textBaseline='middle';
- ctx.letterSpacing='2px';
- ctx.fillText(category,512,96,860);
- ctx.strokeStyle='rgba(216,191,122,0.5)';
+ ctx.fillText(category, c.width/2, 84, panel.w-80);
+ ctx.strokeStyle='rgba(216,191,122,0.45)';
  ctx.lineWidth=2;
- ctx.beginPath(); ctx.moveTo(190,124); ctx.lineTo(834,124); ctx.stroke();
- const lines = label === 'Multiplayer Basketball AR' ? ['Multiplayer','Basketball AR'] : (label.length>18 && label.includes(' ') ? [label.split(' ').slice(0,-1).join(' '), label.split(' ').slice(-1)[0]] : [label]);
- const maxWidth = 820;
- let size = lines.length>1?82:104;
+ ctx.beginPath(); ctx.moveTo(200,110); ctx.lineTo(c.width-200,110); ctx.stroke();
+
+ const lines = splitSignLabel(label);
+ const maxWidth = 620;
+ let size = lines.length > 1 ? 82 : 92;
  do {
    ctx.font = `700 ${size}px Lato, Arial, sans-serif`;
    size -= 2;
  } while(lines.some(line=>ctx.measureText(line).width>maxWidth) && size>34);
+
  ctx.fillStyle='#fbf3de';
- ctx.shadowColor='rgba(0,0,0,0.28)';
- ctx.shadowBlur=8;
+ ctx.shadowColor='rgba(0,0,0,0.26)';
+ ctx.shadowBlur=6;
  ctx.shadowOffsetY=3;
- lines.forEach((line,i)=>ctx.fillText(line,512, lines.length>1 ? 198 + i*78 : 214, 860));
+ const centerY = lines.length>1 ? 212 : 202;
+ const lineGap = Math.round(size*0.98);
+ lines.forEach((line,i)=>ctx.fillText(line,c.width/2, centerY + (i-(lines.length-1)/2)*lineGap, panel.w-70));
+
  ctx.shadowColor='transparent';
- ctx.font='600 24px Lato, Arial, sans-serif';
+ ctx.font='600 22px Lato, Arial, sans-serif';
  ctx.fillStyle='rgba(251,243,222,0.8)';
- ctx.fillText('CLICK TO OPEN PROJECT',512,312,820);
+ ctx.fillText('CLICK TO OPEN PROJECT', c.width/2, 356, panel.w-90);
+
  const tex = new THREE.CanvasTexture(c);
  tex.colorSpace = THREE.SRGBColorSpace;
  tex.needsUpdate = true;
  const mat = new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false, side:THREE.DoubleSide, color:0xffffff});
- const lettering = new THREE.Mesh(new THREE.PlaneGeometry(boardW*0.92, boardH*1.02), mat);
+ const plaqueWidth = Math.max(boardW*0.72, 0.82);
+ const plaqueHeight = Math.max(boardH*1.46, 0.34);
+ const lettering = new THREE.Mesh(new THREE.PlaneGeometry(plaqueWidth, plaqueHeight), mat);
  lettering.position.set(placement?.x || 0, placement?.y || 0, placement?.z || -0.246);
  lettering.rotation.y = placement?.ry ?? Math.PI;
  lettering.userData.defaultScale = new THREE.Vector3(1,1,1);
