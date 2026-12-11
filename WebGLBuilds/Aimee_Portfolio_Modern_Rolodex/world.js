@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 import {createOcean} from './ocean.js?v=unified-details-11';
-import {createProjectSigns} from './project-signs.js?v=unified-details-11';
+import {createPlanet} from './planet.js?v=planet-world-1';
+import {createProjectSigns} from './project-signs.js?v=worldwide-signs-20261211';
 
 function createGardenInteractions({scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
  const ui=document.createElement('div');ui.className='garden-tools';
@@ -142,21 +143,40 @@ scene.add(new THREE.HemisphereLight(0xe7f8ff,0x555234,2.4));const sun=new THREE.
 const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,250);camera.rotation.order='YXZ';camera.position.set(7,3,-3);
 const keys=new Set(),keyExpiry=new Map(),touchKeys=new Set();let active=true,yaw=0,pitch=-.08,last=performance.now(),ready=false,mixer=null,garden=null,projectSigns=null;
 const panel=document.getElementById('worldControls');
-let ocean=null,underwater=false,forestPose=null,oceanPose=null;
-const switcher=document.createElement("div");switcher.className="world-picker";switcher.innerHTML='<button type="button" data-world="forest" aria-pressed="true">🌳 Forest</button><button type="button" data-world="ocean" aria-pressed="false">🐠 Ocean</button>';panel.prepend(switcher);
-switcher.addEventListener("click",e=>{const b=e.target.closest("[data-world]");if(!b||!ready)return;const next=b.dataset.world==="ocean";if(next===underwater)return;stopMovement();if(next){ocean??=createOcean();forestPose={p:camera.position.clone(),yaw};camera.position.copy(oceanPose?.p||new THREE.Vector3(0,1.7,0));yaw=oceanPose?.yaw||0;}else{oceanPose={p:camera.position.clone(),yaw};camera.position.copy(forestPose.p);yaw=forestPose.yaw;}underwater=next;if(next&&!document.body.classList.contains("is-exploring"))document.getElementById("exploreToggle")?.click();document.body.classList.toggle("ocean-active",next);for(const btn of switcher.querySelectorAll("button"))btn.setAttribute("aria-pressed",String(btn===b));status.textContent=next?"Walk the ocean floor · Click or tap labeled rocks to explore projects.":"Walk around the forest and click wooden signs to view projects.";});
+let ocean=null,planet=null,currentWorld='forest',forestPose=null,oceanPose=null,planetPose=null;
+const switcher=document.createElement("div");switcher.className="world-picker";switcher.innerHTML='<button type="button" data-world="forest" aria-pressed="true">🌳 Forest</button><button type="button" data-world="ocean" aria-pressed="false">🐠 Ocean</button><button type="button" data-world="planet" aria-pressed="false">🪐 Alien Planet</button>';panel.prepend(switcher);
+function applyWorldState(next){
+  currentWorld=next;
+  document.body.classList.toggle("ocean-active",next==="ocean");
+  document.body.classList.toggle("planet-active",next==="planet");
+  if(next==="forest")status.textContent="Walk around the forest and click wooden signs to view projects.";
+  else if(next==="ocean")status.textContent="Walk the ocean floor · Click or tap labeled rocks to explore projects.";
+  else status.textContent="Explore a low-poly alien planet with walking aliens.";
+}
+switcher.addEventListener("click",e=>{const b=e.target.closest("[data-world]");if(!b||!ready)return;const next=b.dataset.world;if(next===currentWorld)return;stopMovement();
+  if(currentWorld==='forest')forestPose={p:camera.position.clone(),yaw};
+  else if(currentWorld==='ocean')oceanPose={p:camera.position.clone(),yaw};
+  else if(currentWorld==='planet')planetPose={p:camera.position.clone(),yaw};
+  if(next==='ocean'){ocean??=createOcean();camera.position.copy(oceanPose?.p||new THREE.Vector3(0,1.7,0));yaw=oceanPose?.yaw||0;}
+  else if(next==='planet'){planet??=createPlanet();camera.position.copy(planetPose?.p||new THREE.Vector3(0,1.7,0));yaw=planetPose?.yaw||0;}
+  else {camera.position.copy(forestPose?.p||new THREE.Vector3(7,3,-3));yaw=forestPose?.yaw||0;}
+  if(next!=='forest'&&!document.body.classList.contains("is-exploring"))document.getElementById("exploreToggle")?.click();
+  applyWorldState(next);
+  for(const btn of switcher.querySelectorAll("button"))btn.setAttribute("aria-pressed",String(btn===b));
+});
 const markerMenu=document.createElement('select');markerMenu.className='marker-menu';markerMenu.setAttribute('aria-label','Choose a project');panel.append(markerMenu);let menuWorld=null,menuCount=-1;
-function updateMarkerMenu(){const entries=underwater?ocean?.markers:projectSigns?.signs;const count=entries?.length||0;if(menuWorld===underwater&&menuCount===count)return;menuWorld=underwater;menuCount=count;markerMenu.replaceChildren(new Option('Choose a project…',''));entries?.forEach((m,i)=>markerMenu.append(new Option(m.label||m.title,String(i))));}
-markerMenu.addEventListener('change',()=>{if(markerMenu.value==='')return;const i=Number(markerMenu.value);markerMenu.value='';if(underwater)openRock(ocean?.markers[i]);else projectSigns?.open(projectSigns.signs[i]);});
+function updateMarkerMenu(){const entries=currentWorld==='ocean'?ocean?.markers:currentWorld==='forest'?projectSigns?.signs:[];const count=entries?.length||0;const mode=currentWorld;if(menuWorld===mode&&menuCount===count)return;menuWorld=mode;menuCount=count;markerMenu.hidden=currentWorld==='planet';markerMenu.replaceChildren(new Option('Choose a project…',''));entries?.forEach((m,i)=>markerMenu.append(new Option(m.label||m.title,String(i))));}
+applyWorldState('forest');
+markerMenu.addEventListener('change',()=>{if(markerMenu.value==='')return;const i=Number(markerMenu.value);markerMenu.value='';if(currentWorld==='ocean')openRock(ocean?.markers[i]);else if(currentWorld==='forest')projectSigns?.open(projectSigns.signs[i]);});
 const rockButton=document.createElement('button');rockButton.type='button';rockButton.className='ocean-project-button';rockButton.hidden=true;panel.append(rockButton);
-function openRock(rock){if(!rock||!underwater||document.querySelector('dialog[open]'))return;stopMovement();if(!window.openPortfolioSignProject?.(rock.title,rock.url))status.textContent='Could not open project. Please try again.';}
+function openRock(rock){if(!rock||currentWorld!=='ocean'||document.querySelector('dialog[open]'))return;stopMovement();if(!window.openPortfolioSignProject?.(rock.title,rock.url))status.textContent='Could not open project. Please try again.';}
 rockButton.addEventListener('click',()=>openRock(ocean?.nearby(camera)));
 // Capture ocean interaction before the forest listeners can handle the canvas event.
-function oceanPick(e){if(!underwater||document.querySelector('dialog[open]')||e.target!==renderer.domElement)return null;return ocean?.pick(e,camera,renderer.domElement);}
+function oceanPick(e){if(currentWorld!=='ocean'||document.querySelector('dialog[open]')||e.target!==renderer.domElement)return null;return ocean?.pick(e,camera,renderer.domElement);}
 // One click event for mouse and touch; never intercept dialog controls.
 renderer.domElement.addEventListener('click',e=>{const rock=oceanPick(e);if(!rock)return;e.stopImmediatePropagation();openRock(rock);},true);
-renderer.domElement.addEventListener('pointermove',e=>{if(underwater)renderer.domElement.style.cursor=oceanPick(e)?'pointer':'';});
-window.addEventListener('keydown',e=>{if(underwater&&e.code==='KeyF'&&!e.repeat&&!document.querySelector('dialog[open]')){const rock=ocean?.nearby(camera);if(rock){e.preventDefault();openRock(rock);}}});
+renderer.domElement.addEventListener('pointermove',e=>{if(currentWorld==='ocean')renderer.domElement.style.cursor=oceanPick(e)?'pointer':''; else if(currentWorld==='planet') renderer.domElement.style.cursor='';});
+window.addEventListener('keydown',e=>{if(currentWorld==='ocean'&&e.code==='KeyF'&&!e.repeat&&!document.querySelector('dialog[open]')){const rock=ocean?.nearby(camera);if(rock){e.preventDefault();openRock(rock);}}});
 
 const animals=[],terrain=[],obstacles=[],groundCache=new Map(),ray=new THREE.Raycaster(),bounds=new THREE.Box3();
 const down=new THREE.Vector3(0,-1,0),origin=new THREE.Vector3();
@@ -308,21 +328,22 @@ async function loadEditedWorld(){
 loadEditedWorld();
 function frame(now){
  requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;
- if(!document.hidden&&underwater)ocean.update(dt,camera);updateMarkerMenu();const nearbyRock=underwater&&document.body.classList.contains("is-exploring")?ocean?.nearby(camera):null;rockButton.hidden=!nearbyRock;if(nearbyRock)rockButton.textContent="View "+nearbyRock.title+" · F";
- if(!document.hidden&&!underwater){if(mixer)mixer.update(dt);if(ready)updateAnimals(dt);}
+ if(!document.hidden&&currentWorld==='ocean')ocean.update(dt,camera);if(!document.hidden&&currentWorld==='planet')planet?.update(dt,camera);updateMarkerMenu();const nearbyRock=currentWorld==='ocean'&&document.body.classList.contains("is-exploring")?ocean?.nearby(camera):null;rockButton.hidden=!nearbyRock;if(nearbyRock)rockButton.textContent="View "+nearbyRock.title+" · F";
+ if(!document.hidden&&currentWorld==='forest'){if(mixer)mixer.update(dt);if(ready)updateAnimals(dt);}
  for(const [key,expiry]of keyExpiry)if(now>expiry){keys.delete(key);keyExpiry.delete(key);}
- if(blocked()){stopMovement();renderer.render(underwater?ocean.scene:scene,camera);return;}
+ if(blocked()){stopMovement();renderer.render(currentWorld==='ocean'?ocean.scene:currentWorld==='planet'?planet.scene:scene,camera);return;}
  if(ready&&active&&keys.size>0){
   let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
   let side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   yaw+=(Number(keys.has('KeyQ')||keys.has('ArrowLeft'))-Number(keys.has('KeyE')||keys.has('ArrowRight')))*dt*1.5;
   const len=Math.hypot(forward,side)||1;forward/=len;side/=len;
   const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*dt*4,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*dt*4;
-  if((underwater?ocean.canMove:canMove)(camera.position.x+dx,camera.position.z))camera.position.x+=dx;
-  if((underwater?ocean.canMove:canMove)(camera.position.x,camera.position.z+dz))camera.position.z+=dz;
-  const floor=underwater?ocean.floor(camera.position.x,camera.position.z):groundAt(camera.position.x,camera.position.z);if(floor!==null)camera.position.y+=(floor+1.7-camera.position.y)*Math.min(dt*12,1);
+  const canMoveFn=currentWorld==='ocean'?ocean.canMove:currentWorld==='planet'?planet.canMove:canMove;
+  if(canMoveFn(camera.position.x+dx,camera.position.z))camera.position.x+=dx;
+  if(canMoveFn(camera.position.x,camera.position.z+dz))camera.position.z+=dz;
+  const activeFloor=currentWorld==='ocean'?ocean.floor(camera.position.x,camera.position.z):currentWorld==='planet'?planet.floor(camera.position.x,camera.position.z):groundAt(camera.position.x,camera.position.z);if(activeFloor!==null)camera.position.y+=(activeFloor+1.7-camera.position.y)*Math.min(dt*12,1);
  }
- camera.rotation.set(pitch,yaw,0);scene.updateMatrixWorld(true);if(!underwater&&garden&&!document.hidden)garden.update(dt);if(!underwater&&projectSigns)projectSigns.update();renderer.render(underwater?ocean.scene:scene,camera);
+ camera.rotation.set(pitch,yaw,0);scene.updateMatrixWorld(true);if(currentWorld==='forest'&&garden&&!document.hidden)garden.update(dt);if(currentWorld==='forest'&&projectSigns)projectSigns.update();renderer.render(currentWorld==='ocean'?ocean.scene:currentWorld==='planet'?planet.scene:scene,camera);
 }
 requestAnimationFrame(frame);
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
