@@ -144,14 +144,14 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  const ray=new THREE.Raycaster(), pointer=new THREE.Vector2(), loader=new GLTFLoader(), signs=[];
  const start=camera.position.clone(); const canvas=host.querySelector('canvas');
  const ui=document.createElement('div');ui.className='project-sign-tools';
- const hint=document.createElement('span');hint.setAttribute('role','status');hint.textContent='Follow the project trail. Walk up to a wooden sign and click or tap it to view a project.';
+ const hint=document.createElement('span');hint.setAttribute('role','status');hint.textContent='Explore the forest to discover projects. Walk up to a wooden sign and click or tap it to view a project.';
  const button=document.createElement('button');button.type='button';button.hidden=true;ui.append(hint,button);panel.append(ui);
  let nearest=null;
  const horizontal=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
  function clear(x,z,y,r=.9){const meshes=obstacles.filter(o=>o.box.max.y>y+.25&&o.box.min.y<y+3&&x>o.box.min.x-r&&x<o.box.max.x+r&&z>o.box.min.z-r&&z<o.box.max.z+r).map(o=>o.mesh);for(const dx of [-r,0,r])for(const dz of [-r,0,r]){const floor=groundAt(x+dx,z+dz);if(floor===null||Math.abs(floor-y)>.65)return false;ray.set(new THREE.Vector3(x+dx,y+3,z+dz),new THREE.Vector3(0,-1,0));ray.near=0;ray.far=2.7;if(ray.intersectObjects(meshes,false).length)return false;}return true;}
  function walkable(a,b){const y=groundAt(b.x,b.z);if(y===null||Math.abs(y-a.y)>.75)return false;const d=new THREE.Vector3(b.x-a.x,0,b.z-a.z),len=d.length();for(const h of [.65,1.35]){ray.set(new THREE.Vector3(a.x,a.y+h,a.z),d.clone().normalize());ray.near=0;ray.far=len+.25;const meshes=obstacles.filter(o=>b.x>o.box.min.x-2&&b.x<o.box.max.x+2&&b.z>o.box.min.z-2&&b.z<o.box.max.z+2).map(o=>o.mesh);if(ray.intersectObjects(meshes,false).length)return false;}return true;}
  const queue=[{x:start.x,z:start.z,y:groundAt(start.x,start.z)}], seen=new Set(['0,0']), candidates=[];const step=1.5;
- for(let i=0;i<queue.length&&i<950;i++){const p=queue[i];const distance=horizontal(p,start);if(distance>=4&&distance<=23&&clear(p.x,p.z,p.y))candidates.push(p);if(distance>24)continue;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=p.x+dx*step,z=p.z+dz*step,key=Math.round((x-start.x)/step)+','+Math.round((z-start.z)/step);if(seen.has(key))continue;const b={x,z};if(!walkable(p,b))continue;seen.add(key);b.y=groundAt(x,z);queue.push(b);}}
+ for(let i=0;i<queue.length&&i<7500;i++){const p=queue[i];const distance=horizontal(p,start);if(distance>=5&&distance<=68&&clear(p.x,p.z,p.y))candidates.push(p);if(distance>69)continue;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=p.x+dx*step,z=p.z+dz*step,key=Math.round((x-start.x)/step)+','+Math.round((z-start.z)/step);if(seen.has(key))continue;const b={x,z};if(!walkable(p,b))continue;seen.add(key);b.y=groundAt(x,z);queue.push(b);}}
  // Choose open, reachable sites near the entrance, with a clear approach.
  const locations=[];
  const eye=new THREE.Vector3();
@@ -162,13 +162,16 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
    return !ray.intersectObjects(obstacles.filter(o=>o.box.max.y>Math.min(a.y,b.y)+.3).map(o=>o.mesh),false).length;
  }
  const entrance={x:start.x,z:start.z,y:groundAt(start.x,start.z)};
- const forward=candidates.filter(p=>p.z<start.z-1&&horizontal(p,start)<19);
+ // Reserve one nearby introduction, then distribute the rest in eight compass sectors.
+ const targets=[ [0,-8],[-30,-30],[0,-38],[30,-30],[38,0],[30,30],[0,38],[-30,30],[-38,0],[15,-19] ];
  for(let i=0;i<definitions.length;i++){
-   const side=i%2===0?-1:1, depth=4+Math.floor(i/2)*3;
-   const target={x:start.x+side*3.5,z:start.z-depth};
-   let pool=forward.filter(p=>locations.every(q=>!q||horizontal(p,q)>3.2));
-   if(!pool.length)pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>2.8));
-   const ranked=pool.map(p=>({p,score:horizontal(p,target)+(!visibleFrom(entrance,p)?8:0)+(!clear(p.x,p.z,p.y,1.2)?5:0)}));
+   const [dx,dz]=targets[i];
+   const target={x:THREE.MathUtils.clamp(start.x+dx,-43,42),z:THREE.MathUtils.clamp(start.z+dz,-43,42)};
+   let pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>14));
+   if(!pool.length)pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>9));
+   if(!pool.length)pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>4));
+   const ranked=pool.map(p=>({p,score:horizontal(p,target)})).sort((a,b)=>a.score-b.score).slice(0,25);
+   for(const item of ranked){const p=item.p; if(!clear(p.x,p.z,p.y,1.2))item.score+=5;}
    ranked.sort((a,b)=>a.score-b.score);locations.push(ranked[0]?.p||null);
  }
  await ensureFonts();
@@ -199,6 +202,6 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  host.addEventListener('click',e=>{const s=pick(e);if(!s)return;e.stopImmediatePropagation();open(s);},true);
  host.addEventListener('pointermove',e=>{if(!document.body.classList.contains('ocean-active'))canvas.style.cursor=pick(e)?'pointer':'';});
  button.addEventListener('click',()=>open(nearest));window.addEventListener('keydown',e=>{if(!document.body.classList.contains('ocean-active')&&e.code==='KeyF'&&document.body.classList.contains('is-exploring')&&nearest&&!document.querySelector('dialog[open]')){e.preventDefault();open(nearest);}});
- function update(){nearest=null;let best=5;for(const s of signs){const d=horizontal(camera.position,s.p);const active=d<6;if(s.lettering){const scale=active?1.035:1; s.lettering.scale.set(scale,scale,1); if(s.lettering.material?.color)s.lettering.material.color.set(active?0xfff8ee:0xffffff);} if(d<best){best=d;nearest=s;}}button.hidden=!nearest;button.textContent=nearest?'View '+nearest.label+' · F':'';hint.textContent=nearest?'Click or tap this sign to open the matching project, or press F.':`Follow the project trail near the forest entrance. Click or tap any sign to open the matching project.`;}
+ function update(){nearest=null;let best=5;for(const s of signs){const d=horizontal(camera.position,s.p);const active=d<6;if(s.lettering){const scale=active?1.035:1; s.lettering.scale.set(scale,scale,1); if(s.lettering.material?.color)s.lettering.material.color.set(active?0xfff8ee:0xffffff);} if(d<best){best=d;nearest=s;}}button.hidden=!nearest;button.textContent=nearest?'View '+nearest.label+' · F':'';hint.textContent=nearest?'Click or tap this sign to open the matching project, or press F.':`Explore the forest in every direction to discover project signs. Click or tap a sign to open its project.`;}
  return {update,signs,open,pick};
 }
