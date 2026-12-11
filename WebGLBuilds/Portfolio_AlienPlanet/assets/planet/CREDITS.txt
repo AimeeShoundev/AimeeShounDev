@@ -1,0 +1,3 @@
+Alien model: Jeremy (provided GLB)
+Flying saucer: Poly by Google (provided GLB)
+Verify original licenses before public deployment.
