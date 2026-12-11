@@ -1,0 +1,55 @@
+(() => {
+  const world = document.getElementById('portfolioWorld');
+  const controls = document.getElementById('worldControls');
+  if (!world || !controls) return;
+  const toggle = document.createElement('button');
+  toggle.id = 'exploreToggle'; toggle.type = 'button';
+  toggle.setAttribute('aria-pressed', 'false');
+  toggle.textContent = 'Explore world';
+  document.body.append(toggle);
+  const layers = new Map();
+  let exploring = false, previousFocus = null;
+  const movement = new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
+  function captureLayers() {
+    for (const element of document.body.children) {
+      if (element === world || element === controls || element === toggle ||
+          ['SCRIPT','STYLE','LINK','DIALOG'].includes(element.tagName)) continue;
+      if (!layers.has(element)) layers.set(element, {inert: element.inert});
+      element.classList.add('portfolio-fade-layer');
+      if (exploring) element.inert = true;
+    }
+  }
+  function setExploring(next) {
+    if (next === exploring) return;
+    if (next && (world.hidden || !world.querySelector('canvas') || document.querySelector('dialog[open]'))) return;
+    if (next) previousFocus = document.activeElement;
+    exploring = next;
+    document.dispatchEvent(new CustomEvent('portfolio-mode-change'));
+    document.body.classList.toggle('is-exploring', exploring);
+    captureLayers();
+    if (!exploring) for (const [element, state] of layers) element.inert = state.inert;
+    toggle.setAttribute('aria-pressed', String(exploring));
+    toggle.innerHTML = exploring ? '← Back to portfolio <span>Esc</span>' : 'Explore world';
+    toggle.setAttribute('aria-label', exploring ? 'Back to portfolio. Escape also returns.' : 'Explore the world. Fade portfolio panels.');
+    if (exploring) toggle.focus({preventScroll:true});
+    else if (previousFocus?.isConnected && previousFocus !== document.body) previousFocus.focus({preventScroll:true});
+    else toggle.focus({preventScroll:true});
+  }
+  toggle.addEventListener('click', () => setExploring(!exploring));
+  // Capture early so focus and mode changes finish before the world receives the key.
+  window.addEventListener('keydown', event => {
+    if (event.code === 'Escape' && exploring && !document.querySelector('dialog[open]')) {setExploring(false); return;}
+    if (exploring || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || document.hidden || !document.hasFocus()) return;
+    if (!movement.has(event.code) || document.querySelector('dialog[open]')) return;
+    if (event.target.closest?.('input,textarea,select,[contenteditable="true"],iframe,[role="tab"],video')) return;
+    // Arrow navigation on page buttons remains available to keyboard users.
+    if (event.code.startsWith('Arrow') && event.target.closest?.('button,a')) return;
+    setExploring(true);
+  }, true);
+  controls.addEventListener('pointerdown', event => {
+    if (event.target.closest('[data-world-key]')) setExploring(true);
+  }, true);
+  // Rolodex panels added later join the same fade without rebuilding the UI.
+  new MutationObserver(captureLayers).observe(document.body, {childList:true});
+  captureLayers();
+})();
