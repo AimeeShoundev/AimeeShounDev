@@ -5,7 +5,7 @@ const key=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const aliases={skyboundarbasketball:'multiplayerbasketballar',arbasketball:'multiplayerbasketballar',vowspaceweddingplanner:'weddingplannerar',weddingplanner:'weddingplannerar',rewindar:'rewindartapeshelf',vrescaperoom:'worldwariiescaperoom'};
 const norm=v=>aliases[key(v)]||key(v);
 const urlKey=v=>{try{const u=new URL(v,location.href);return u.hostname+u.pathname.replace(/(?:index\.html)?\/?$/,'/').toLowerCase();}catch{return '';}};
-const qr={rewindartapeshelf:'rewind_ar_tape_shelf',gardenar:'gardenar',weddingplannerar:'vowspace',poolscapear:'poolscape_ar',tinytroopsar:'tinytroopsar',multiplayerbasketballar:'skyboundworld_github_render_ready'};
+const qr={arsolarsystem:'solar_system_ar',rewindartapeshelf:'rewind_ar_tape_shelf',gardenar:'gardenar',weddingplannerar:'vowspace',poolscapear:'poolscape_ar',tinytroopsar:'tinytroopsar',multiplayerbasketballar:'skyboundworld_github_render_ready'};
 window.openPortfolioSignProject=function(title,url){
  const original=projects.find(p=>norm(p.title)===norm(title));
  const record=records.find(r=>norm(r.title)===norm(title))||records.find(r=>url&&r.url&&urlKey(r.url)===urlKey(url));
