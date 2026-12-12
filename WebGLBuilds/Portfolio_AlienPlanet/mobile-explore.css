@@ -40,3 +40,8 @@
  body.is-exploring.ocean-active #worldControls { background: transparent !important; border: 0 !important; }
  body.is-exploring #portfolioWorld canvas { touch-action: none; }
 }
+
+@media (max-width:650px), (max-height:550px) and (pointer:coarse) and (max-width:1000px) {
+ body.is-exploring #exploreToggle { min-height:52px; padding:10px 22px; font-size:17px; max-width:calc(100vw - 20px); }
+ body.is-exploring #worldControls .world-picker { top:calc(max(8px, env(safe-area-inset-top)) + 60px); }
+}
