@@ -45,47 +45,62 @@ export function createPlanet(){
    if(i%3===0){ for(let k=0;k<3;k++){ const stem=new T.Mesh(new T.CylinderGeometry(.05,.11,range(.8,1.6),5), plantPalette[(i+k)%plantPalette.length]); stem.position.set(range(-.45,.45),range(.4,.8),range(-.45,.45)); stem.rotation.z=range(-.25,.25); g.add(stem);} }
  }
 
- // low-poly alien walkers
+ // imported alien walkers using the uploaded rigged walking alien
  const aliens=[];
- function makeAlien(colorA,colorB){
-   const g=new T.Group();
-   const bodyMat=new T.MeshStandardMaterial({color:colorA,roughness:.9,flatShading:true});
-   const accentMat=new T.MeshStandardMaterial({color:colorB,roughness:.85,flatShading:true,emissive:colorB,emissiveIntensity:.18});
-   const body=new T.Mesh(new T.CapsuleGeometry(.38, .9, 3, 6), bodyMat); body.position.y=1.25; g.add(body);
-   const head=new T.Mesh(new T.SphereGeometry(.44,10,8), bodyMat); head.position.y=2.15; g.add(head);
-   const eyeGeo=new T.SphereGeometry(.07,8,6);
-   [-1,1].forEach(side=>{ const eye=new T.Mesh(eyeGeo, accentMat); eye.position.set(side*.13,2.18,.38); g.add(eye); });
-   const mouth=new T.Mesh(new T.BoxGeometry(.18,.04,.04), accentMat); mouth.position.set(0,1.98,.39); g.add(mouth);
-   const armGeo=new T.CylinderGeometry(.06,.08,.8,5); const legGeo=new T.CylinderGeometry(.08,.1,.9,5);
-   const leftArm=new T.Mesh(armGeo, bodyMat), rightArm=new T.Mesh(armGeo, bodyMat), leftLeg=new T.Mesh(legGeo, bodyMat), rightLeg=new T.Mesh(legGeo, bodyMat);
-   leftArm.position.set(-.48,1.36,0); rightArm.position.set(.48,1.36,0); leftArm.rotation.z=.24; rightArm.rotation.z=-.24;
-   leftLeg.position.set(-.18,.48,0); rightLeg.position.set(.18,.48,0);
-   g.add(leftArm,rightArm,leftLeg,rightLeg);
-   const antenna1=new T.Mesh(new T.CylinderGeometry(.025,.04,.35,4), accentMat); antenna1.position.set(-.12,2.55,0); antenna1.rotation.z=-.24;
-   const antenna2=antenna1.clone(); antenna2.position.x=.12; antenna2.rotation.z=.24; g.add(antenna1,antenna2);
-   const tip1=new T.Mesh(new T.SphereGeometry(.06,6,5), accentMat); tip1.position.set(-.18,2.7,0); const tip2=tip1.clone(); tip2.position.x=.18; g.add(tip1,tip2);
-   return {g,leftArm,rightArm,leftLeg,rightLeg,head};
- }
  const loader=new GLTFLoader();
- function normalized(asset,height){const model=asset.scene.clone(true);model.updateMatrixWorld(true);const b=new T.Box3().setFromObject(model),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());const scale=height/size.y;const pivot=new T.Group();pivot.add(model);model.scale.multiplyScalar(scale);model.position.add(new T.Vector3(-center.x*scale,-b.min.y*scale,-center.z*scale));return pivot;}
- const alienColors=[[0xa5ff87,0x50e3c2],[0xff9f75,0xffe680],[0x86c8ff,0xd883ff],[0xff82c3,0x8bfaff]];
+ const alienMixers=[];
+ function normalized(asset,height){
+   const model=asset.scene.clone(true);
+   // Remap every skinned mesh to the bones of its own clone.
+   const map=new Map();
+   function pair(source,target){map.set(source,target);source.children.forEach((child,i)=>pair(child,target.children[i]));}
+   pair(asset.scene,model);
+   asset.scene.traverse(source=>{if(!source.isSkinnedMesh)return;const target=map.get(source);target.skeleton=source.skeleton.clone();target.skeleton.bones=source.skeleton.bones.map(bone=>map.get(bone));target.bindMatrix.copy(source.bindMatrix);target.bindMatrixInverse.copy(source.bindMatrixInverse);});
+   model.updateMatrixWorld(true);
+   const b=new T.Box3().setFromObject(model),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());
+   const scale=height/Math.max(size.y,.001);
+   const pivot=new T.Group();
+   pivot.add(model);
+   model.scale.multiplyScalar(scale);
+   model.position.add(new T.Vector3(-center.x*scale,-b.min.y*scale,-center.z*scale));
+   return pivot;
+ }
  for(let i=0;i<12;i++){
-   const [a,b]=alienColors[i%alienColors.length]; const alien=makeAlien(a,b);
-   let x=range(-38,38),z=range(-38,38); while(Math.hypot(x,z)<4 || obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+1.3)) {x=range(-38,38);z=range(-38,38);} const y=floor(x,z);
-   alien.g.position.set(x,y,z); alien.g.scale.setScalar(range(.9,1.25)); scene.add(alien.g);
-   aliens.push({ ...alien, x, z, y, dir:range(0,Math.PI*2), speed:range(.55,.95), target:new T.Vector3(x,y,z), timer:0, phase:range(0,Math.PI*2)});
+   let x=range(-38,38),z=range(-38,38); while(Math.hypot(x,z)<4 || obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+1.4)) {x=range(-38,38);z=range(-38,38);} const y=floor(x,z);
+   const g=new T.Group();
+   g.position.set(x,y,z);
+   g.scale.setScalar(range(.92,1.18));
+   scene.add(g);
+   aliens.push({g, x, z, y, dir:range(0,Math.PI*2), speed:range(.55,.95), target:new T.Vector3(x,y,z), timer:0, phase:range(0,Math.PI*2), mixer:null, action:null, model:null});
  }
  function chooseTarget(alien){
    for(let tries=0;tries<20;tries++){
      const tx=alien.g.position.x+range(-8,8), tz=alien.g.position.z+range(-8,8);
      if(Math.abs(tx)>58||Math.abs(tz)>58) continue;
-     if(obstacles.some(o=>Math.hypot(tx-o.x,tz-o.z)<o.r+1.3)) continue;
+     if(obstacles.some(o=>Math.hypot(tx-o.x,tz-o.z)<o.r+1.4)) continue;
      alien.target.set(tx,floor(tx,tz),tz); alien.timer=range(2.5,6.5); return;
    }
    alien.target.set(alien.g.position.x, floor(alien.g.position.x, alien.g.position.z), alien.g.position.z); alien.timer=2.5;
  }
  aliens.forEach(chooseTarget);
- loader.loadAsync('./assets/planet/alien.glb').then(asset=>{aliens.forEach((a,i)=>{if(i%3===0)return;const model=normalized(asset,2.4);for(const child of a.g.children)child.visible=false;a.g.add(model);a.imported=model;});}).catch(e=>console.warn('Alien model:',e));
+ loader.loadAsync('./assets/planet/alien_green_final.glb').then(asset=>{
+   const clip = asset.animations?.[0] || null;
+   aliens.forEach(alien=>{
+     const model=normalized(asset,2.45);
+     alien.g.add(model);
+     alien.model=model;
+     if(clip){
+       const mixer=new T.AnimationMixer(model);
+       const action=mixer.clipAction(clip);
+       action.play();
+       action.time=range(0,clip.duration);
+       action.timeScale = alien.speed*1.55;
+       alien.mixer=mixer;
+       alien.action=action;
+       alienMixers.push(mixer);
+     }
+   });
+ }).catch(e=>console.warn('Rigged alien model:',e));
  const saucers=[];
  const hull=new T.CylinderGeometry(1.7,1.5,.3,12), dome=new T.SphereGeometry(.75,12,8,0,Math.PI*2,0,Math.PI/2);
  landingSpots.forEach(([x,z],i)=>{const g=new T.Group(),visual=new T.Group();g.add(visual);const h=new T.Mesh(hull,new T.MeshStandardMaterial({color:0x9cb1cd,metalness:.55,roughness:.4}));h.position.y=.2;visual.add(h);const d=new T.Mesh(dome,new T.MeshStandardMaterial({color:0x64e5ff,emissive:0x174a71}));d.position.y=.35;visual.add(d);g.position.set(x,floor(x,z)+.12,z);scene.add(g);saucers.push({g,visual,x,z,i,clock:i*9,parked:i<2});});
@@ -102,6 +117,7 @@ export function createPlanet(){
  let time=0;
  function update(dt,camera){
    time+=dt;
+   for(const mixer of alienMixers)mixer.update(dt);
    for(const s of saucers){if(s.parked)continue;s.clock+=dt;const t=s.clock%74;const smooth=v=>{v=T.MathUtils.clamp(v,0,1);return v*v*(3-2*v);};let x=s.x,z=s.z,h=.12;if(t<10){h=.12+10*smooth(t/10);}else if(t<44){const a=(t-10)/34*Math.PI*2;const radius=12+s.i; x+=Math.sin(a)*radius;z+=(1-Math.cos(a))*radius;h=10+1.5*Math.sin(a*2);}else if(t<54){h=.12+9.88*(1-smooth((t-44)/10));}s.g.position.set(x,floor(x,z)+h,z);if(t<54)s.visual.rotation.y+=dt*.8;}
    stars.rotation.y += dt*.004; planets.forEach((p,i)=>{p.position.y += Math.sin(time*.12+i)*0.002;});
    scene.traverse(obj=>{ if(obj.userData?.crystal){ obj.userData.crystal.rotation.y += dt*.5; obj.userData.crystal.position.y += Math.sin(time*2 + obj.position.x*.1 + obj.position.z*.1)*.002; }});
@@ -109,7 +125,6 @@ export function createPlanet(){
      alien.timer-=dt; if(alien.timer<=0 || alien.g.position.distanceTo(alien.target)<.5) chooseTarget(alien);
      const pos=alien.g.position; const oldX=pos.x,oldZ=pos.z; const desired=new T.Vector3(alien.target.x-pos.x,0,alien.target.z-pos.z); const dist=desired.length();
      if(dist>.001){ desired.normalize();
-       // avoid camera and rocks a little
        const away=new T.Vector3(pos.x-camera.position.x,0,pos.z-camera.position.z); if(away.length()<3.5) desired.addScaledVector(away.normalize(),1.2);
        for(const o of obstacles){ const d=Math.hypot(pos.x-o.x,pos.z-o.z); if(d<o.r+1.1){ desired.add(new T.Vector3(pos.x-o.x,0,pos.z-o.z).normalize().multiplyScalar(1.3)); } }
        desired.normalize(); alien.dir = Math.atan2(desired.x, desired.z); const step=Math.min(dist, alien.speed*dt);
@@ -117,8 +132,12 @@ export function createPlanet(){
        if(Math.abs(nx)<60&&Math.abs(nz)<60&&!obstacles.some(o=>Math.hypot(nx-o.x,nz-o.z)<o.r+.5)){ pos.x=nx; pos.z=nz; pos.y += (floor(nx,nz)-pos.y)*Math.min(1,dt*8); }
      }
      alien.g.rotation.y = alien.dir;
-     const walking=Math.hypot(pos.x-oldX,pos.z-oldZ)>.0001; if(walking)alien.phase += dt*6; const swing=walking?Math.sin(alien.phase)*.55:0;if(alien.imported){alien.imported.position.y=walking?Math.abs(Math.sin(alien.phase))*.10:0;alien.imported.rotation.z=walking?Math.sin(alien.phase)*.075:0;alien.imported.rotation.x=walking?Math.cos(alien.phase)*.035:0;}
-     alien.leftLeg.rotation.x=swing; alien.rightLeg.rotation.x=-swing; alien.leftArm.rotation.x=-swing*.7; alien.rightArm.rotation.x=swing*.7; alien.head.rotation.z=Math.sin(alien.phase*.5)*.06;
+     const walking=Math.hypot(pos.x-oldX,pos.z-oldZ)>.0001;
+     if(alien.action) alien.action.paused = !walking;
+     if(alien.model){
+       alien.model.position.y = walking ? Math.abs(Math.sin(time*6 + alien.phase))*.03 : 0;
+       alien.model.rotation.z = walking ? Math.sin(time*6 + alien.phase)*.02 : 0;
+     }
    }
  }
  function canMove(x,z){ return Math.abs(x)<60 && Math.abs(z)<60 && !obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.4); }
