@@ -20,7 +20,7 @@ const definitions = [
  ["07_double_post_rectangular.glb", "Mongol Invasion of China", "Mongol Invasion of China", "HISTORY EXPERIENCE", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
  ["07_double_post_rectangular.glb", "Threads of Innovation", "Threads of Innovation", "HISTORY EXPERIENCE", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
  ["07_double_post_rectangular.glb", "Great Depression Escape Room", "Great Depression Escape Room", "ESCAPE ROOM", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}]
-];
+].filter(d=>window.portfolioDiscovery.worlds.forest.includes(d[2]));
 
 const qrProjects = {"Rewind AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Rewind_AR_Tape_Shelf/index.html", "image": "./assets/signs/qr/rewind_ar_tape_shelf.png"}, "Garden AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/GardenAR/index.html", "image": "./assets/signs/qr/gardenar.png"}, "Wedding Planner AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/VOWSPACE/index.html", "image": "./assets/signs/qr/vowspace.png"}, "Poolscape AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Poolscape_AR/index.html", "image": "./assets/signs/qr/poolscape_ar.png"}, "TinyTroops AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/TinyTroopsAR/index.html", "image": "./assets/signs/qr/tinytroopsar.png"}, "Multiplayer Basketball AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/SkyboundWorld_GitHub_Render_Ready/github-pages/index.html", "image": "./assets/signs/qr/skyboundworld_github_render_ready.png"}};
 
@@ -192,7 +192,7 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  const board=new THREE.Mesh(new THREE.BoxGeometry(1.78,.88,.15),wood);board.position.y=1.55;group.add(board);
  group.position.set(p.x,p.y,p.z);group.rotation.y=Math.atan2(p.x-start.x,p.z-start.z);scene.add(group);
  const lettering=makeLettering(label,category,boardW,boardH,{x:0,y:1.55,z:-.081,ry:Math.PI});group.add(lettering);
- group.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(group);const height=box.max.y-p.y;const hit=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.75,box.max.x-box.min.x+.25),height+.3,Math.max(.65,box.max.z-box.min.z+.25)),new THREE.MeshBasicMaterial({visible:false}));hit.position.copy(box.getCenter(new THREE.Vector3()));scene.add(hit);signs.push({group,hit,label,title,p,lettering});
+ group.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(group);const height=box.max.y-p.y;const hit=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.75,box.max.x-box.min.x+.25),height+.3,Math.max(.65,box.max.z-box.min.z+.25)),new THREE.MeshBasicMaterial({visible:false}));hit.position.copy(box.getCenter(new THREE.Vector3()));scene.add(hit);signs.push({group,hit,label,title,p,lettering});window.portfolioDiscovery.register(title,lettering);
  }catch(e){console.error('Project sign failed',file,e);}}));
  function showQR(s){
  const info=qrProjects[s.label];
@@ -207,7 +207,7 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  const details=document.createElement('button');details.type='button';details.className='qr-details';details.textContent='View project details';details.onclick=()=>{try{dialog.close();if(!window.openPortfolioSignProject?.(s.title,info.url))throw new Error('Project details unavailable');}catch(error){console.error(error);if(!dialog.open)dialog.showModal();caption.textContent='Project details could not open. You can still launch the experience above.';}};
  dialog.append(close,heading,caption,img,launch,details);dialog.showModal();
  }
- function open(s){if(!s||document.querySelector('dialog[open]'))return;stopMovement();window.openPortfolioSignProject?.(s.title,qrProjects[s.label]?.url);}
+ function open(s){if(!s||document.querySelector('dialog[open]'))return;stopMovement();if(window.openPortfolioSignProject?.(s.title,qrProjects[s.label]?.url))window.portfolioDiscovery.discover(s.title);}
  function pick(e){if((document.body.classList.contains('ocean-active')||document.body.classList.contains('planet-active'))||!document.body.classList.contains('is-exploring')||e.target!==canvas)return null;const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);camera.updateMatrixWorld(true);scene.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);const hits=signs.flatMap(s=>{const point=ray.ray.intersectBox(new THREE.Box3().setFromObject(s.hit),new THREE.Vector3());return point?[{s,d:point.distanceTo(ray.ray.origin)}]:[];}).filter(h=>h.d<=100).sort((a,b)=>a.d-b.d);return hits[0]?.s||null;}
  host.addEventListener('click',e=>{const s=pick(e);if(!s)return;e.stopImmediatePropagation();open(s);},true);
  host.addEventListener('pointermove',e=>{if(!document.body.classList.contains('ocean-active')&&!document.body.classList.contains('planet-active'))canvas.style.cursor=pick(e)?'pointer':'';});

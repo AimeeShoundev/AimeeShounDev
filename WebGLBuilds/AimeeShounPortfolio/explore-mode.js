@@ -12,7 +12,7 @@
   const movement = new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
   function captureLayers() {
     for (const element of document.body.children) {
-      if (element === world || element === controls || element === toggle ||
+      if (element === world || element === controls || element === toggle || element.id === "discoveryHUD" ||
           ['SCRIPT','STYLE','LINK','DIALOG'].includes(element.tagName)) continue;
       if (!layers.has(element)) layers.set(element, {inert: element.inert});
       element.classList.add('portfolio-fade-layer');
