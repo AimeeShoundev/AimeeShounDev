@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
-import {createOcean} from './ocean.js?v=all-world-exhibits-1';
-import {createPlanet} from './planet.js?v=all-world-exhibits-1';
-import {createProjectSigns} from './project-signs.js?v=video-exhibits-3';
+import {createOcean} from './ocean.js?v=discovery-1';
+import {createPlanet} from './planet.js?v=discovery-1';
+import {createProjectSigns} from './project-signs.js?v=discovery-1';
 
 function createGardenInteractions({scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
  const ui=document.createElement('div');ui.className='garden-tools';
@@ -146,7 +146,7 @@ const panel=document.getElementById('worldControls');
 let ocean=null,planet=null,currentWorld='forest',forestPose=null,oceanPose=null,planetPose=null;
 const switcher=document.createElement("div");switcher.className="world-picker";switcher.innerHTML='<button type="button" data-world="forest" aria-pressed="true">🌳 Forest</button><button type="button" data-world="ocean" aria-pressed="false">🐠 Ocean</button><button type="button" data-world="planet" aria-pressed="false">🪐 Alien Planet</button>';panel.prepend(switcher);
 function applyWorldState(next){
-  currentWorld=next;
+  currentWorld=next;window.portfolioDiscovery.setWorld(next);
   document.body.classList.toggle("ocean-active",next==="ocean");
   document.body.classList.toggle("planet-active",next==="planet");
   if(next==="forest")status.textContent="Walk around the forest and click wooden signs to view projects.";
@@ -169,7 +169,7 @@ function updateMarkerMenu(){const entries=currentWorld==='ocean'?ocean?.markers:
 applyWorldState('forest');
 markerMenu.addEventListener('change',()=>{if(markerMenu.value==='')return;const i=Number(markerMenu.value);markerMenu.value='';if(currentWorld==='ocean')openRock(ocean?.markers[i]);else if(currentWorld==='forest')projectSigns?.open(projectSigns.signs[i]);else openRock(planet?.markers[i]);});
 const rockButton=document.createElement('button');rockButton.type='button';rockButton.className='ocean-project-button';rockButton.hidden=true;panel.append(rockButton);
-function openRock(rock){if(!rock||currentWorld==='forest'||document.querySelector('dialog[open]'))return;stopMovement();if(!window.openPortfolioSignProject?.(rock.title,rock.url))status.textContent='Could not open project. Please try again.';}
+function openRock(rock){if(!rock||currentWorld==='forest'||document.querySelector('dialog[open]'))return;stopMovement();if(!window.openPortfolioSignProject?.(rock.title,rock.url))status.textContent='Could not open project. Please try again.';else window.portfolioDiscovery.discover(rock.title);}
 rockButton.addEventListener('click',()=>openRock((currentWorld==='planet'?planet:ocean)?.nearby(camera)));
 // Capture ocean interaction before the forest listeners can handle the canvas event.
 function oceanPick(e){if(currentWorld==='forest'||document.querySelector('dialog[open]')||e.target!==renderer.domElement)return null;return (currentWorld==='planet'?planet:ocean)?.pick(e,camera,renderer.domElement);}
