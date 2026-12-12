@@ -173,7 +173,7 @@ const projects = [
     "video": "https://www.youtube.com/embed/kIepQ8apfgY?rel=0"
   },
   {
-    "title": "Melting Room",
+    "title": "Fun Factory",
     "collection": "Fun Factory",
     "category": "math",
     "type": "Math",
@@ -917,7 +917,7 @@ const featuredProjects = [
     "alt": "Presentation of an animated 3D cell factory model from the Thermo Fisher VR project video"
   },
   {
-    "projectTitle": "Melting Room",
+    "projectTitle": "Fun Factory",
     "title": "Fun\nFactory.",
     "category": "MATH / INTERACTIVE LEARNING",
     "image": "fun-factory",

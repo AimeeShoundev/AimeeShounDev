@@ -11,7 +11,15 @@ const definitions = [
  ['07_double_post_rectangular.glb','Wedding Planner AR','Wedding Planner AR','AR EXPERIENCE',1.02,1.38,.25,{x:0.00,y:0.01,z:-0.246,ry:Math.PI}],
  ['08_double_post_arch.glb','VR Escape Room','World War II Escape Room','WEBGL ESCAPE ROOM',1.15,1.40,.35,{x:0.00,y:0.02,z:-0.246,ry:Math.PI}],
  ['01_single_arrow.glb','Poolscape AR','Poolscape AR','AR EXPERIENCE',1.04,1.24,.37,{x:0,y:.01,z:-.246,ry:Math.PI}],
- ['07_double_post_rectangular.glb','TinyTroops AR','TinyTroops AR','AR GAME',1.02,1.38,.25,{x:0,y:.01,z:-.246,ry:Math.PI}]
+ ['07_double_post_rectangular.glb','TinyTroops AR','TinyTroops AR','AR GAME',1.02,1.38,.25,{x:0,y:.01,z:-.246,ry:Math.PI}],
+ ["07_double_post_rectangular.glb", "Unreal VR Physics", "Unreal Engine VR Interaction & Physics", "VR DEMO", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
+ ["07_double_post_rectangular.glb", "Accurate Angel Paddle Ball AR", "Accurate Angel Paddle Ball AR", "AR DEMO", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
+ ["07_double_post_rectangular.glb", "Unwelcome Visitors", "Unwelcome Visitors", "VR GAME", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
+ ["07_double_post_rectangular.glb", "Fun Factory", "Fun Factory", "MATH GAME", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
+ ["07_double_post_rectangular.glb", "Spanish Conquest", "Spanish Conquest", "HISTORY EXPERIENCE", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
+ ["07_double_post_rectangular.glb", "Mongol Invasion of China", "Mongol Invasion of China", "HISTORY EXPERIENCE", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
+ ["07_double_post_rectangular.glb", "Threads of Innovation", "Threads of Innovation", "HISTORY EXPERIENCE", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
+ ["07_double_post_rectangular.glb", "Great Depression Escape Room", "Great Depression Escape Room", "ESCAPE ROOM", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}]
 ];
 
 const qrProjects = {"Rewind AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Rewind_AR_Tape_Shelf/index.html", "image": "./assets/signs/qr/rewind_ar_tape_shelf.png"}, "Garden AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/GardenAR/index.html", "image": "./assets/signs/qr/gardenar.png"}, "Wedding Planner AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/VOWSPACE/index.html", "image": "./assets/signs/qr/vowspace.png"}, "Poolscape AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Poolscape_AR/index.html", "image": "./assets/signs/qr/poolscape_ar.png"}, "TinyTroops AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/TinyTroopsAR/index.html", "image": "./assets/signs/qr/tinytroopsar.png"}, "Multiplayer Basketball AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/SkyboundWorld_GitHub_Render_Ready/github-pages/index.html", "image": "./assets/signs/qr/skyboundworld_github_render_ready.png"}};
@@ -163,13 +171,15 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  }
  const entrance={x:start.x,z:start.z,y:groundAt(start.x,start.z)};
  // Reserve one nearby introduction, then distribute the rest in eight compass sectors.
- const targets=[ [0,-8],[-30,-30],[0,-38],[30,-30],[38,0],[30,30],[0,38],[-30,30],[-38,0],[15,-19] ];
+ const targets=[ [0,-8],[-30,-30],[0,-38],[30,-30],[38,0],[30,30],[0,38],[-30,30],[-38,0],[15,-19],[-16,-17],[16,-35],[30,-10],[31,16],[12,34],[-18,30],[-33,12],[-30,-12] ];
  for(let i=0;i<definitions.length;i++){
    const [dx,dz]=targets[i];
    const target={x:THREE.MathUtils.clamp(start.x+dx,-43,42),z:THREE.MathUtils.clamp(start.z+dz,-43,42)};
    let pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>14));
    if(!pool.length)pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>9));
    if(!pool.length)pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>4));
+   if(!pool.length)pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>2.5));
+   if(!pool.length)pool=candidates.filter(p=>!locations.includes(p));
    const ranked=pool.map(p=>({p,score:horizontal(p,target)})).sort((a,b)=>a.score-b.score).slice(0,25);
    for(const item of ranked){const p=item.p; if(!clear(p.x,p.z,p.y,1.2))item.score+=5;}
    ranked.sort((a,b)=>a.score-b.score);locations.push(ranked[0]?.p||null);
