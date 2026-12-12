@@ -36,6 +36,9 @@ export function createPlanet(){
  const markerSpots=[[0,-9],[15,-14],[-16,-13],[23,9],[-24,8],[4,27],[-9,-32],[34,-26]];
  const landingSpots=[[9,-7],[-10,7],[20,20],[-23,-24],[35,12],[-35,20]];
  function safe(x,z){ return Math.hypot(x,z)<6 || [...markerSpots,...landingSpots].some(([a,b])=>Math.hypot(x-a,z-b)<5); }
+ const crystalAssets=[];
+ const animatedCrystals=[];
+ const pendingCrystalPlacements=[];
  for(let i=0;i<90;i++){
    const x=range(-55,55), z=range(-55,55); if(safe(x,z)) continue; const y=floor(x,z);
    const g=new T.Group(); g.position.set(x,y,z); g.rotation.y=range(0,Math.PI*2); scene.add(g);
@@ -56,9 +59,6 @@ export function createPlanet(){
  const aliens=[];
  const loader=new GLTFLoader();
  const alienMixers=[];
- const crystalAssets=[];
- const animatedCrystals=[];
- const pendingCrystalPlacements=[];
  const crystalFiles=[
    './assets/planet/big_crystal.glb',
    './assets/planet/crystal_a.glb',
@@ -96,7 +96,7 @@ export function createPlanet(){
        }
        if('roughness' in m) m.roughness=Math.min(1,(m.roughness??0.4)+0.08);
        if('metalness' in m) m.metalness=Math.max(0.02,(m.metalness??0.05)*0.35);
-       if('transparent' in m) m.transparent = m.transparent || true;
+       if(m.color){m.map=null;m.vertexColors=false;m.color.copy(tint); }
        if('opacity' in m) m.opacity = Math.min(1, (m.opacity??1)*0.97 + 0.03);
        if(m.emissive) m.emissive.copy(tint).multiplyScalar(0.22);
        return m;
@@ -114,11 +114,10 @@ export function createPlanet(){
    return model;
  }
  function populateCrystalAnchor(anchor,height,scaleY=1){
-   anchor.clear();
    const crystal=createRandomCrystal(height,scaleY);
-   if(crystal) anchor.add(crystal);
+   if(crystal){anchor.clear();anchor.add(crystal); } else { const fallback=new T.Mesh(new T.OctahedronGeometry(.5),crystalPalette[Math.floor(rnd()*crystalPalette.length)]); fallback.scale.y=height*scaleY; fallback.position.y=height*scaleY*.5; anchor.add(fallback); }
  }
- Promise.all(crystalFiles.map(file=>loader.loadAsync(file))).then(list=>{ crystalAssets.push(...list); pendingCrystalPlacements.forEach(entry=>populateCrystalAnchor(entry.anchor,entry.height,entry.scaleY)); }).catch(err=>console.warn('Crystal models:',err));
+ Promise.allSettled(crystalFiles.map(file=>loader.loadAsync(file))).then(list=>{ crystalAssets.push(...list.filter(r=>r.status==='fulfilled').map(r=>r.value)); pendingCrystalPlacements.forEach(entry=>populateCrystalAnchor(entry.anchor,entry.height,entry.scaleY)); }).catch(err=>console.warn('Crystal models:',err));
  function normalized(asset,height){
    const model=asset.scene.clone(true);
    // Remap every skinned mesh to the bones of its own clone.
