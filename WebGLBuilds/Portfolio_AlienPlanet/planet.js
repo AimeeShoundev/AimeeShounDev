@@ -56,6 +56,30 @@ export function createPlanet(){
    function pair(source,target){map.set(source,target);source.children.forEach((child,i)=>pair(child,target.children[i]));}
    pair(asset.scene,model);
    asset.scene.traverse(source=>{if(!source.isSkinnedMesh)return;const target=map.get(source);target.skeleton=source.skeleton.clone();target.skeleton.bones=source.skeleton.bones.map(bone=>map.get(bone));target.bindMatrix.copy(source.bindMatrix);target.bindMatrixInverse.copy(source.bindMatrixInverse);});
+   model.traverse(obj=>{
+     if(!obj.isMesh||!obj.material) return;
+     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+     mats.forEach((mat, idx)=>{
+       const clone = mat.clone();
+       if(clone.color){
+         const hsl={h:0,s:0,l:0};
+         clone.color.getHSL(hsl);
+         if(hsl.l < 0.12) {
+           clone.color.setHex(0x121814);
+         } else if(hsl.s < 0.08 && hsl.l > 0.45) {
+           clone.color.setHex(0x9fc8a4); // light grey limbs -> pale green
+         } else {
+           clone.color.lerp(new T.Color(0x59d97c), 0.78); // body -> green
+         }
+       }
+       if('roughness' in clone) clone.roughness = Math.min(1,(clone.roughness ?? 0.8) + 0.05);
+       if('metalness' in clone) clone.metalness = Math.max(0,(clone.metalness ?? 0) * 0.25);
+       if(clone.emissive) clone.emissive.setHex(0x0d1f0d);
+       mats[idx] = clone;
+     });
+     obj.material = Array.isArray(obj.material) ? mats : mats[0];
+     obj.castShadow = false; obj.receiveShadow = true;
+   });
    model.updateMatrixWorld(true);
    const b=new T.Box3().setFromObject(model),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());
    const scale=height/Math.max(size.y,.001);
@@ -83,7 +107,7 @@ export function createPlanet(){
    alien.target.set(alien.g.position.x, floor(alien.g.position.x, alien.g.position.z), alien.g.position.z); alien.timer=2.5;
  }
  aliens.forEach(chooseTarget);
- loader.loadAsync('./assets/planet/alien_rigged_walk.glb?v=walk2').then(asset=>{
+ loader.loadAsync('./assets/planet/alien_smooth_green.glb?v=green-smooth-1').then(asset=>{
    const clip = asset.animations?.[0] || null;
    aliens.forEach(alien=>{
      const model=normalized(asset,2.45);
