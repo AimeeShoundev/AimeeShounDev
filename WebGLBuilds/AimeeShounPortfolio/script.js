@@ -739,8 +739,7 @@ const projects = [
       "Escape Room",
       "History"
     ],
-    "image": "./assets/projects/ww2-escape.jpg",
-    "video": "https://www.youtube.com/embed/0QSN1vdRyRY?rel=0"
+    "image": "./assets/projects/ww2-escape.jpg"
   },
   {
     "title": "Cold War Escape Room",
@@ -754,8 +753,7 @@ const projects = [
       "Escape Room",
       "History"
     ],
-    "image": "./assets/projects/cold-war-escape.jpg",
-    "video": "https://www.youtube.com/embed/0QSN1vdRyRY?rel=0"
+    "image": "./assets/projects/cold-war-escape.jpg"
   },
   {
     "title": "Great Depression Escape Room",
@@ -784,8 +782,7 @@ const projects = [
       "Escape Room",
       "History"
     ],
-    "image": "./assets/projects/nixon-escape.jpg",
-    "video": "https://www.youtube.com/embed/0QSN1vdRyRY?rel=0"
+    "image": "./assets/projects/nixon-escape.jpg"
   },
   {
     "title": "Social Movements Escape Room",
@@ -799,8 +796,7 @@ const projects = [
       "Escape Room",
       "History"
     ],
-    "image": "./assets/projects/social-movements-escape.jpg",
-    "video": "https://www.youtube.com/embed/0QSN1vdRyRY?rel=0"
+    "image": "./assets/projects/social-movements-escape.jpg"
   },
   {
     "title": "Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator",
