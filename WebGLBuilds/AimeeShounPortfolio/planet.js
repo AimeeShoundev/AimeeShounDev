@@ -36,12 +36,22 @@ export function createPlanet(){
  const markerSpots=[[0,-9],[15,-14],[-16,-13],[23,9],[-24,8],[4,27],[-9,-32],[34,-26]];
  const landingSpots=[[9,-7],[-10,7],[20,20],[-23,-24],[35,12],[-35,20]];
  function safe(x,z){ return Math.hypot(x,z)<6 || [...markerSpots,...landingSpots].some(([a,b])=>Math.hypot(x-a,z-b)<5); }
+ const crystalAssets=[];
+ const animatedCrystals=[];
+ const pendingCrystalPlacements=[];
  for(let i=0;i<90;i++){
    const x=range(-55,55), z=range(-55,55); if(safe(x,z)) continue; const y=floor(x,z);
    const g=new T.Group(); g.position.set(x,y,z); g.rotation.y=range(0,Math.PI*2); scene.add(g);
    const rock=new T.Mesh(new T.DodecahedronGeometry(range(.7,1.6),0), rockPalette[i%rockPalette.length]);
    rock.scale.set(range(.8,1.5),range(.55,1.25),range(.8,1.5)); g.add(rock); obstacles.push({x,z,r:1.15});
-   if(i%2===0){ const crystal=new T.Mesh(new T.OctahedronGeometry(range(.35,.9),0), crystalPalette[i%crystalPalette.length]); crystal.position.set(range(-.25,.25),range(.9,1.6),range(-.25,.25)); crystal.scale.y=range(1.3,2.5); g.add(crystal); g.userData.crystal=crystal; }
+   if(i%2===0){
+     const crystalAnchor=new T.Group();
+     crystalAnchor.position.set(range(-.25,.25),range(.7,1.2),range(-.25,.25));
+     g.add(crystalAnchor);
+     const decorHeight=range(1.2,2.6), decorScaleY=range(1.05,1.9);
+     if(crystalAssets.length) populateCrystalAnchor(crystalAnchor,decorHeight,decorScaleY); else pendingCrystalPlacements.push({anchor:crystalAnchor,height:decorHeight,scaleY:decorScaleY});
+     animatedCrystals.push({node:crystalAnchor, baseY:crystalAnchor.position.y, spinSpeed:range(0.25,0.65), bobPhase:range(0,Math.PI*2)});
+   }
    if(i%3===0){ for(let k=0;k<3;k++){ const stem=new T.Mesh(new T.CylinderGeometry(.05,.11,range(.8,1.6),5), plantPalette[(i+k)%plantPalette.length]); stem.position.set(range(-.45,.45),range(.4,.8),range(-.45,.45)); stem.rotation.z=range(-.25,.25); g.add(stem);} }
  }
 
@@ -49,6 +59,65 @@ export function createPlanet(){
  const aliens=[];
  const loader=new GLTFLoader();
  const alienMixers=[];
+ const crystalFiles=[
+   './assets/planet/big_crystal.glb',
+   './assets/planet/crystal_a.glb',
+   './assets/planet/crystal_b.glb',
+   './assets/planet/gem_crystal.glb'
+ ];
+ const crystalColors=[0xff66d1,0x66e0ff,0x8eff6b,0xffc44d,0xb67cff,0xff7d7d,0x7effd4,0x6da8ff].map(c=>new T.Color(c));
+ function cloneStaticAsset(asset){ return asset.scene.clone(true); }
+ function normalizeStatic(asset,height){
+   const model=cloneStaticAsset(asset);
+   model.updateMatrixWorld(true);
+   const b=new T.Box3().setFromObject(model),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());
+   const scale=height/Math.max(size.y,.001);
+   const pivot=new T.Group();
+   pivot.add(model);
+   model.scale.multiplyScalar(scale);
+   model.position.add(new T.Vector3(-center.x*scale,-b.min.y*scale,-center.z*scale));
+   return pivot;
+ }
+ function tintCrystal(root,colorHex){
+   const tint=new T.Color(colorHex);
+   root.traverse(obj=>{
+     if(!obj.isMesh||!obj.material)return;
+     const mats=Array.isArray(obj.material)?obj.material:[obj.material];
+     const newMats=mats.map(mat=>{
+       const m=mat.clone();
+       if(m.color){
+         const hsl={h:0,s:0,l:0};
+         m.color.getHSL(hsl);
+         if(hsl.l<0.12){
+           m.color.offsetHSL(0,0,0.03);
+         }else{
+           m.color.copy(tint).offsetHSL(range(-0.03,0.03), range(-0.05,0.08), range(-0.06,0.08));
+         }
+       }
+       if('roughness' in m) m.roughness=Math.min(1,(m.roughness??0.4)+0.08);
+       if('metalness' in m) m.metalness=Math.max(0.02,(m.metalness??0.05)*0.35);
+       if(m.color){m.map=null;m.vertexColors=false;m.color.copy(tint); }
+       if('opacity' in m) m.opacity = Math.min(1, (m.opacity??1)*0.97 + 0.03);
+       if(m.emissive) m.emissive.copy(tint).multiplyScalar(0.22);
+       return m;
+     });
+     obj.material=Array.isArray(obj.material)?newMats:newMats[0];
+   });
+   return root;
+ }
+ function createRandomCrystal(height, scaleY=1){
+   if(!crystalAssets.length) return null;
+   const asset=crystalAssets[Math.floor(rnd()*crystalAssets.length)];
+   const model=normalizeStatic(asset,height);
+   tintCrystal(model, crystalColors[Math.floor(rnd()*crystalColors.length)]);
+   model.scale.y*=scaleY;
+   return model;
+ }
+ function populateCrystalAnchor(anchor,height,scaleY=1){
+   const crystal=createRandomCrystal(height,scaleY);
+   if(crystal){anchor.clear();anchor.add(crystal); } else { const fallback=new T.Mesh(new T.OctahedronGeometry(.5),crystalPalette[Math.floor(rnd()*crystalPalette.length)]); fallback.scale.y=height*scaleY; fallback.position.y=height*scaleY*.5; anchor.add(fallback); }
+ }
+ Promise.allSettled(crystalFiles.map(file=>loader.loadAsync(file))).then(list=>{ crystalAssets.push(...list.filter(r=>r.status==='fulfilled').map(r=>r.value)); pendingCrystalPlacements.forEach(entry=>populateCrystalAnchor(entry.anchor,entry.height,entry.scaleY)); }).catch(err=>console.warn('Crystal models:',err));
  function normalized(asset,height){
    const model=asset.scene.clone(true);
    // Remap every skinned mesh to the bones of its own clone.
@@ -83,7 +152,7 @@ export function createPlanet(){
    alien.target.set(alien.g.position.x, floor(alien.g.position.x, alien.g.position.z), alien.g.position.z); alien.timer=2.5;
  }
  aliens.forEach(chooseTarget);
- loader.loadAsync('./assets/planet/alien_green_final.glb').then(asset=>{
+ loader.loadAsync('./assets/planet/green_alien_lowpoly_walk.glb').then(asset=>{
    const clip = asset.animations?.[0] || null;
    aliens.forEach(alien=>{
      const model=normalized(asset,2.45);
@@ -107,8 +176,8 @@ export function createPlanet(){
  loader.loadAsync('./assets/planet/saucer.glb').then(asset=>{saucers.forEach(s=>{s.visual.clear();s.visual.add(normalized(asset,1.9));});}).catch(e=>console.warn('Saucer model:',e));
  const titles=['Wedding Planner AR','Rewind AR Tape Shelf','Multiplayer Basketball AR','Tiny Troops AR','Garden AR','AR Solar System','Configurator Studio','Poolscape AR'];
  const markers=[];
- markerSpots.forEach(([x,z],i)=>{const title=titles[i],g=new T.Group();g.position.set(x,floor(x,z),z);g.rotation.y=Math.atan2(-x,-z);scene.add(g);const base=new T.Mesh(new T.DodecahedronGeometry(1.2),rockPalette[i%4]);base.scale.set(1.2,.65,.85);base.position.y=.65;g.add(base);const crystal=new T.Mesh(new T.OctahedronGeometry(.85),crystalPalette[i%4]);crystal.scale.y=1.9;crystal.position.y=2;g.add(crystal);
- const c=document.createElement('canvas');c.width=768;c.height=384;const ctx=c.getContext('2d');ctx.fillStyle='#172333';ctx.fillRect(0,0,768,384);ctx.strokeStyle='#e5c579';ctx.lineWidth=12;ctx.strokeRect(12,12,744,360);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#e5c579';ctx.font='700 28px Lato, Arial';ctx.fillText('PROJECT EXHIBIT',384,62);const words=title.split(' ');let lines=[title];if(title.length>15){let split=Math.ceil(words.length/2);lines=[words.slice(0,split).join(' '),words.slice(split).join(' ')];}let size=78;do{ctx.font=`700 ${size}px Lato, Arial`;if(lines.every(l=>ctx.measureText(l).width<690))break;size-=2;}while(size>26);ctx.fillStyle='#fff3da';lines.forEach((l,k)=>ctx.fillText(l,384,192+(k-(lines.length-1)/2)*size*1.1));ctx.font='700 26px Lato, Arial';ctx.fillText('CLICK TO EXPLORE',384,326);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const plaque=new T.Mesh(new T.PlaneGeometry(1.8,.9),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));plaque.position.set(0,.85,1.05);g.add(plaque);const hit=new T.Mesh(new T.BoxGeometry(3,3.5,2.8),new T.MeshBasicMaterial({visible:false}));hit.position.y=1.4;g.add(hit);const record=window.portfolioProjectRecords?.find(r=>r.title===title);markers.push({title,url:record?.url,g,hit,crystal});obstacles.push({x,z,r:1.3});});
+ markerSpots.forEach(([x,z],i)=>{const title=titles[i],g=new T.Group();g.position.set(x,floor(x,z),z);g.rotation.y=Math.atan2(-x,-z);scene.add(g);const base=new T.Mesh(new T.DodecahedronGeometry(1.2),rockPalette[i%4]);base.scale.set(1.2,.65,.85);base.position.y=.65;g.add(base);const crystalAnchor=new T.Group();crystalAnchor.position.y=1.45;g.add(crystalAnchor);if(crystalAssets.length) populateCrystalAnchor(crystalAnchor,2.15,1.5); else pendingCrystalPlacements.push({anchor:crystalAnchor,height:2.15,scaleY:1.5});
+ const c=document.createElement('canvas');c.width=768;c.height=384;const ctx=c.getContext('2d');ctx.fillStyle='#172333';ctx.fillRect(0,0,768,384);ctx.strokeStyle='#e5c579';ctx.lineWidth=12;ctx.strokeRect(12,12,744,360);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#e5c579';ctx.font='700 28px Lato, Arial';ctx.fillText('PROJECT EXHIBIT',384,62);const words=title.split(' ');let lines=[title];if(title.length>15){let split=Math.ceil(words.length/2);lines=[words.slice(0,split).join(' '),words.slice(split).join(' ')];}let size=78;do{ctx.font=`700 ${size}px Lato, Arial`;if(lines.every(l=>ctx.measureText(l).width<690))break;size-=2;}while(size>26);ctx.fillStyle='#fff3da';lines.forEach((l,k)=>ctx.fillText(l,384,192+(k-(lines.length-1)/2)*size*1.1));ctx.font='700 26px Lato, Arial';ctx.fillText('CLICK TO EXPLORE',384,326);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const plaque=new T.Mesh(new T.PlaneGeometry(1.8,.9),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));plaque.position.set(0,.85,1.05);g.add(plaque);const hit=new T.Mesh(new T.BoxGeometry(3,3.7,2.9),new T.MeshBasicMaterial({visible:false}));hit.position.y=1.55;g.add(hit);const record=window.portfolioProjectRecords?.find(r=>r.title===title);markers.push({title,url:record?.url,g,hit,crystal:crystalAnchor});animatedCrystals.push({node:crystalAnchor, baseY:crystalAnchor.position.y, spinSpeed:range(0.28,0.58), bobPhase:range(0,Math.PI*2)});obstacles.push({x,z,r:1.3});});
  const ray=new T.Raycaster(),pointer=new T.Vector2();
  function pick(e,camera,canvas){const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);return markers.map(m=>({m,p:ray.ray.intersectBox(new T.Box3().setFromObject(m.hit),new T.Vector3())})).filter(v=>v.p).sort((a,b)=>a.p.distanceTo(ray.ray.origin)-b.p.distanceTo(ray.ray.origin))[0]?.m||null;}
  function nearby(camera){return markers.filter(m=>Math.hypot(camera.position.x-m.g.position.x,camera.position.z-m.g.position.z)<5).sort((a,b)=>a.g.position.distanceTo(camera.position)-b.g.position.distanceTo(camera.position))[0]||null;}
@@ -120,7 +189,10 @@ export function createPlanet(){
    for(const mixer of alienMixers)mixer.update(dt);
    for(const s of saucers){if(s.parked)continue;s.clock+=dt;const t=s.clock%74;const smooth=v=>{v=T.MathUtils.clamp(v,0,1);return v*v*(3-2*v);};let x=s.x,z=s.z,h=.12;if(t<10){h=.12+10*smooth(t/10);}else if(t<44){const a=(t-10)/34*Math.PI*2;const radius=12+s.i; x+=Math.sin(a)*radius;z+=(1-Math.cos(a))*radius;h=10+1.5*Math.sin(a*2);}else if(t<54){h=.12+9.88*(1-smooth((t-44)/10));}s.g.position.set(x,floor(x,z)+h,z);if(t<54)s.visual.rotation.y+=dt*.8;}
    stars.rotation.y += dt*.004; planets.forEach((p,i)=>{p.position.y += Math.sin(time*.12+i)*0.002;});
-   scene.traverse(obj=>{ if(obj.userData?.crystal){ obj.userData.crystal.rotation.y += dt*.5; obj.userData.crystal.position.y += Math.sin(time*2 + obj.position.x*.1 + obj.position.z*.1)*.002; }});
+   for(const crystal of animatedCrystals){
+     crystal.node.rotation.y += dt*crystal.spinSpeed;
+     crystal.node.position.y = crystal.baseY + Math.sin(time*1.8 + crystal.bobPhase)*0.06;
+   }
    for(const alien of aliens){
      alien.timer-=dt; if(alien.timer<=0 || alien.g.position.distanceTo(alien.target)<.5) chooseTarget(alien);
      const pos=alien.g.position; const oldX=pos.x,oldZ=pos.z; const desired=new T.Vector3(alien.target.x-pos.x,0,alien.target.z-pos.z); const dist=desired.length();

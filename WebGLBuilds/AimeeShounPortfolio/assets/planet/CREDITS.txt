@@ -1,3 +1,5 @@
 Alien model: Jeremy (provided GLB)
 Flying saucer: Poly by Google (provided GLB)
 Verify original licenses before public deployment.
+
+Crystal models: Big Crystal and Gem Pink by Quaternius; Crystal (two models) by iPoly3D.
