@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
 import {createOcean} from './ocean.js?v=ocean-plaques-20261211';
-import {createPlanet} from './planet.js?v=green-final-20261212b';
+import {createPlanet} from './planet.js?v=new-green-walk-20261212c';
 import {createProjectSigns} from './project-signs.js?v=planet-markers-2';
 
 function createGardenInteractions({scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {

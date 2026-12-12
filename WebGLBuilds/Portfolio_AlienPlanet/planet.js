@@ -83,7 +83,7 @@ export function createPlanet(){
    alien.target.set(alien.g.position.x, floor(alien.g.position.x, alien.g.position.z), alien.g.position.z); alien.timer=2.5;
  }
  aliens.forEach(chooseTarget);
- loader.loadAsync('./assets/planet/alien_green_final.glb').then(asset=>{
+ loader.loadAsync('./assets/planet/green_alien_lowpoly_walk.glb').then(asset=>{
    const clip = asset.animations?.[0] || null;
    aliens.forEach(alien=>{
      const model=normalized(asset,2.45);
