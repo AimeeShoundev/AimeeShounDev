@@ -51,6 +51,11 @@ export function createPlanet(){
  const alienMixers=[];
  function normalized(asset,height){
    const model=asset.scene.clone(true);
+   // Remap every skinned mesh to the bones of its own clone.
+   const map=new Map();
+   function pair(source,target){map.set(source,target);source.children.forEach((child,i)=>pair(child,target.children[i]));}
+   pair(asset.scene,model);
+   asset.scene.traverse(source=>{if(!source.isSkinnedMesh)return;const target=map.get(source);target.skeleton=source.skeleton.clone();target.skeleton.bones=source.skeleton.bones.map(bone=>map.get(bone));target.bindMatrix.copy(source.bindMatrix);target.bindMatrixInverse.copy(source.bindMatrixInverse);});
    model.updateMatrixWorld(true);
    const b=new T.Box3().setFromObject(model),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());
    const scale=height/Math.max(size.y,.001);
@@ -78,7 +83,7 @@ export function createPlanet(){
    alien.target.set(alien.g.position.x, floor(alien.g.position.x, alien.g.position.z), alien.g.position.z); alien.timer=2.5;
  }
  aliens.forEach(chooseTarget);
- loader.loadAsync('./assets/planet/alien_rigged_walk.glb').then(asset=>{
+ loader.loadAsync('./assets/planet/alien_rigged_walk.glb?v=walk2').then(asset=>{
    const clip = asset.animations?.[0] || null;
    aliens.forEach(alien=>{
      const model=normalized(asset,2.45);
@@ -88,6 +93,7 @@ export function createPlanet(){
        const mixer=new T.AnimationMixer(model);
        const action=mixer.clipAction(clip);
        action.play();
+       action.time=range(0,clip.duration);
        action.timeScale = alien.speed*1.55;
        alien.mixer=mixer;
        alien.action=action;
