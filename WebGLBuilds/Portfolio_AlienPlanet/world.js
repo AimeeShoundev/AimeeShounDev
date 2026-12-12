@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import {createOcean} from './ocean.js?v=unified-details-11';
+import {createOcean} from './ocean.js?v=ocean-plaques-20261211';
 import {createPlanet} from './planet.js?v=planet-world-2';
 import {createProjectSigns} from './project-signs.js?v=planet-markers-2';
 
