@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const playlists={forest:['814843__seth_makes_sounds__wonders-cinematic-background-music107-bpm','784188__josefpres__music-loop-na-guitar-jaguar-flanger-deesser-69-bpm'],ocean:['563178__gronnie__final_background_music','881373__tommasomotteran__shopping-mall-background-music-loopable-154bpm'],planet:['324252__rhodesmas__rings-of-saturn-music-loop','862254__vibritherabjit123__settings-music-loop-128bpm-g-major','818288__xantherock__positive-dance-music']};
+const playlists={forest:['814843__seth_makes_sounds__wonders-cinematic-background-music107-bpm','784188__josefpres__music-loop-na-guitar-jaguar-flanger-deesser-69-bpm'],ocean:['881373__tommasomotteran__shopping-mall-background-music-loopable-154bpm'],planet:['862254__vibritherabjit123__settings-music-loop-128bpm-g-major','818288__xantherock__positive-dance-music']};
 const positions={forest:0,ocean:0,planet:0};let world='forest',volume=.28,muted=false,unlocked=false,context,gain,source,fadeFrame=0,target=0,switchToken=0,loadedWorld='',started=false;
 try{const saved=JSON.parse(localStorage.getItem('shoun-world-music-v1')||'{}');if(typeof saved.volume==='number')volume=Math.max(0,Math.min(1,saved.volume));muted=saved.muted===true;}catch{}
 const audio=new Audio();audio.preload='none';audio.volume=0;audio.loop=false;
