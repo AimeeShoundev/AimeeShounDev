@@ -1087,6 +1087,22 @@ function watchUrl(embedUrl) {
 function openProjectModal(project) {
   if (!project) return;
   document.querySelectorAll("[data-marker-action]").forEach(e=>e.remove());
+  if (project.title === 'Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator') {
+    const launch = document.createElement('a');
+    launch.href = 'https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/MedicalLabVR/index.html';
+    launch.className = 'solid-link';
+    launch.textContent = 'Launch Medical Lab VR';
+    launch.dataset.markerAction = 'true';
+    document.querySelector('#projectModal .modal-actions')?.prepend(launch);
+  }
+  if (project.title === 'Unreal Engine VR Interaction & Physics') {
+    const launch = document.createElement('a');
+    launch.href = 'https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Clubhouse_VR/index.html';
+    launch.className = 'solid-link';
+    launch.textContent = 'Launch Clubhouse VR';
+    launch.dataset.markerAction = 'true';
+    document.querySelector('#projectModal .modal-actions')?.prepend(launch);
+  }
   modalOpener = document.activeElement;
   const thisRequest = ++imageRequest;
   document.getElementById("modalFile").textContent = `THE SHOUN FILES / ${fileNumber(project)}`;

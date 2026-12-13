@@ -1,4 +1,4 @@
-import {createVRProjects} from './vr-projects.js?v=19';
+import {createVRProjects} from './vr-projects.js?v=23';
 import {createTreasureSystem} from './treasure.js?v=webxr-1';
 import * as THREE from './vendor/three.module.js';
 import {createOcean} from './ocean.js?v=discovery-1';
@@ -333,7 +333,7 @@ async function loadEditedWorld(){
 renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(.85);
 const rig=new THREE.Group(), vrCamera=new THREE.PerspectiveCamera(68,1,.1,250);rig.add(vrCamera);
 const controllers=[], vrRay=new THREE.Raycaster();let turnLatch=false, enteringVR=false;
-const vrProjects=createVRProjects();
+const vrProjects=createVRProjects({launchMedicalLab:async()=>{const session=renderer.xr.getSession();if(session)await session.end();window.location.assign('https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/MedicalLabVR/index.html');},launchClubhouse:async()=>{const session=renderer.xr.getSession();if(session)await session.end();window.location.assign('https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Clubhouse_VR/index.html');}});
 const activeScene=()=>currentWorld==='forest'?scene:currentWorld==='ocean'?ocean.scene:planet.scene;
 const vrButton=document.getElementById('enterVR');
 let vrSupported=false;
