@@ -1,0 +1,132 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xe9edf2);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5)); renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(.85);
+$('view').appendChild(renderer.domElement);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.035,100);
+const rig=new THREE.Group();scene.add(rig);rig.add(camera);
+let vrPanel=null;
+const spawn=new THREE.Vector3(-4.16385,0,-.95005); const spawnYaw=-Math.PI/2;let pitch=0,loaded=false,showStations=true;
+function reset(){rig.position.copy(spawn);rig.rotation.set(0,spawnYaw,0);pitch=0;camera.rotation.set(0,0,0);camera.position.set(0,renderer.xr.isPresenting?0:1.65,0);hideInfo();}
+reset();
+const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();const env=pmrem.fromScene(room,.04);scene.environment=env.texture;scene.environmentIntensity=.85;room.dispose();pmrem.dispose();
+scene.add(new THREE.HemisphereLight(0xf5f8ff,0xbda48d,2.1));
+const key=new THREE.DirectionalLight(0xffffff,1.5);key.position.set(-3,8,4);scene.add(key);
+const fill=new THREE.DirectionalLight(0xdde6ff,.65);fill.position.set(5,4,-5);scene.add(fill);
+// Low-cost luminous ceiling fixtures: illumination is provided by the above lights, not a shadow map per fixture.
+const fixtureMat=new THREE.MeshStandardMaterial({color:0xeef7f8,roughness:.7});const lightMat=new THREE.MeshBasicMaterial({color:0xfffcf3});
+for(const x of [-3.9,0,3.9])for(const z of [-5.6,0,5.6]){
+ const frame=new THREE.Mesh(new THREE.BoxGeometry(1.42,.055,.63),fixtureMat);frame.position.set(x,2.865,z);scene.add(frame);
+ const panel=new THREE.Mesh(new THREE.BoxGeometry(1.32,.018,.53),lightMat);panel.position.set(x,2.829,z);scene.add(panel);
+}
+let lab;const shellColliders=[],obstacles=[];
+const stations=[];const markerGroup=new THREE.Group();scene.add(markerGroup);
+const data=[
+ {title:'Cell culture manipulator',text:'A large apparatus for handling stacked cell-culture vessels. Explore its pump, connectors, clamps and control components.',pos:[-.63,1.80,-1.04]},
+ {title:'Incubator',text:'An enclosed laboratory unit designed to maintain controlled conditions for cell culture. Inspect the cabinet, doors and control panel.',pos:[-3.25,1.92,2.13]},
+ {title:'Cold storage',text:'Temperature-controlled storage units for laboratory materials. Look for the cabinet displays and stainless-steel housings.',pos:[-5.03,1.65,4.0]},
+ {title:'Laboratory workbench',text:'The preparation area includes a long work surface, stools and nearby laboratory supplies.',pos:[2.12,1.62,1.50]},
+];
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
+function woodTexture(){const t=canvasTex(1024,1024,(g,w,h)=>{g.fillStyle='#70492b';g.fillRect(0,0,w,h);for(let i=0;i<12;i++){const x=i*w/12;g.fillStyle=i%2?'#6c4528':'#7b5230';g.fillRect(x,0,w/12+2,h);g.strokeStyle='rgba(35,18,7,.34)';g.lineWidth=2;g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();for(let j=0;j<28;j++){const y=(j+.5)*h/28+(Math.sin((i*19+j)*.8)*7);g.strokeStyle='rgba(255,255,255,.03)';g.beginPath();g.moveTo(x+6,y);g.bezierCurveTo(x+w/36,y-6,x+w/18,y+6,x+w/12-6,y);g.stroke();}}g.strokeStyle='rgba(25,12,4,.2)';g.lineWidth=3;for(let j=1;j<30;j++){const y=j*h/30;g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2.4,2.4);return t;}
+const palette={wall:0x2825d8,ceiling:0xf5efe8,frame:0x111318,cabinet:0x0d0f14,darkMetal:0x23262d,steel:0xc7ccd2,plastic:0xe7e8ea,glass:0xcfe1ed,red:0xd8252a,darkRed:0x8a1218,pink:0xf28a95,blue:0x3251dd,yellow:0xd8bb3e,green:0x4ba061,orange:0xf1842d};
+const woodMap=woodTexture();
+const styleMats={
+ wall:new THREE.MeshStandardMaterial({color:palette.wall,roughness:.88,metalness:.03}),
+ ceiling:new THREE.MeshStandardMaterial({color:palette.ceiling,roughness:.95,metalness:0}),
+ floor:new THREE.MeshStandardMaterial({map:woodMap,color:0xffffff,roughness:.72,metalness:.03}),
+ frame:new THREE.MeshStandardMaterial({color:palette.frame,roughness:.5,metalness:.32}),
+ cabinet:new THREE.MeshStandardMaterial({color:palette.cabinet,roughness:.44,metalness:.24}),
+ darkMetal:new THREE.MeshStandardMaterial({color:palette.darkMetal,roughness:.36,metalness:.68}),
+ steel:new THREE.MeshStandardMaterial({color:palette.steel,roughness:.24,metalness:.93}),
+ plastic:new THREE.MeshStandardMaterial({color:palette.plastic,roughness:.54,metalness:.08}),
+ glass:new THREE.MeshPhysicalMaterial({color:palette.glass,roughness:.08,metalness:.02,transparent:true,opacity:.28,ior:1.45,transmission:.15}),
+ red:new THREE.MeshStandardMaterial({color:palette.red,roughness:.38,metalness:.28}),
+ darkRed:new THREE.MeshStandardMaterial({color:palette.darkRed,roughness:.42,metalness:.22}),
+ pink:new THREE.MeshStandardMaterial({color:palette.pink,roughness:.5,metalness:.08}),
+ blue:new THREE.MeshStandardMaterial({color:palette.blue,roughness:.35,metalness:.22}),
+ yellow:new THREE.MeshStandardMaterial({color:palette.yellow,roughness:.45,metalness:.12}),
+ green:new THREE.MeshStandardMaterial({color:palette.green,roughness:.45,metalness:.12}),
+ orange:new THREE.MeshStandardMaterial({color:palette.orange,roughness:.45,metalness:.12})
+};
+function looksPink(matName){return /Opaque_Red_Liquid|M_LiquidX_Master(3|8|9)|Liquid_Container/i.test(matName);}
+function styledMaterial(meshName, mat){const name=mat?.name||'';
+ if(meshName==='Floor1'||name==='M_Wood_Oak')return styleMats.floor;
+ if(meshName==='Walls'||meshName==='Divider Wall'||name==='MI_Base_Wall_White'||name==='M_Basic_Wall')return styleMats.wall;
+ if(meshName==='Ceiling1'||name==='MI_Ceiling')return styleMats.ceiling;
+ if(meshName==='Windows'||name==='M_Glass')return styleMats.glass;
+ if(meshName==='Window_Frames')return styleMats.frame;
+ if(/^Door_/i.test(meshName)||name==='MI_Door')return styleMats.frame;
+ if(name==='MI_Lab_Desk_Top')return styleMats.cabinet;
+ if(name==='MI_Exterior_Window_Frames')return styleMats.frame;
+ if(name==='MI_Stainless_Steel_Window_Frames')return /Window|Control_Panel|Locker|Metal_Shelf/i.test(meshName)?styleMats.darkMetal:styleMats.steel;
+ if(name==='MI_Black_Plastic')return /Monitor|Office_Chair|Lab_Desk|Control_Panel|Locker|Anti_Fatigue_Mat|Sticky_Mat/i.test(meshName)?styleMats.cabinet:styleMats.darkMetal;
+ if(name==='MI_Brushed_Stainless_Steel'||name==='M_Metal_Burnished_Steel')return styleMats.steel;
+ if(name==='MI_Incubator_Plastic'||name==='MI_Manipulator_White'||name==='MI_White_Plastic'||name==='MI_Shiny_White'||name==='M_White')return styleMats.plastic;
+ if(name==='MI_Primary_Red'||name==='MI_Manipulator_Red')return styleMats.red;
+ if(name==='M_Dark_Red')return styleMats.darkRed;
+ if(name==='MI_Primary_Blue')return styleMats.blue;
+ if(name==='MI_Manipulator_Yellow')return styleMats.yellow;
+ if(name==='MI_Manipulator_Green')return styleMats.green;
+ if(name==='MI_Manipulator_Orange')return styleMats.orange;
+ if(looksPink(name)||/Liquid_Waste|White_StaticMesh20|StaticMesh\.00[123]|Cell_Factory_Stack/i.test(meshName))return styleMats.pink;
+ return mat;
+}
+function applyReferenceLook(){if(!lab)return;lab.traverse(o=>{if(!o.isMesh)return;const meshName=o.name||'';if(Array.isArray(o.material))o.material=o.material.map(m=>styledMaterial(meshName,m));else o.material=styledMaterial(meshName,o.material);if(meshName==='SM_SkySphere')o.visible=false;});}
+function markerTexture(i){return canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);g.beginPath();g.arc(128,128,91,0,Math.PI*2);g.fillStyle='#103944';g.fill();g.lineWidth=10;g.strokeStyle='#8be9df';g.stroke();g.fillStyle='#f5ffff';g.font='bold 94px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('i',128,126);});}
+const sharedMarker=markerTexture();
+for(const s of data){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:sharedMarker,transparent:true,depthWrite:false,depthTest:true}));sp.position.set(...s.pos);sp.scale.set(.30,.30,1);sp.userData.station=s;markerGroup.add(sp);stations.push(sp);}
+function openInfo(s){if(renderer.xr.isPresenting){showVRPanel(s);return;}$('infoTitle').textContent=s.title;$('infoText').textContent=s.text;$('info').hidden=false;}
+function hideInfo(){$('info').hidden=true;if(vrPanel){scene.remove(vrPanel);vrPanel.material.map.dispose();vrPanel.material.dispose();vrPanel.geometry.dispose();vrPanel=null;}}
+function wrapText(g,str,x,y,w,dy){let line='';for(const word of str.split(' ')){let next=line+word+' ';if(g.measureText(next).width>w&&line){g.fillText(line.trim(),x,y);line=word+' ';y+=dy;}else line=next;}g.fillText(line.trim(),x,y);}
+function showVRPanel(s){hideInfo();const tex=canvasTex(1024,540,(g,w,h)=>{g.fillStyle='#102f39';g.fillRect(0,0,w,h);g.strokeStyle='#7ddbd4';g.lineWidth=8;g.strokeRect(5,5,w-10,h-10);g.fillStyle='#8fe9dd';g.font='bold 25px system-ui';g.fillText('LAB STATION',45,63);g.fillStyle='#fff';g.font='bold 51px system-ui';g.fillText(s.title,45,143);g.font='35px system-ui';g.fillStyle='#dbedf0';wrapText(g,s.text,45,215,930,47);g.fillStyle='#80e4db';g.font='24px system-ui';g.fillText('Point at this panel and pull trigger to close',45,495);});
+ vrPanel=new THREE.Mesh(new THREE.PlaneGeometry(1.48,.78),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,depthTest:false}));vrPanel.renderOrder=99;
+ const head=renderer.xr.getCamera();const pos=head.getWorldPosition(new THREE.Vector3()), dir=head.getWorldDirection(new THREE.Vector3());vrPanel.position.copy(pos).addScaledVector(dir,1.45);vrPanel.lookAt(pos);scene.add(vrPanel);}
+$('close').onclick=hideInfo;$('stations').onclick=()=>{showStations=!showStations;markerGroup.visible=showStations;$('stations').textContent='Stations: '+(showStations?'on':'off');hideInfo();};$('reset').onclick=reset;
+function addBox(obj){const b=new THREE.Box3().setFromObject(obj);if(b.isEmpty()||b.min.y>1.15||b.max.y<.25)return;const size=b.getSize(new THREE.Vector3());if(size.x<.1||size.z<.1||size.x>9||size.z>9)return;obstacles.push(b);}
+function installColliders(){lab.updateMatrixWorld(true);lab.traverse(o=>{if(o.isMesh&&/^(Walls|Divider[ _]Wall|Door_1|Door_2|Airlock_Door|Windows)(_|\.|$)/i.test(o.name))shellColliders.push(o);});
+ // Parent/root names in this GLB are mostly Unreal actor names. Mesh names identify the major furniture.
+ lab.traverse(o=>{if(o.isMesh&&/^(Cold_Storage|Office_Desk|Lab_Desk|Metal_Shelf|Locker|Stainless_Steel_Bench|Stainless_Steel_Sink|Hallway_Coffee_Table|Incubator_Body|Manipulator_body|Cart_Housing)(_|\.|$)/i.test(o.name))addBox(o);});
+ // Some imported meshes are children of multi-material groups and may have different generated names.
+ for(const name of ['Walls','Divider Wall','Divider_Wall','Door_1','Door_2','Windows']){const root=lab.getObjectByName(name);root?.traverse(o=>{if(o.isMesh&&!shellColliders.includes(o))shellColliders.push(o);});}
+ // Known machine footprints supplement the automatic bounding boxes.
+ for(const a of [[-.31,-1.85,1.49,.27],[-4.15,2.45,-2.32,3.63],[-6.46,2.52,-5.23,5.2],[2.64,-2.17,3.42,5.16]])obstacles.push(new THREE.Box3(new THREE.Vector3(a[0],0,a[1]),new THREE.Vector3(a[2],2,a[3])));
+ console.log('Lab collision geometry',shellColliders.length,'solid boxes',obstacles.length);
+}
+const loader=new GLTFLoader();loader.load('./assets/lab.glb',gltf=>{lab=gltf.scene;lab.position.y=-.629534;scene.add(lab);lab.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});applyReferenceLook();installColliders();loaded=true;$('progress').style.width='100%';$('loading').hidden=true;},e=>{if(e.total){const pct=Math.floor(e.loaded/e.total*100);$('progress').style.width=pct+'%';$('loadtext').textContent='Loading lab model… '+pct+'%';}else $('loadtext').textContent='Loading lab model… '+(e.loaded/1e6).toFixed(1)+' MB';},e=>{console.error(e);$('loadtext').textContent='Unable to load the lab. Use a local web server or deploy this folder to HTTPS, and check that assets/lab.glb exists.';});
+const vrButton=VRButton.createButton(renderer,{optionalFeatures:['local-floor','bounded-floor']});$('vrmount').appendChild(vrButton);
+if(!window.isSecureContext)$('xrstatus').textContent='VR requires HTTPS or localhost';
+else if(!navigator.xr)$('xrstatus').textContent='WebXR is not available in this browser';
+renderer.xr.addEventListener('sessionstart',()=>{hideInfo();camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.position.copy(spawn);rig.rotation.y=spawnYaw;keys.clear();});
+renderer.xr.addEventListener('sessionend',()=>{reset();});
+const keys=new Set();window.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();keys.add(e.code);}if(e.code==='Escape')hideInfo();});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
+for(const b of document.querySelectorAll('[data-key]')){b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(b.dataset.key);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>keys.delete(b.dataset.key));}
+const ray=new THREE.Raycaster();const moveRay=new THREE.Raycaster();const v=new THREE.Vector3();const radius=.18;
+function valid(x,z){if(x< -6.23||x>6.23||z< -7.75||z>7.75)return false;return !obstacles.some(b=>x>b.min.x-radius&&x<b.max.x+radius&&z>b.min.z-radius&&z<b.max.z+radius);}
+function crossesWall(x,z,nx,nz,padding=radius){const dx=nx-x,dz=nz-z,len=Math.hypot(dx,dz);if(len<1e-6)return false;const dir=new THREE.Vector3(dx/len,0,dz/len);for(const offset of [-padding,0,padding])for(const y of [.55,1.22]){moveRay.set(new THREE.Vector3(x-dir.z*offset,y,z+dir.x*offset),dir);moveRay.far=len+padding;if(moveRay.intersectObjects(shellColliders,false).length)return true;}return false;}
+function step(dx,dz){if(!loaded)return;const x=rig.position.x,z=rig.position.z;if(valid(x+dx,z)&&!crossesWall(x,z,x+dx,z))rig.position.x+=dx;if(valid(rig.position.x,z+dz)&&!crossesWall(rig.position.x,z,rig.position.x,z+dz))rig.position.z+=dz;}
+const canvas=renderer.domElement;let drag=null;
+canvas.addEventListener('pointerdown',e=>{if(renderer.xr.isPresenting)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0};canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.dist+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY;rig.rotation.y-=dx*.003;pitch=THREE.MathUtils.clamp(pitch-dy*.003,-1.3,1.3);camera.rotation.x=pitch;});
+canvas.addEventListener('pointerup',e=>{if(drag&&drag.id===e.pointerId&&drag.dist<7&&showStations){const rect=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);const hit=ray.intersectObjects(stations,false)[0];if(hit)openInfo(hit.object.userData.station);}drag=null;});canvas.addEventListener('pointercancel',()=>drag=null);
+// VR controllers: thumbstick locomotion, snap turn and an aim ray for floor teleport / info selection.
+const controllers=[];const ring=new THREE.Mesh(new THREE.RingGeometry(.15,.20,32),new THREE.MeshBasicMaterial({color:0x69f3c9,side:THREE.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
+function aim(c){const origin=c.getWorldPosition(new THREE.Vector3()),dir=new THREE.Vector3(0,0,-1).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion())).normalize();ray.set(origin,dir);ray.camera=renderer.xr.getCamera();ray.far=12;
+ if(vrPanel){const h=ray.intersectObject(vrPanel,false)[0];if(h)return {kind:'close',dist:h.distance};}
+ if(showStations){const h=ray.intersectObjects(stations,false)[0];if(h)return {kind:'station',dist:h.distance,station:h.object.userData.station};}
+ if(dir.y>=-.05)return null;const t=(.025-origin.y)/dir.y;if(t<=0||t>10)return null;const p=origin.clone().addScaledVector(dir,t);if(!valid(p.x,p.z)||crossesWall(rig.position.x,rig.position.z,p.x,p.z,.12))return null;return {kind:'floor',dist:t,point:p};}
+for(let i=0;i<2;i++){const c=renderer.xr.getController(i);rig.add(c);const geom=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]);const line=new THREE.Line(geom,new THREE.LineBasicMaterial({color:0x8fe6de,transparent:true,opacity:.8}));line.scale.z=3;line.visible=false;c.add(line);const rec={c,line,source:null,connected:false};controllers.push(rec);c.addEventListener('connected',e=>{rec.source=e.data;rec.connected=true;line.visible=true;});c.addEventListener('disconnected',()=>{rec.source=null;rec.connected=false;line.visible=false;});c.addEventListener('selectstart',()=>{if(!loaded)return;const a=aim(c);if(!a)return;if(a.kind==='close')hideInfo();else if(a.kind==='station')openInfo(a.station);else if(a.kind==='floor'){const head=renderer.xr.getCamera().getWorldPosition(new THREE.Vector3());rig.position.x+=a.point.x-head.x;rig.position.z+=a.point.z-head.z;hideInfo();}});}
+let turnReady=true;function axes(src){const a=src?.gamepad?.axes;if(!a||a.length<2)return [0,0];return a.length>=4?[a[2],a[3]]:[a[0],a[1]];}
+function dead(x){return Math.abs(x)<.18?0:x;}
+let last=performance.now();renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;if(loaded){if(renderer.xr.isPresenting){const session=renderer.xr.getSession();let left,right;for(const src of session.inputSources){if(src.handedness==='left')left=src;if(src.handedness==='right')right=src;}const [lx,ly]=axes(left),[rx]=axes(right);const head=renderer.xr.getCamera();head.getWorldDirection(v);v.y=0;v.normalize();const side=new THREE.Vector3(-v.z,0,v.x);step((v.x*-dead(ly)+side.x*dead(lx))*dt*1.45,(v.z*-dead(ly)+side.z*dead(lx))*dt*1.45);
+ if(Math.abs(rx)>.7&&turnReady){const before=head.getWorldPosition(new THREE.Vector3());rig.rotation.y-=Math.sign(rx)*Math.PI/6;rig.updateMatrixWorld(true);const after=head.getWorldPosition(new THREE.Vector3());rig.position.x+=before.x-after.x;rig.position.z+=before.z-after.z;turnReady=false;}if(Math.abs(rx)<.3)turnReady=true;
+ ring.visible=false;for(const rec of controllers){if(!rec.connected)continue;const a=aim(rec.c);rec.line.scale.z=a?Math.min(a.dist,10):3;rec.line.material.color.set(a?0x72ffd1:0xc1e5eb);if(a?.kind==='floor'){ring.position.copy(a.point);ring.visible=true;}}
+ }else{ring.visible=false;const f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);const s=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);if(f||s){const d=new THREE.Vector3(s,0,-f).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),rig.rotation.y).multiplyScalar(dt*2.1);step(d.x,d.z);}}}renderer.render(scene,camera);});
+window.addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
