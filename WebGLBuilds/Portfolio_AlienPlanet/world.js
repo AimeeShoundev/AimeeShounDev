@@ -1,4 +1,4 @@
-import {createVRProjects} from './vr-projects.js?v=9';
+import {createVRProjects} from './vr-projects.js?v=19';
 import {createTreasureSystem} from './treasure.js?v=webxr-1';
 import * as THREE from './vendor/three.module.js';
 import {createOcean} from './ocean.js?v=discovery-1';
@@ -373,8 +373,8 @@ async function activateGateway(target){if(exitPending||performance.now()<portalC
 function pickGateway(r){const list=gateways.get(currentWorld)||[];const hit=r.intersectObjects(list.map(g=>g.userData.disk),false)[0];if(!hit)return false;activateGateway(hit.object.parent.userData.destination);return true;}
 renderer.domElement.addEventListener('click',e=>{if(renderer.xr.isPresenting||!document.body.classList.contains('is-exploring')||document.querySelector('dialog[open]'))return;const b=renderer.domElement.getBoundingClientRect();const r=new THREE.Raycaster();r.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1),camera);if(pickGateway(r))e.stopImmediatePropagation();},true);
 function syncRig(){activeScene().add(rig);rig.position.set(camera.position.x,camera.position.y-1.7,camera.position.z);rig.rotation.y=yaw;rig.updateMatrixWorld(true);}
-renderer.xr.addEventListener('sessionstart',()=>{syncRig();stopMovement();turnLatch=false;vrButton.hidden=true;});
-renderer.xr.addEventListener('sessionend',()=>{vrProjects.close();rig.removeFromParent();enteringVR=false;vrButton.disabled=false;vrButton.hidden=!vrSupported;last=performance.now();if(exitPending){exitPending=false;returnToPortfolio();}refreshVRSupport();});
+renderer.xr.addEventListener('sessionstart',()=>{window.portfolioMusic?.setImmersive(true);syncRig();stopMovement();turnLatch=false;vrButton.hidden=true;});
+renderer.xr.addEventListener('sessionend',()=>{window.portfolioMusic?.setImmersive(false);vrProjects.close();rig.removeFromParent();enteringVR=false;vrButton.disabled=false;vrButton.hidden=!vrSupported;last=performance.now();if(exitPending){exitPending=false;returnToPortfolio();}refreshVRSupport();});
 for(let i=0;i<2;i++){const c=renderer.xr.getController(i);rig.add(c);controllers.push(c);const beam=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0x66ffff}));beam.scale.z=8;c.add(beam);const grip=renderer.xr.getControllerGrip(i);rig.add(grip);const handle=new THREE.Mesh(new THREE.BoxGeometry(.045,.045,.12),new THREE.MeshBasicMaterial({color:0x334455}));grip.add(handle);c.addEventListener('select',()=>{if(!renderer.xr.isPresenting)return;c.updateWorldMatrix(true,false);vrRay.set(c.getWorldPosition(new THREE.Vector3()),new THREE.Vector3(0,0,-1).transformDirection(c.matrixWorld));vrRay.far=12;if(vrProjects.select(vrRay))return;try{if(pickGateway(vrRay))return;}catch(error){console.error('Portal selection:',error);}const entries=currentWorld==='forest'?projectSigns?.signs:currentWorld==='ocean'?ocean?.markers:planet?.markers;const hits=(entries||[]).map(m=>({m,p:vrRay.ray.intersectBox(new THREE.Box3().setFromObject(m.hit),new THREE.Vector3())})).filter(h=>h.p&&h.p.distanceTo(vrRay.ray.origin)<=12).sort((a,b)=>a.p.distanceTo(vrRay.ray.origin)-b.p.distanceTo(vrRay.ray.origin));if(hits.length){const m=hits[0].m;vrProjects.open(m.title||m.label,m.url,activeScene(),renderer.xr.getCamera());window.portfolioDiscovery?.discover(m.title||m.label);return;}if(treasure.selectRay(vrRay))return;if(currentWorld==='forest'&&garden){const hit=vrRay.intersectObjects(animals.map(a=>a.node),true)[0];if(hit&&hit.distance<4){const a=animals.find(a=>{for(let n=hit.object;n;n=n.parent)if(n===a.node)return true;return false;});if(a)garden.pet(a);}}});c.addEventListener('squeeze',()=>{if(!renderer.xr.isPresenting)return;if(vrProjects.active){vrProjects.close();return;}const next={forest:'ocean',ocean:'planet',planet:'forest'}[currentWorld];switcher.querySelector(`[data-world="${next}"]`)?.click();syncRig();});}
 function vrFrame(dt,xrFrame){if(vrProjects.active){renderer.render(activeScene(),vrCamera);return;}const session=renderer.xr.getSession();let x=0,z=0,t=0;for(const source of session.inputSources){const a=source.gamepad?.axes;if(!a||a.length<2)continue;const sx=a.length>=4?a[2]:a[0],sy=a.length>=4?a[3]:a[1];if(source.handedness==='right'){x=Math.abs(sx)>.18?sx:0;z=Math.abs(sy)>.18?sy:0;}else if(source.handedness==='left')t=sx;}
 if(Math.abs(t)>.7&&!turnLatch){yaw-=Math.sign(t)*Math.PI/6;rig.rotation.y=yaw;turnLatch=true;}if(Math.abs(t)<.3)turnLatch=false;
@@ -403,20 +403,27 @@ function findNavigationHub(id){
  const center=id==='forest'?new THREE.Vector3(7,0,-3):new THREE.Vector3();
  const clear=(x,z,h)=>!(markers||[]).some(m=>{const p=m.p||m.g?.position;return p&&Math.hypot(x-p.x,z-p.z)<2.5;})&&(id==='forest'?!obstacles.some(o=>x>o.box.min.x-.35&&x<o.box.max.x+.35&&z>o.box.min.z-.35&&z<o.box.max.z+.35&&o.box.max.y>h+.15&&o.box.min.y<h+4): (id==='ocean'?ocean:planet).canMove(x,z));
  let best=null;
- // Search a single shared clearing, including the approach area, not independent portal sites.
- for(let r=7;r<= (id==='forest'?48:36);r+=3){
-  for(let j=0;j<24;j++){
-   const a=j*Math.PI/12,x=center.x+Math.sin(a)*r,z=center.z-Math.cos(a)*r,heading=Math.atan2(center.x-x,center.z-z),sx=Math.cos(heading),sz=-Math.sin(heading),nx=Math.sin(heading),nz=Math.cos(heading);
+ // All four objects share one baseline. Board is left of the three gateways.
+ const offsets=[-6.1,-1.9,2.1,6.1];
+ const candidates=[];
+ if(id==='forest'){
+  for(let x=bounds.min.x+2;x<bounds.max.x-2;x+=2)for(let z=bounds.min.z+2;z<bounds.max.z-2;z+=2)candidates.push({x,z});
+ }else for(let x=-32;x<=32;x+=3)for(let z=-32;z<=32;z+=3)candidates.push({x,z});
+ candidates.sort((a,b)=>Math.hypot(a.x-center.x,a.z-center.z)-Math.hypot(b.x-center.x,b.z-center.z));
+ for(const {x,z} of candidates){
+  const distance=Math.hypot(x-center.x,z-center.z);if(distance<7)continue;
+  if(best&&distance>best.score+4)break;
+  const facing=Math.atan2(center.x-x,center.z-z);
+  for(const heading of [facing,0,Math.PI/2,Math.PI,-Math.PI/2]){
+   const sx=Math.cos(heading),sz=-Math.sin(heading),nx=Math.sin(heading),nz=Math.cos(heading);
    const at=(u,v)=>({x:x+sx*u+nx*v,z:z+sz*u+nz*v});
    let lo=Infinity,hi=-Infinity,ok=true;
-   for(let u=-6;u<=6&&ok;u+=1)for(let v=-1;v<=5;v+=1){const p=at(u,v),h=floor(p.x,p.z);if(!Number.isFinite(h)||!clear(p.x,p.z,h)){ok=false;break;}lo=Math.min(lo,h);hi=Math.max(hi,h);if(hi-lo>(id==='forest'?.25:.85)){ok=false;break;}}
+   for(let u=-8;u<=8&&ok;u+=1)for(let v=-1;v<=3;v+=1){const p=at(u,v),h=floor(p.x,p.z);if(!Number.isFinite(h)||!clear(p.x,p.z,h)){ok=false;break;}lo=Math.min(lo,h);hi=Math.max(hi,h);if(hi-lo>(id==='forest'?.35:.85)){ok=false;break;}}
    if(!ok)continue;
-   const slots=[];for(const u of [-3.7,0,3.7]){const p=at(u,0);let y=-Infinity;for(const du of [-1.3,0,1.3])for(const dv of [-.5,0,.5]){const q=at(u+du,dv);y=Math.max(y,floor(q.x,q.z));}slots.push({...p,y});}
-   const p=at(0,3.4);let y=-Infinity;for(const u of [-1.8,0,1.8])for(const v of [3,3.4,3.8]){const q=at(u,v);y=Math.max(y,floor(q.x,q.z));}
-   const score=r+Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))*2+(hi-lo)*8;
-   if(!best||score<best.score)best={heading,slots,board:{...p,y,heading},score};
+   const sites=offsets.map(u=>{const p=at(u,0);let y=-Infinity;for(const du of [-1.7,0,1.7])for(const dv of [-.4,0,.4]){const q=at(u+du,dv);y=Math.max(y,floor(q.x,q.z));}return {...p,y};});
+   const score=distance+(hi-lo)*8+Math.abs(Math.atan2(Math.sin(heading-facing),Math.cos(heading-facing)));
+   if(!best||score<best.score)best={heading,slots:sites.slice(1),board:{...sites[0],heading},score};
   }
-  if(best&&r>best.score+3)break;
  }
  if(!best){console.warn('No sufficiently clear navigation hub',id);navigationHubs.set(id,null);return null;}
  navigationHubs.set(id,best);return best;
@@ -430,7 +437,7 @@ function ensureInstructionBoard(){
  function box(w,h,d,x,y,z,mat=wood){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);g.add(m);return m;}
  for(const x of [-1.48,1.48])box(.18,2.7,.23,x,1.35,-.20);
  box(3.45,2.04,.18,0,1.85,0);
- const tex=new THREE.TextureLoader().load('./assets/signs/VR_Instruction_Texture.png',undefined,undefined,e=>console.error('Instruction PNG failed',e));tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ const tex=new THREE.TextureLoader().load('./assets/signs/VR_Instruction_Texture.png?v=20',undefined,undefined,e=>console.error('Instruction PNG failed',e));tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  const face=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1.8),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,toneMapped:false,fog:false}));face.position.set(0,1.85,.15);g.add(face);
  sc.add(g);instructionBoards.set(id,g);console.info('Physical instruction board',id,best);
 }
