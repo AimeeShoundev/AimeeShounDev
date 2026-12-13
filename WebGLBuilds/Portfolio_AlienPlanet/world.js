@@ -1,4 +1,4 @@
-import {createTreasureSystem} from './treasure.js?v=1';
+import {createTreasureSystem} from './treasure.js?v=webxr-1';
 import * as THREE from './vendor/three.module.js';
 import {createOcean} from './ocean.js?v=discovery-1';
 import {createPlanet} from './planet.js?v=discovery-1';
@@ -328,12 +328,30 @@ async function loadEditedWorld(){
  createProjectSigns({scene,camera,host,panel,groundAt,obstacles,stopMovement}).then(result=>{projectSigns=result;treasure.add('forest',scene,groundAt,(x,z)=>!obstacles.some(o=>x>o.box.min.x-.6&&x<o.box.max.x+.6&&z>o.box.min.z-.6&&z<o.box.max.z+.6)&&!result.signs.some(m=>Math.hypot(x-m.p.x,z-m.p.z)<3),[[7,-3],[5,-5],[10,-3]]);window.portfolioSigns=result.signs.map(s=>({title:s.title,x:s.p.x,z:s.p.z}));}).catch(error=>console.error('Sign integration:',error));
  }catch(error){console.error('Edited world load failed:',error);status.textContent='World did not load. Check that assets/world and vendor files were uploaded.';}
 }
+// Immersive WebXR locomotion and controller interactions.
+renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(.85);
+const rig=new THREE.Group(), vrCamera=new THREE.PerspectiveCamera(68,1,.1,250);rig.add(vrCamera);
+const controllers=[], vrRay=new THREE.Raycaster();let turnLatch=false, pendingProject=null;
+const activeScene=()=>currentWorld==='forest'?scene:currentWorld==='ocean'?ocean.scene:planet.scene;
+const vrButton=document.createElement('button');vrButton.textContent='Enter VR';vrButton.style.cssText='position:fixed;bottom:85px;right:16px;z-index:9999;padding:12px 20px;border:0;border-radius:12px;background:#ff873b;color:#171717;font-weight:bold;';document.body.append(vrButton);
+vrButton.disabled=true;vrButton.textContent='Checking VR…';
+if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{vrButton.disabled=!ok;vrButton.textContent=ok?'Enter VR':'VR unavailable';}).catch(()=>{vrButton.textContent='VR unavailable';});else vrButton.textContent='Open in Quest Browser for VR';
+vrButton.onclick=async()=>{try{if(!ready){status.textContent='Please wait for the world to load.';return;}const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});if(!document.body.classList.contains('is-exploring'))document.getElementById('exploreToggle')?.click();await renderer.xr.setSession(session);}catch(e){console.error(e);alert('Unable to enter VR: '+e.message);}};
+function syncRig(){activeScene().add(rig);rig.position.set(camera.position.x,camera.position.y-1.7,camera.position.z);rig.rotation.y=yaw;rig.updateMatrixWorld(true);}
+renderer.xr.addEventListener('sessionstart',()=>{syncRig();stopMovement();turnLatch=false;vrButton.hidden=true;});
+renderer.xr.addEventListener('sessionend',()=>{rig.removeFromParent();vrButton.hidden=false;last=performance.now();if(pendingProject){const fn=pendingProject;pendingProject=null;fn();}});
+function exitForProject(fn){pendingProject=fn;renderer.xr.getSession()?.end();}
+for(let i=0;i<2;i++){const c=renderer.xr.getController(i);rig.add(c);controllers.push(c);const beam=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0x66ffff}));beam.scale.z=8;c.add(beam);const grip=renderer.xr.getControllerGrip(i);rig.add(grip);const handle=new THREE.Mesh(new THREE.BoxGeometry(.045,.045,.12),new THREE.MeshBasicMaterial({color:0x334455}));grip.add(handle);c.addEventListener('select',()=>{if(!renderer.xr.isPresenting)return;c.updateWorldMatrix(true,false);vrRay.set(c.getWorldPosition(new THREE.Vector3()),new THREE.Vector3(0,0,-1).transformDirection(c.matrixWorld));vrRay.far=12;const entries=currentWorld==='forest'?projectSigns?.signs:currentWorld==='ocean'?ocean?.markers:planet?.markers;const hits=(entries||[]).map(m=>({m,p:vrRay.ray.intersectBox(new THREE.Box3().setFromObject(m.hit),new THREE.Vector3())})).filter(h=>h.p&&h.p.distanceTo(vrRay.ray.origin)<=12).sort((a,b)=>a.p.distanceTo(vrRay.ray.origin)-b.p.distanceTo(vrRay.ray.origin));if(hits.length){const m=hits[0].m;exitForProject(()=>currentWorld==='forest'?projectSigns.open(m):openRock(m));return;}if(treasure.selectRay(vrRay))return;if(currentWorld==='forest'&&garden){const hit=vrRay.intersectObjects(animals.map(a=>a.node),true)[0];if(hit&&hit.distance<4){const a=animals.find(a=>{for(let n=hit.object;n;n=n.parent)if(n===a.node)return true;return false;});if(a)garden.pet(a);}}});c.addEventListener('squeeze',()=>{const next={forest:'ocean',ocean:'planet',planet:'forest'}[currentWorld];switcher.querySelector(`[data-world="${next}"]`)?.click();syncRig();});}
+function vrFrame(dt){const session=renderer.xr.getSession();let x=0,z=0,t=0;for(const source of session.inputSources){const a=source.gamepad?.axes;if(!a||a.length<2)continue;const sx=a.length>=4?a[2]:a[0],sy=a.length>=4?a[3]:a[1];if(source.handedness==='left'){x=Math.abs(sx)>.18?sx:0;z=Math.abs(sy)>.18?sy:0;}else if(source.handedness==='right')t=sx;}
+if(Math.abs(t)>.7&&!turnLatch){yaw-=Math.sign(t)*Math.PI/6;rig.rotation.y=yaw;turnLatch=true;}if(Math.abs(t)<.3)turnLatch=false;
+const head=renderer.xr.getCamera();const dir=new THREE.Vector3(0,0,-1).applyQuaternion(head.quaternion);dir.y=0;if(dir.lengthSq()<.001)dir.set(-Math.sin(yaw),0,-Math.cos(yaw));dir.normalize();const right=new THREE.Vector3(-dir.z,0,dir.x);const delta=dir.multiplyScalar(-z).addScaledVector(right,x);if(delta.length()>1)delta.normalize();delta.multiplyScalar(dt*2.5);const move=currentWorld==='forest'?canMove:currentWorld==='ocean'?ocean.canMove:planet.canMove;const floor=currentWorld==='forest'?groundAt:currentWorld==='ocean'?ocean.floor:planet.floor;if(move(rig.position.x+delta.x,rig.position.z))rig.position.x+=delta.x;if(move(rig.position.x,rig.position.z+delta.z))rig.position.z+=delta.z;const y=floor(rig.position.x,rig.position.z);if(y!=null)rig.position.y=y;camera.position.copy(rig.position);camera.position.y+=1.7;camera.rotation.set(0,yaw,0);if(currentWorld==='forest'){garden?.update(dt);projectSigns?.update();}renderer.render(activeScene(),vrCamera);}
 loadEditedWorld();
 function frame(now){
- requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;
+ const dt=Math.min((now-last)/1000,.04);last=now;
  if(!document.hidden&&currentWorld==='ocean')ocean.update(dt,camera);if(!document.hidden&&currentWorld==='planet')planet?.update(dt,camera);treasure.update(dt);updateMarkerMenu();const nearbyRock=currentWorld!=='forest'&&document.body.classList.contains("is-exploring")?(currentWorld==='planet'?planet:ocean)?.nearby(camera):null;rockButton.hidden=!nearbyRock;if(nearbyRock)rockButton.textContent="View "+nearbyRock.title+" · F";
  if(!document.hidden&&currentWorld==='forest'){if(mixer)mixer.update(dt);if(ready)updateAnimals(dt);}
  for(const [key,expiry]of keyExpiry)if(now>expiry){keys.delete(key);keyExpiry.delete(key);}
+ if(renderer.xr.isPresenting){vrFrame(dt);return;}
  if(blocked()){stopMovement();renderer.render(currentWorld==='ocean'?ocean.scene:currentWorld==='planet'?planet.scene:scene,camera);return;}
  if(ready&&active&&keys.size>0){
   let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
@@ -348,6 +366,6 @@ function frame(now){
  }
  camera.rotation.set(pitch,yaw,0);scene.updateMatrixWorld(true);if(currentWorld==='forest'&&garden&&!document.hidden)garden.update(dt);if(currentWorld==='forest'&&projectSigns)projectSigns.update();renderer.render(currentWorld==='ocean'?ocean.scene:currentWorld==='planet'?planet.scene:scene,camera);
 }
-requestAnimationFrame(frame);
+renderer.setAnimationLoop(frame);
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 }catch(error){console.error(error);host.hidden=true;status.textContent='3D background is unavailable on this device.';}
