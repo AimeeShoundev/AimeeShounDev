@@ -146,7 +146,7 @@ const panel=document.getElementById('worldControls');
 let ocean=null,planet=null,currentWorld='forest',forestPose=null,oceanPose=null,planetPose=null;
 const switcher=document.createElement("div");switcher.className="world-picker";switcher.innerHTML='<button type="button" data-world="forest" aria-pressed="true">🌳 Forest</button><button type="button" data-world="ocean" aria-pressed="false">🐠 Ocean</button><button type="button" data-world="planet" aria-pressed="false">🪐 Alien Planet</button>';panel.prepend(switcher);
 function applyWorldState(next){
-  currentWorld=next;window.portfolioDiscovery.setWorld(next);
+  currentWorld=next;window.portfolioDiscovery.setWorld(next);window.portfolioMusic?.setWorld(next);
   document.body.classList.toggle("ocean-active",next==="ocean");
   document.body.classList.toggle("planet-active",next==="planet");
   if(next==="forest")status.textContent="Walk around the forest and click wooden signs to view projects.";
