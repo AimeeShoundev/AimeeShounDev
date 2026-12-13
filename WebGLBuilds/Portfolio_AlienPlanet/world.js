@@ -387,7 +387,7 @@ function buildGateways(){
   const label=document.createElement('canvas');label.width=768;label.height=192;const c=label.getContext('2d');c.fillStyle='#101d30';c.fillRect(0,0,768,192);c.strokeStyle='#'+color.toString(16).padStart(6,'0');c.lineWidth=12;c.strokeRect(6,6,756,180);c.textAlign='center';c.fillStyle='white';c.font='bold 52px Arial';c.fillText(portalNames[target],384,80);c.font='30px Arial';c.fillText('Aim and select • or click',384,140);const lt=new THREE.CanvasTexture(label);lt.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:lt}));sign.scale.set(3.5,.875,1);sign.position.y=3.55;g.add(sign);g.userData.ring=ring;g.userData.disk=disk;sc.add(g);list.push(g);
  }
  gateways.set(id,list);
- addVRInstructionBoard(id,sc,list,markers).catch(e=>console.warn('VR instruction board:',id,e));
+
 }
 function returnToPortfolio(){if(currentWorld!=='forest')switcher.querySelector('[data-world="forest"]')?.click();if(document.body.classList.contains('is-exploring'))document.getElementById('exploreToggle')?.click();window.scrollTo(0,0);}
 async function activateGateway(target){if(exitPending||performance.now()<portalCooldown)return;portalCooldown=performance.now()+900;stopMovement();vrProjects.close();if(target==='exit'){const session=renderer.xr.getSession();if(session){exitPending=true;try{await session.end();}catch(e){exitPending=false;console.error('Portal exit:',e);}}else returnToPortfolio();return;}switcher.querySelector(`[data-world="${target}"]`)?.click();if(renderer.xr.isPresenting)syncRig();ensureGateways();}
@@ -414,8 +414,40 @@ if(delta.lengthSq()>1)delta.normalize();
 delta.multiplyScalar(dt*2.5);
 const move=currentWorld==='forest'?canMove:currentWorld==='ocean'?ocean.canMove:planet.canMove;const floor=currentWorld==='forest'?groundAt:currentWorld==='ocean'?ocean.floor:planet.floor;if(move(rig.position.x+delta.x,rig.position.z)){rig.position.x+=delta.x;camera.position.x=rig.position.x;}if(move(rig.position.x,rig.position.z+delta.z)){rig.position.z+=delta.z;camera.position.z=rig.position.z;}const y=floor(rig.position.x,rig.position.z);if(y!=null)rig.position.y=y;camera.position.copy(rig.position);camera.position.y+=1.7;camera.rotation.set(0,yaw,0);if(currentWorld==='forest'){garden?.update(dt);projectSigns?.update();}renderer.render(activeScene(),vrCamera);}
 loadEditedWorld();
+
+const instructionBoards=new Map();
+function ensureInstructionBoard(){
+ const id=currentWorld;if(!ready||instructionBoards.has(id))return;
+ const sc=activeScene(),floor=id==='forest'?groundAt:id==='ocean'?ocean.floor:planet.floor;
+ const center=camera.position.clone();const portals=gateways.get(id)||[];
+ const markers=id==='forest'?projectSigns?.signs:id==='ocean'?ocean.markers:planet.markers;
+ let best=null;
+ for(const r of [4,5,6,8,10,12])for(const a of [0,.45,-.45,.9,-.9,1.5,-1.5,2.2,-2.2,Math.PI]){
+  const angle=yaw+a,x=center.x-Math.sin(angle)*r,z=center.z-Math.cos(angle)*r,heading=Math.atan2(center.x-x,center.z-z);
+  const heights=[];let blocked=false;
+  for(const u of [-1.65,-.8,0,.8,1.65]){const px=x+Math.cos(heading)*u,pz=z-Math.sin(heading)*u,h=floor(px,pz);if(!Number.isFinite(h)){blocked=true;break;}heights.push(h);}
+  if(blocked)continue;
+  const y=Math.max(...heights),spread=y-Math.min(...heights);
+  let score=r+Math.abs(a)*4+spread*12+Math.abs(y-(center.y-1.7))*4;
+  if(portals.some(p=>Math.hypot(x-p.position.x,z-p.position.z)<3.5))score+=100;
+  if((markers||[]).some(m=>{const p=m.p||m.g?.position;return p&&Math.hypot(x-p.x,z-p.z)<3;}))score+=100;
+  if(id==='forest'&&obstacles.some(o=>x>o.box.min.x-1.7&&x<o.box.max.x+1.7&&z>o.box.min.z-1.7&&z<o.box.max.z+1.7&&o.box.max.y>y+.2))score+=100;
+  if(!best||score<best.score)best={x,y,z,heading,score};
+ }
+ if(!best){const x=center.x-Math.sin(yaw)*3,z=center.z-Math.cos(yaw)*3;best={x,z,y:floor(x,z)??center.y-1.7,heading:yaw};}
+ const g=new THREE.Group();g.name='Physical_VR_Instruction_Board_'+id;g.position.set(best.x,best.y+.05,best.z);g.rotation.y=best.heading;
+ const wood=new THREE.MeshStandardMaterial({color:0x754627,roughness:.9});
+ function box(w,h,d,x,y,z,mat=wood){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);g.add(m);return m;}
+ for(const x of [-1.48,1.48])box(.18,2.7,.23,x,1.35,0);
+ box(3.45,2.04,.18,0,1.85,0);
+ const tex=new THREE.TextureLoader().load('./assets/signs/VR_Instruction_Texture.png',undefined,undefined,e=>console.error('Instruction PNG failed',e));tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ const face=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1.8),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,toneMapped:false,fog:false}));face.position.set(0,1.85,.105);g.add(face);
+ sc.add(g);instructionBoards.set(id,g);console.info('Physical instruction board',id,best);
+}
+
 function frame(now,xrFrame){
  const dt=Math.min((now-last)/1000,.04);last=now; if(ready&&(currentWorld!=='forest'||projectSigns)){try{ensureGateways();for(const g of gateways.get(currentWorld)||[]){const pulse=1+.045*Math.sin(now*.004);g.userData.ring.scale.set(pulse,1.48*pulse,1);}}catch(error){gatewayFailures.add(currentWorld);gateways.delete(currentWorld);console.error("Portal animation:",error);}}
+ if(ready){try{ensureInstructionBoard();}catch(e){console.error('Instruction board:',e);}}
  if(!document.hidden&&currentWorld==='ocean')ocean.update(dt,camera);if(!document.hidden&&currentWorld==='planet')planet?.update(dt,camera);treasure.update(dt);updateMarkerMenu();const nearbyRock=currentWorld!=='forest'&&document.body.classList.contains("is-exploring")?(currentWorld==='planet'?planet:ocean)?.nearby(camera):null;rockButton.hidden=!nearbyRock;if(nearbyRock)rockButton.textContent="View "+nearbyRock.title+" · F";
  if(!document.hidden&&currentWorld==='forest'){if(mixer)mixer.update(dt);if(ready)updateAnimals(dt);}
  for(const [key,expiry]of keyExpiry)if(now>expiry){keys.delete(key);keyExpiry.delete(key);}
@@ -437,25 +469,3 @@ function frame(now,xrFrame){
 renderer.setAnimationLoop(frame);
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 }catch(error){console.error(error);host.hidden=true;status.textContent='3D background is unavailable on this device.';}
-
-async function addVRInstructionBoard(id,sc,portals,markers){
- const center=id==='forest'?new THREE.Vector3(7,0,-3):new THREE.Vector3(0,0,0);
- const floor=id==='forest'?groundAt:id==='ocean'?ocean.floor:planet.floor;
- const world=id==='ocean'?ocean:planet;
- let spot=null;
- // Prefer the forward field of view, then search around the spawn.
- for(let r=5;r<=36&&!spot;r+=1)for(const offset of [0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,7,-7,8,-8,9,-9,10,-10,11,-11,12]){
- const a=offset*Math.PI/12,x=center.x+Math.sin(a)*r,z=center.z-Math.cos(a)*r,heading=Math.atan2(center.x-x,center.z-z);
- if(portals.some(p=>Math.hypot(x-p.position.x,z-p.position.z)<4.5)||(markers||[]).some(m=>{const p=m.p||m.g?.position;return p&&Math.hypot(x-p.x,z-p.z)<4;}))continue;
- const heights=[];let clear=true;
- for(const u of [-2.2,-1.1,0,1.1,2.2])for(const v of [-.6,0,.6,1.5]){
- const px=x+Math.cos(heading)*u+Math.sin(heading)*v,pz=z-Math.sin(heading)*u+Math.cos(heading)*v,h=floor(px,pz);
- if(!Number.isFinite(h)||(id==='forest'?obstacles.some(o=>px>o.box.min.x-.15&&px<o.box.max.x+.15&&pz>o.box.min.z-.15&&pz<o.box.max.z+.15):!world.canMove(px,pz))){clear=false;continue;}heights.push(h);
- }
- if(clear&&Math.max(...heights)-Math.min(...heights)<.65){spot={x,z,y:Math.max(...heights)+.03,heading};break;}
- }
- if(!spot){console.warn('No clear instruction board location',id);return;}
- const {GLTFLoader}=await import('./vendor/GLTFLoader.js');const model=await new GLTFLoader().loadAsync('./assets/signs/VR_Instruction_Board.glb');
- model.scene.name='VR_Instruction_Board_'+id;model.scene.position.set(spot.x,spot.y,spot.z);model.scene.rotation.y=spot.heading;sc.add(model.scene);
- console.info('VR instruction board placed',id,spot);
-}
