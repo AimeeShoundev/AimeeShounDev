@@ -1093,7 +1093,7 @@ function openProjectModal(project) {
     launch.className = 'solid-link';
     launch.textContent = 'Launch Medical Lab VR';
     launch.dataset.markerAction = 'true';
-    document.querySelector('#projectModal .modal-actions').prepend(launch);
+    document.querySelector('#projectModal .modal-actions')?.prepend(launch);
   }
   if (project.title === 'Unreal Engine VR Interaction & Physics') {
     const launch = document.createElement('a');
@@ -1101,7 +1101,7 @@ function openProjectModal(project) {
     launch.className = 'solid-link';
     launch.textContent = 'Launch Clubhouse VR';
     launch.dataset.markerAction = 'true';
-    document.querySelector('#projectModal .modal-actions').prepend(launch);
+    document.querySelector('#projectModal .modal-actions')?.prepend(launch);
   }
   modalOpener = document.activeElement;
   const thisRequest = ++imageRequest;
