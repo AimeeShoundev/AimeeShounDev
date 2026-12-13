@@ -350,20 +350,20 @@ renderer.xr.addEventListener('sessionend',()=>{vrProjects.close();rig.removeFrom
 for(let i=0;i<2;i++){const c=renderer.xr.getController(i);rig.add(c);controllers.push(c);const beam=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0x66ffff}));beam.scale.z=8;c.add(beam);const grip=renderer.xr.getControllerGrip(i);rig.add(grip);const handle=new THREE.Mesh(new THREE.BoxGeometry(.045,.045,.12),new THREE.MeshBasicMaterial({color:0x334455}));grip.add(handle);c.addEventListener('select',()=>{if(!renderer.xr.isPresenting)return;c.updateWorldMatrix(true,false);vrRay.set(c.getWorldPosition(new THREE.Vector3()),new THREE.Vector3(0,0,-1).transformDirection(c.matrixWorld));vrRay.far=12;if(vrProjects.select(vrRay))return;const entries=currentWorld==='forest'?projectSigns?.signs:currentWorld==='ocean'?ocean?.markers:planet?.markers;const hits=(entries||[]).map(m=>({m,p:vrRay.ray.intersectBox(new THREE.Box3().setFromObject(m.hit),new THREE.Vector3())})).filter(h=>h.p&&h.p.distanceTo(vrRay.ray.origin)<=12).sort((a,b)=>a.p.distanceTo(vrRay.ray.origin)-b.p.distanceTo(vrRay.ray.origin));if(hits.length){const m=hits[0].m;vrProjects.open(m.title||m.label,m.url,activeScene(),renderer.xr.getCamera());window.portfolioDiscovery?.discover(m.title||m.label);return;}if(treasure.selectRay(vrRay))return;if(currentWorld==='forest'&&garden){const hit=vrRay.intersectObjects(animals.map(a=>a.node),true)[0];if(hit&&hit.distance<4){const a=animals.find(a=>{for(let n=hit.object;n;n=n.parent)if(n===a.node)return true;return false;});if(a)garden.pet(a);}}});c.addEventListener('squeeze',()=>{if(!renderer.xr.isPresenting)return;if(vrProjects.active){vrProjects.close();return;}const next={forest:'ocean',ocean:'planet',planet:'forest'}[currentWorld];switcher.querySelector(`[data-world="${next}"]`)?.click();syncRig();});}
 function vrFrame(dt,xrFrame){if(vrProjects.active){renderer.render(activeScene(),vrCamera);return;}const session=renderer.xr.getSession();let x=0,z=0,t=0;for(const source of session.inputSources){const a=source.gamepad?.axes;if(!a||a.length<2)continue;const sx=a.length>=4?a[2]:a[0],sy=a.length>=4?a[3]:a[1];if(source.handedness==='right'){x=Math.abs(sx)>.18?sx:0;z=Math.abs(sy)>.18?sy:0;}else if(source.handedness==='left')t=sx;}
 if(Math.abs(t)>.7&&!turnLatch){yaw-=Math.sign(t)*Math.PI/6;rig.rotation.y=yaw;turnLatch=true;}if(Math.abs(t)<.3)turnLatch=false;
-// Refresh the actual rendered XR camera after snap turning, before reading its heading.
-rig.updateWorldMatrix(true,true);
-renderer.xr.updateCamera(vrCamera);
-const eye=renderer.xr.getCamera().cameras[0];
-// Read the rendered eye's world matrix directly (getWorldDirection can overwrite XR matrices).
-const dir=new THREE.Vector3(0,0,-1).transformDirection(eye ? eye.matrixWorld : vrCamera.matrixWorld);
+// Use the current WebXR viewer pose in tracking space, then apply the rig's yaw exactly once.
+const ref=renderer.xr.getReferenceSpace();
+const pose=xrFrame && ref ? xrFrame.getViewerPose(ref) : null;
+const q=pose?.transform.orientation;
+const dir=new THREE.Vector3(0,0,-1);
+if(q)dir.applyQuaternion(new THREE.Quaternion(q.x,q.y,q.z,q.w));
 dir.y=0;
-if(dir.lengthSq()<.0001)dir.set(-Math.sin(yaw),0,-Math.cos(yaw));
-dir.normalize();
+if(dir.lengthSq()<.0001)dir.set(0,0,-1);
+dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),rig.rotation.y);
 const right=new THREE.Vector3(-dir.z,0,dir.x);
 const delta=dir.clone().multiplyScalar(-z).addScaledVector(right,x);
 if(delta.lengthSq()>1)delta.normalize();
 delta.multiplyScalar(dt*2.5);
-const move=currentWorld==='forest'?canMove:currentWorld==='ocean'?ocean.canMove:planet.canMove;const floor=currentWorld==='forest'?groundAt:currentWorld==='ocean'?ocean.floor:planet.floor;if(move(rig.position.x+delta.x,rig.position.z))rig.position.x+=delta.x;if(move(rig.position.x,rig.position.z+delta.z))rig.position.z+=delta.z;const y=floor(rig.position.x,rig.position.z);if(y!=null)rig.position.y=y;camera.position.copy(rig.position);camera.position.y+=1.7;camera.rotation.set(0,yaw,0);if(currentWorld==='forest'){garden?.update(dt);projectSigns?.update();}renderer.render(activeScene(),vrCamera);}
+const move=currentWorld==='forest'?canMove:currentWorld==='ocean'?ocean.canMove:planet.canMove;const floor=currentWorld==='forest'?groundAt:currentWorld==='ocean'?ocean.floor:planet.floor;if(move(rig.position.x+delta.x,rig.position.z)){rig.position.x+=delta.x;camera.position.x=rig.position.x;}if(move(rig.position.x,rig.position.z+delta.z)){rig.position.z+=delta.z;camera.position.z=rig.position.z;}const y=floor(rig.position.x,rig.position.z);if(y!=null)rig.position.y=y;camera.position.copy(rig.position);camera.position.y+=1.7;camera.rotation.set(0,yaw,0);if(currentWorld==='forest'){garden?.update(dt);projectSigns?.update();}renderer.render(activeScene(),vrCamera);}
 loadEditedWorld();
 function frame(now,xrFrame){
  const dt=Math.min((now-last)/1000,.04);last=now;
