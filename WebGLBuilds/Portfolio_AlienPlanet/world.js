@@ -360,12 +360,24 @@ function buildGateways(){
  const markers=id==='forest'?projectSigns?.signs:id==='ocean'?ocean.markers:planet.markers;
  for(let i=0;i<3;i++){
   const target=targets[i],color=portalColors[target];let chosen=null;
-  for(let radius=5;radius<=24&&!chosen;radius+=2)for(let j=0;j<24&&!chosen;j++){
+  for(let radius=5;radius<=(id==='forest'?40:24)&&!chosen;radius+=2)for(let j=0;j<24&&!chosen;j++){
    const a=(i-1)*.65+j*Math.PI/12,x=center.x+Math.sin(a)*radius,z=center.z-Math.cos(a)*radius,y=floor(x,z);
    if(!Number.isFinite(y)||list.some(p=>Math.hypot(x-p.position.x,z-p.position.z)<3.5))continue;
    if((markers||[]).some(m=>{const p=m.p||m.g?.position;return p&&Math.hypot(x-p.x,z-p.z)<3;}))continue;
    if(id==='forest'?obstacles.some(o=>x>o.box.min.x-1.3&&x<o.box.max.x+1.3&&z>o.box.min.z-1.3&&z<o.box.max.z+1.3):!(id==='ocean'?ocean:planet).canMove(x,z))continue;
-   chosen={x,y,z};
+   if(id==='forest'){
+    // Sample the entire gateway footprint, including both sides of its ring.
+    // Reject steep or discontinuous terrain rather than burying the portal.
+    const heading=Math.atan2(center.x-x,center.z-z),sx=Math.cos(heading),sz=-Math.sin(heading),nx=Math.sin(heading),nz=Math.cos(heading);
+    const heights=[];let clear=true;
+    for(const u of [-1.35,-.9,-.45,0,.45,.9,1.35])for(const v of [-.65,0,.65]){
+     const px=x+sx*u+nx*v,pz=z+sz*u+nz*v,h=floor(px,pz);
+     if(!Number.isFinite(h)||obstacles.some(o=>px>o.box.min.x-.15&&px<o.box.max.x+.15&&pz>o.box.min.z-.15&&pz<o.box.max.z+.15)){clear=false;break;}
+     heights.push(h);
+    }
+    if(!clear||Math.max(...heights)-Math.min(...heights)>.45)continue;
+    chosen={x,y:Math.max(...heights)+.28,z};
+   }else chosen={x,y,z};
   }
   if(!chosen)continue;
   const g=new THREE.Group();g.position.set(chosen.x,chosen.y,chosen.z);g.rotation.y=Math.atan2(center.x-chosen.x,center.z-chosen.z);g.userData.destination=target;
