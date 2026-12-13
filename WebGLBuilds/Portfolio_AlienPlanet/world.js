@@ -387,7 +387,7 @@ function buildGateways(){
   const label=document.createElement('canvas');label.width=768;label.height=192;const c=label.getContext('2d');c.fillStyle='#101d30';c.fillRect(0,0,768,192);c.strokeStyle='#'+color.toString(16).padStart(6,'0');c.lineWidth=12;c.strokeRect(6,6,756,180);c.textAlign='center';c.fillStyle='white';c.font='bold 52px Arial';c.fillText(portalNames[target],384,80);c.font='30px Arial';c.fillText('Aim and select • or click',384,140);const lt=new THREE.CanvasTexture(label);lt.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:lt}));sign.scale.set(3.5,.875,1);sign.position.y=3.55;g.add(sign);g.userData.ring=ring;g.userData.disk=disk;sc.add(g);list.push(g);
  }
  gateways.set(id,list);
- if(id==='forest') addVRInstructionBoard(list).catch(e=>console.warn('VR instruction board:',e));
+ addVRInstructionBoard(id,sc,list,markers).catch(e=>console.warn('VR instruction board:',id,e));
 }
 function returnToPortfolio(){if(currentWorld!=='forest')switcher.querySelector('[data-world="forest"]')?.click();if(document.body.classList.contains('is-exploring'))document.getElementById('exploreToggle')?.click();window.scrollTo(0,0);}
 async function activateGateway(target){if(exitPending||performance.now()<portalCooldown)return;portalCooldown=performance.now()+900;stopMovement();vrProjects.close();if(target==='exit'){const session=renderer.xr.getSession();if(session){exitPending=true;try{await session.end();}catch(e){exitPending=false;console.error('Portal exit:',e);}}else returnToPortfolio();return;}switcher.querySelector(`[data-world="${target}"]`)?.click();if(renderer.xr.isPresenting)syncRig();ensureGateways();}
@@ -438,15 +438,24 @@ renderer.setAnimationLoop(frame);
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 }catch(error){console.error(error);host.hidden=true;status.textContent='3D background is unavailable on this device.';}
 
-async function addVRInstructionBoard(portals){
- const center=new THREE.Vector3(7,0,-3);let spot=null;
- for(let r=4;r<=30&&!spot;r+=2)for(let j=0;j<24&&!spot;j++){
- const a=j*Math.PI/12,x=center.x+Math.sin(a)*r,z=center.z-Math.cos(a)*r,heading=Math.atan2(center.x-x,center.z-z);
- if(portals.some(p=>Math.hypot(x-p.position.x,z-p.position.z)<4.5)||projectSigns?.signs.some(m=>Math.hypot(x-m.p.x,z-m.p.z)<4))continue;
+async function addVRInstructionBoard(id,sc,portals,markers){
+ const center=id==='forest'?new THREE.Vector3(7,0,-3):new THREE.Vector3(0,0,0);
+ const floor=id==='forest'?groundAt:id==='ocean'?ocean.floor:planet.floor;
+ const world=id==='ocean'?ocean:planet;
+ let spot=null;
+ // Prefer the forward field of view, then search around the spawn.
+ for(let r=5;r<=36&&!spot;r+=1)for(const offset of [0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,7,-7,8,-8,9,-9,10,-10,11,-11,12]){
+ const a=offset*Math.PI/12,x=center.x+Math.sin(a)*r,z=center.z-Math.cos(a)*r,heading=Math.atan2(center.x-x,center.z-z);
+ if(portals.some(p=>Math.hypot(x-p.position.x,z-p.position.z)<4.5)||(markers||[]).some(m=>{const p=m.p||m.g?.position;return p&&Math.hypot(x-p.x,z-p.z)<4;}))continue;
  const heights=[];let clear=true;
- for(const u of [-2.2,-1.1,0,1.1,2.2])for(const v of [-.6,0,.6,1.5]){const px=x+Math.cos(heading)*u+Math.sin(heading)*v,pz=z-Math.sin(heading)*u+Math.cos(heading)*v,h=groundAt(px,pz);if(!Number.isFinite(h)||obstacles.some(o=>px>o.box.min.x-.25&&px<o.box.max.x+.25&&pz>o.box.min.z-.25&&pz<o.box.max.z+.25)){clear=false;continue;}heights.push(h);}
- if(clear&&Math.max(...heights)-Math.min(...heights)<.25)spot={x,z,y:Math.max(...heights),heading};
+ for(const u of [-2.2,-1.1,0,1.1,2.2])for(const v of [-.6,0,.6,1.5]){
+ const px=x+Math.cos(heading)*u+Math.sin(heading)*v,pz=z-Math.sin(heading)*u+Math.cos(heading)*v,h=floor(px,pz);
+ if(!Number.isFinite(h)||(id==='forest'?obstacles.some(o=>px>o.box.min.x-.15&&px<o.box.max.x+.15&&pz>o.box.min.z-.15&&pz<o.box.max.z+.15):!world.canMove(px,pz))){clear=false;continue;}heights.push(h);
  }
- if(!spot){console.warn('No clear instruction board location');return;}
- const {GLTFLoader}=await import('./vendor/GLTFLoader.js');const model=await new GLTFLoader().loadAsync('./assets/signs/VR_Instruction_Board.glb');model.scene.position.set(spot.x,spot.y,spot.z);model.scene.rotation.y=spot.heading;scene.add(model.scene);
+ if(clear&&Math.max(...heights)-Math.min(...heights)<.65){spot={x,z,y:Math.max(...heights)+.03,heading};break;}
+ }
+ if(!spot){console.warn('No clear instruction board location',id);return;}
+ const {GLTFLoader}=await import('./vendor/GLTFLoader.js');const model=await new GLTFLoader().loadAsync('./assets/signs/VR_Instruction_Board.glb');
+ model.scene.name='VR_Instruction_Board_'+id;model.scene.position.set(spot.x,spot.y,spot.z);model.scene.rotation.y=spot.heading;sc.add(model.scene);
+ console.info('VR instruction board placed',id,spot);
 }
