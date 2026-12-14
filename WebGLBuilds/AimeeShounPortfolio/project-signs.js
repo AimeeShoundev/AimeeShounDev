@@ -9,7 +9,6 @@ const definitions = [
  ['05_opposing_arrows.glb','Multiplayer Basketball AR','Multiplayer Basketball AR','AR EXPERIENCE',1.12,1.40,.38,{x:0.00,y:0.02,z:-0.246,ry:Math.PI}],
  ['06_three_plank.glb','Digestion Expedition','Digestion Expedition','SCIENCE EXPERIENCE',1.13,1.18,.25,{x:0.00,y:0.00,z:-0.246,ry:Math.PI}],
  ['07_double_post_rectangular.glb','Wedding Planner AR','Wedding Planner AR','AR EXPERIENCE',1.02,1.38,.25,{x:0.00,y:0.01,z:-0.246,ry:Math.PI}],
- ['08_double_post_arch.glb','VR Escape Room','World War II Escape Room','WEBGL ESCAPE ROOM',1.15,1.40,.35,{x:0.00,y:0.02,z:-0.246,ry:Math.PI}],
  ['01_single_arrow.glb','Poolscape AR','Poolscape AR','AR EXPERIENCE',1.04,1.24,.37,{x:0,y:.01,z:-.246,ry:Math.PI}],
  ['07_double_post_rectangular.glb','TinyTroops AR','TinyTroops AR','AR GAME',1.02,1.38,.25,{x:0,y:.01,z:-.246,ry:Math.PI}],
  ["07_double_post_rectangular.glb", "Unreal VR Physics", "Unreal Engine VR Interaction & Physics", "VR DEMO", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
