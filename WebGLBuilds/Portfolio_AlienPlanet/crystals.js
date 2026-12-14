@@ -32,7 +32,15 @@ export function createCrystals(scene,floor,clear,rocks){
    ctx.strokeStyle='#91faff';ctx.lineWidth=4;ctx.stroke();ctx.font='bold 36px sans-serif';ctx.textAlign='center';ctx.fillStyle='white';ctx.fillText(text,256,60,450);
    tex.needsUpdate=true;tag.position.copy(pos);tag.visible=true;
  }
- caption('Shatter crystals',starter.position.clone().add(new T.Vector3(0,1.87,0)));
+ tag.visible=false;
+ const hintKey='shoun-crystal-hint-v1';
+ let seen=false;
+ try{seen=localStorage.getItem(hintKey)==='1';}catch{}
+ if(!seen){
+   caption('Break crystals • Collect shards',starter.position.clone().add(new T.Vector3(0,1.87,0)));
+   tag.scale.set(2.55,.48,1);until=7;
+   try{localStorage.setItem(hintKey,'1');}catch{}
+ }
  function burst(p,n){
    for(let i=0;i<n;i++){
      const m=new T.Mesh(tiny,mats[i%5]);m.position.copy(p);scene.add(m);
@@ -49,7 +57,7 @@ export function createCrystals(scene,floor,clear,rocks){
    if(!roots.delete(root))return;
    const p=new T.Box3().setFromObject(root).getCenter(new T.Vector3());
    root.visible=false;burst(p,36);
-   caption('Collect the shards',p.clone().add(new T.Vector3(0,.75,0)));until=time+2.4;
+   if(!total){tag.visible=false;until=0;tag.scale.set(1.65,.31,1);}
    for(let i=0;i<5;i++){
      const m=new T.Mesh(gem,mats[i]);m.scale.y=1.55;m.position.copy(p);scene.add(m);
      const end=p.clone();
@@ -78,7 +86,7 @@ export function createCrystals(scene,floor,clear,rocks){
  }
  function update(dt){
    time+=dt;
-   if(until&&time>until){until=0;if(starter.visible)caption('Shatter crystals',starter.position.clone().add(new T.Vector3(0,1.87,0)));else tag.visible=false;}
+   if(until&&time>until){until=0;tag.visible=false;}
    if(starter.visible){starter.rotation.y+=dt*.35;ice.emissiveIntensity=1+.38*Math.sin(time*3);}
    for(const [m,s] of shards){
      s.age+=dt;const t=Math.min(1,s.age/s.duration);
