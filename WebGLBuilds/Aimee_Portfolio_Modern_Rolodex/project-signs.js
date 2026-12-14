@@ -11,8 +11,16 @@ const definitions = [
  ['07_double_post_rectangular.glb','Wedding Planner AR','Wedding Planner AR','AR EXPERIENCE',1.02,1.38,.25,{x:0.00,y:0.01,z:-0.246,ry:Math.PI}],
  ['08_double_post_arch.glb','VR Escape Room','World War II Escape Room','WEBGL ESCAPE ROOM',1.15,1.40,.35,{x:0.00,y:0.02,z:-0.246,ry:Math.PI}],
  ['01_single_arrow.glb','Poolscape AR','Poolscape AR','AR EXPERIENCE',1.04,1.24,.37,{x:0,y:.01,z:-.246,ry:Math.PI}],
- ['07_double_post_rectangular.glb','TinyTroops AR','TinyTroops AR','AR GAME',1.02,1.38,.25,{x:0,y:.01,z:-.246,ry:Math.PI}]
-];
+ ['07_double_post_rectangular.glb','TinyTroops AR','TinyTroops AR','AR GAME',1.02,1.38,.25,{x:0,y:.01,z:-.246,ry:Math.PI}],
+ ["07_double_post_rectangular.glb", "Unreal VR Physics", "Unreal Engine VR Interaction & Physics", "VR DEMO", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
+ ["07_double_post_rectangular.glb", "Accurate Angel Paddle Ball AR", "Accurate Angel Paddle Ball AR", "AR DEMO", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
+ ["07_double_post_rectangular.glb", "Unwelcome Visitors", "Unwelcome Visitors", "VR GAME", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
+ ["07_double_post_rectangular.glb", "Fun Factory", "Fun Factory", "MATH GAME", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
+ ["07_double_post_rectangular.glb", "Spanish Conquest", "Spanish Conquest", "HISTORY EXPERIENCE", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
+ ["07_double_post_rectangular.glb", "Mongol Invasion of China", "Mongol Invasion of China", "HISTORY EXPERIENCE", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
+ ["07_double_post_rectangular.glb", "Threads of Innovation", "Threads of Innovation", "HISTORY EXPERIENCE", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}],
+ ["07_double_post_rectangular.glb", "Great Depression Escape Room", "Great Depression Escape Room", "ESCAPE ROOM", 1.02, 1.38, 0.25, {"x": 0, "y": 0.01, "z": -0.246}]
+].filter(d=>window.portfolioDiscovery.worlds.forest.includes(d[2]));
 
 const qrProjects = {"Rewind AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Rewind_AR_Tape_Shelf/index.html", "image": "./assets/signs/qr/rewind_ar_tape_shelf.png"}, "Garden AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/GardenAR/index.html", "image": "./assets/signs/qr/gardenar.png"}, "Wedding Planner AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/VOWSPACE/index.html", "image": "./assets/signs/qr/vowspace.png"}, "Poolscape AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Poolscape_AR/index.html", "image": "./assets/signs/qr/poolscape_ar.png"}, "TinyTroops AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/TinyTroopsAR/index.html", "image": "./assets/signs/qr/tinytroopsar.png"}, "Multiplayer Basketball AR": {"url": "https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/SkyboundWorld_GitHub_Render_Ready/github-pages/index.html", "image": "./assets/signs/qr/skyboundworld_github_render_ready.png"}};
 
@@ -163,13 +171,15 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  }
  const entrance={x:start.x,z:start.z,y:groundAt(start.x,start.z)};
  // Reserve one nearby introduction, then distribute the rest in eight compass sectors.
- const targets=[ [0,-8],[-30,-30],[0,-38],[30,-30],[38,0],[30,30],[0,38],[-30,30],[-38,0],[15,-19] ];
+ const targets=[ [0,-8],[-30,-30],[0,-38],[30,-30],[38,0],[30,30],[0,38],[-30,30],[-38,0],[15,-19],[-16,-17],[16,-35],[30,-10],[31,16],[12,34],[-18,30],[-33,12],[-30,-12] ];
  for(let i=0;i<definitions.length;i++){
    const [dx,dz]=targets[i];
    const target={x:THREE.MathUtils.clamp(start.x+dx,-43,42),z:THREE.MathUtils.clamp(start.z+dz,-43,42)};
    let pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>14));
    if(!pool.length)pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>9));
    if(!pool.length)pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>4));
+   if(!pool.length)pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>2.5));
+   if(!pool.length)pool=candidates.filter(p=>!locations.includes(p));
    const ranked=pool.map(p=>({p,score:horizontal(p,target)})).sort((a,b)=>a.score-b.score).slice(0,25);
    for(const item of ranked){const p=item.p; if(!clear(p.x,p.z,p.y,1.2))item.score+=5;}
    ranked.sort((a,b)=>a.score-b.score);locations.push(ranked[0]?.p||null);
@@ -182,7 +192,7 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  const board=new THREE.Mesh(new THREE.BoxGeometry(1.78,.88,.15),wood);board.position.y=1.55;group.add(board);
  group.position.set(p.x,p.y,p.z);group.rotation.y=Math.atan2(p.x-start.x,p.z-start.z);scene.add(group);
  const lettering=makeLettering(label,category,boardW,boardH,{x:0,y:1.55,z:-.081,ry:Math.PI});group.add(lettering);
- group.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(group);const height=box.max.y-p.y;const hit=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.75,box.max.x-box.min.x+.25),height+.3,Math.max(.65,box.max.z-box.min.z+.25)),new THREE.MeshBasicMaterial({visible:false}));hit.position.copy(box.getCenter(new THREE.Vector3()));scene.add(hit);signs.push({group,hit,label,title,p,lettering});
+ group.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(group);const height=box.max.y-p.y;const hit=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.75,box.max.x-box.min.x+.25),height+.3,Math.max(.65,box.max.z-box.min.z+.25)),new THREE.MeshBasicMaterial({visible:false}));hit.position.copy(box.getCenter(new THREE.Vector3()));scene.add(hit);signs.push({group,hit,label,title,p,lettering});window.portfolioDiscovery.register(title,lettering);
  }catch(e){console.error('Project sign failed',file,e);}}));
  function showQR(s){
  const info=qrProjects[s.label];
@@ -197,8 +207,8 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  const details=document.createElement('button');details.type='button';details.className='qr-details';details.textContent='View project details';details.onclick=()=>{try{dialog.close();if(!window.openPortfolioSignProject?.(s.title,info.url))throw new Error('Project details unavailable');}catch(error){console.error(error);if(!dialog.open)dialog.showModal();caption.textContent='Project details could not open. You can still launch the experience above.';}};
  dialog.append(close,heading,caption,img,launch,details);dialog.showModal();
  }
- function open(s){if(!s||document.querySelector('dialog[open]'))return;stopMovement();window.openPortfolioSignProject?.(s.title,qrProjects[s.label]?.url);}
- function pick(e){if(document.body.classList.contains('ocean-active')||!document.body.classList.contains('is-exploring')||e.target!==canvas)return null;const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);camera.updateMatrixWorld(true);scene.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);const hits=signs.flatMap(s=>{const point=ray.ray.intersectBox(new THREE.Box3().setFromObject(s.hit),new THREE.Vector3());return point?[{s,d:point.distanceTo(ray.ray.origin)}]:[];}).filter(h=>h.d<=100).sort((a,b)=>a.d-b.d);return hits[0]?.s||null;}
+ function open(s){if(!s||document.querySelector('dialog[open]'))return;stopMovement();if(window.openPortfolioSignProject?.(s.title,qrProjects[s.label]?.url))window.portfolioDiscovery.discover(s.title);}
+ function pick(e){if((document.body.classList.contains('ocean-active')||document.body.classList.contains('planet-active'))||!document.body.classList.contains('is-exploring')||e.target!==canvas)return null;const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);camera.updateMatrixWorld(true);scene.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);const hits=signs.flatMap(s=>{const point=ray.ray.intersectBox(new THREE.Box3().setFromObject(s.hit),new THREE.Vector3());return point?[{s,d:point.distanceTo(ray.ray.origin)}]:[];}).filter(h=>h.d<=100).sort((a,b)=>a.d-b.d);return hits[0]?.s||null;}
  host.addEventListener('click',e=>{const s=pick(e);if(!s)return;e.stopImmediatePropagation();open(s);},true);
  host.addEventListener('pointermove',e=>{if(!document.body.classList.contains('ocean-active')&&!document.body.classList.contains('planet-active'))canvas.style.cursor=pick(e)?'pointer':'';});
  button.addEventListener('click',()=>open(nearest));window.addEventListener('keydown',e=>{if(!document.body.classList.contains('ocean-active')&&!document.body.classList.contains('planet-active')&&e.code==='KeyF'&&document.body.classList.contains('is-exploring')&&nearest&&!document.querySelector('dialog[open]')){e.preventDefault();open(nearest);}});

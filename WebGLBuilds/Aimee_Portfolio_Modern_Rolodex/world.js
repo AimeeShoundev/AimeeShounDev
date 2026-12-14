@@ -1,7 +1,9 @@
+import {createVRProjects} from './vr-projects.js?v=popup1';
+import {createTreasureSystem} from './treasure.js?v=webxr-1';
 import * as THREE from './vendor/three.module.js';
-import {createOcean} from './ocean.js?v=unified-details-11';
-import {createPlanet} from './planet.js?v=planet-world-1';
-import {createProjectSigns} from './project-signs.js?v=worldwide-signs-20261211';
+import {createOcean} from './ocean.js?v=discovery-1';
+import {createPlanet} from './planet.js?v=discovery-1';
+import {createProjectSigns} from './project-signs.js?v=discovery-1';
 
 function createGardenInteractions({scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
  const ui=document.createElement('div');ui.className='garden-tools';
@@ -44,7 +46,7 @@ function createGardenInteractions({scene,camera,host,panel,animals,terrain,obsta
   const center=new THREE.Mesh(centerGeometry,centerMaterial);center.position.y=.46;center.scale.y=.55;flower.add(center);flower.scale.setScalar(.01);scene.add(flower);plants.push(flower);say('A new flower for your garden! ✿');return true;
  }
  function click(event){
-  if(document.body.classList.contains('ocean-active')||!document.body.classList.contains('is-exploring')||event.target!==host.querySelector('canvas'))return;
+  if((document.body.classList.contains('ocean-active')||document.body.classList.contains('planet-active'))||!document.body.classList.contains('is-exploring')||event.target!==host.querySelector('canvas'))return;
   pointer.set(event.clientX/innerWidth*2-1,-event.clientY/innerHeight*2+1);ray.setFromCamera(pointer,camera);ray.near=0;ray.far=12;
   const animalHits=ray.intersectObjects(animals.map(a=>a.node),true);
   const terrainHits=ray.intersectObjects(terrainMeshes,false),obstacleHits=ray.intersectObjects(staticMeshes,false);
@@ -144,39 +146,41 @@ const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,250);camer
 const keys=new Set(),keyExpiry=new Map(),touchKeys=new Set();let active=true,yaw=0,pitch=-.08,last=performance.now(),ready=false,mixer=null,garden=null,projectSigns=null;
 const panel=document.getElementById('worldControls');
 let ocean=null,planet=null,currentWorld='forest',forestPose=null,oceanPose=null,planetPose=null;
+const treasure=createTreasureSystem({canvas:renderer.domElement,camera,getWorld:()=>currentWorld});
 const switcher=document.createElement("div");switcher.className="world-picker";switcher.innerHTML='<button type="button" data-world="forest" aria-pressed="true">🌳 Forest</button><button type="button" data-world="ocean" aria-pressed="false">🐠 Ocean</button><button type="button" data-world="planet" aria-pressed="false">🪐 Alien Planet</button>';panel.prepend(switcher);
 function applyWorldState(next){
-  currentWorld=next;
+  currentWorld=next;window.portfolioDiscovery.setWorld(next);window.portfolioMusic?.setWorld(next);
   document.body.classList.toggle("ocean-active",next==="ocean");
   document.body.classList.toggle("planet-active",next==="planet");
   if(next==="forest")status.textContent="Walk around the forest and click wooden signs to view projects.";
   else if(next==="ocean")status.textContent="Walk the ocean floor · Click or tap labeled rocks to explore projects.";
-  else status.textContent="Explore a low-poly alien planet with walking aliens.";
+  else status.textContent="Explore the alien planet · Click crystal plaques to view projects.";
 }
 switcher.addEventListener("click",e=>{const b=e.target.closest("[data-world]");if(!b||!ready)return;const next=b.dataset.world;if(next===currentWorld)return;stopMovement();
   if(currentWorld==='forest')forestPose={p:camera.position.clone(),yaw};
   else if(currentWorld==='ocean')oceanPose={p:camera.position.clone(),yaw};
   else if(currentWorld==='planet')planetPose={p:camera.position.clone(),yaw};
   if(next==='ocean'){ocean??=createOcean();camera.position.copy(oceanPose?.p||new THREE.Vector3(0,1.7,0));yaw=oceanPose?.yaw||0;}
-  else if(next==='planet'){planet??=createPlanet();camera.position.copy(planetPose?.p||new THREE.Vector3(0,1.7,0));yaw=planetPose?.yaw||0;}
+  else if(next==='planet'){planet??=createPlanet();camera.position.copy(planetPose?.p||new THREE.Vector3(0,planet.floor(0,0)+1.7,0));yaw=planetPose?.yaw||0;}
   else {camera.position.copy(forestPose?.p||new THREE.Vector3(7,3,-3));yaw=forestPose?.yaw||0;}
   if(next!=='forest'&&!document.body.classList.contains("is-exploring"))document.getElementById("exploreToggle")?.click();
   applyWorldState(next);
+  if(next!=='forest'){const w=next==='ocean'?ocean:planet;treasure.add(next,w.scene,w.floor,(x,z)=>w.canMove(x,z)&&!w.markers.some(m=>Math.hypot(x-m.g.position.x,z-m.g.position.z)<3),[[5,0],[-5,0],[0,5]]);}
   for(const btn of switcher.querySelectorAll("button"))btn.setAttribute("aria-pressed",String(btn===b));
 });
 const markerMenu=document.createElement('select');markerMenu.className='marker-menu';markerMenu.setAttribute('aria-label','Choose a project');panel.append(markerMenu);let menuWorld=null,menuCount=-1;
-function updateMarkerMenu(){const entries=currentWorld==='ocean'?ocean?.markers:currentWorld==='forest'?projectSigns?.signs:[];const count=entries?.length||0;const mode=currentWorld;if(menuWorld===mode&&menuCount===count)return;menuWorld=mode;menuCount=count;markerMenu.hidden=currentWorld==='planet';markerMenu.replaceChildren(new Option('Choose a project…',''));entries?.forEach((m,i)=>markerMenu.append(new Option(m.label||m.title,String(i))));}
+function updateMarkerMenu(){const entries=currentWorld==='ocean'?ocean?.markers:currentWorld==='forest'?projectSigns?.signs:planet?.markers;const count=entries?.length||0;const mode=currentWorld;if(menuWorld===mode&&menuCount===count)return;menuWorld=mode;menuCount=count;markerMenu.hidden=false;markerMenu.replaceChildren(new Option('Choose a project…',''));entries?.forEach((m,i)=>markerMenu.append(new Option(m.label||m.title,String(i))));}
 applyWorldState('forest');
-markerMenu.addEventListener('change',()=>{if(markerMenu.value==='')return;const i=Number(markerMenu.value);markerMenu.value='';if(currentWorld==='ocean')openRock(ocean?.markers[i]);else if(currentWorld==='forest')projectSigns?.open(projectSigns.signs[i]);});
+markerMenu.addEventListener('change',()=>{if(markerMenu.value==='')return;const i=Number(markerMenu.value);markerMenu.value='';if(currentWorld==='ocean')openRock(ocean?.markers[i]);else if(currentWorld==='forest')projectSigns?.open(projectSigns.signs[i]);else openRock(planet?.markers[i]);});
 const rockButton=document.createElement('button');rockButton.type='button';rockButton.className='ocean-project-button';rockButton.hidden=true;panel.append(rockButton);
-function openRock(rock){if(!rock||currentWorld!=='ocean'||document.querySelector('dialog[open]'))return;stopMovement();if(!window.openPortfolioSignProject?.(rock.title,rock.url))status.textContent='Could not open project. Please try again.';}
-rockButton.addEventListener('click',()=>openRock(ocean?.nearby(camera)));
+function openRock(rock){if(!rock||currentWorld==='forest'||document.querySelector('dialog[open]'))return;stopMovement();if(!window.openPortfolioSignProject?.(rock.title,rock.url))status.textContent='Could not open project. Please try again.';else window.portfolioDiscovery.discover(rock.title);}
+rockButton.addEventListener('click',()=>openRock((currentWorld==='planet'?planet:ocean)?.nearby(camera)));
 // Capture ocean interaction before the forest listeners can handle the canvas event.
-function oceanPick(e){if(currentWorld!=='ocean'||document.querySelector('dialog[open]')||e.target!==renderer.domElement)return null;return ocean?.pick(e,camera,renderer.domElement);}
+function oceanPick(e){if(currentWorld==='forest'||document.querySelector('dialog[open]')||e.target!==renderer.domElement)return null;return (currentWorld==='planet'?planet:ocean)?.pick(e,camera,renderer.domElement);}
 // One click event for mouse and touch; never intercept dialog controls.
 renderer.domElement.addEventListener('click',e=>{const rock=oceanPick(e);if(!rock)return;e.stopImmediatePropagation();openRock(rock);},true);
-renderer.domElement.addEventListener('pointermove',e=>{if(currentWorld==='ocean')renderer.domElement.style.cursor=oceanPick(e)?'pointer':''; else if(currentWorld==='planet') renderer.domElement.style.cursor='';});
-window.addEventListener('keydown',e=>{if(currentWorld==='ocean'&&e.code==='KeyF'&&!e.repeat&&!document.querySelector('dialog[open]')){const rock=ocean?.nearby(camera);if(rock){e.preventDefault();openRock(rock);}}});
+renderer.domElement.addEventListener('pointermove',e=>{if(currentWorld!=='forest')renderer.domElement.style.cursor=oceanPick(e)?'pointer':'';});
+window.addEventListener('keydown',e=>{if(currentWorld!=='forest'&&e.code==='KeyF'&&!e.repeat&&!document.querySelector('dialog[open]')){const rock=(currentWorld==='planet'?planet:ocean)?.nearby(camera);if(rock){e.preventDefault();openRock(rock);}}});
 
 const animals=[],terrain=[],obstacles=[],groundCache=new Map(),ray=new THREE.Raycaster(),bounds=new THREE.Box3();
 const down=new THREE.Vector3(0,-1,0),origin=new THREE.Vector3();
@@ -322,15 +326,129 @@ async function loadEditedWorld(){
  camera.position.y=(floor??bounds.min.y)+1.7;ready=true;
  garden=createGardenInteractions({scene,camera,host,panel,animals,terrain,obstacles,groundAt,root});
  status.textContent='Walk around the forest and click wooden signs to view projects.';
- createProjectSigns({scene,camera,host,panel,groundAt,obstacles,stopMovement}).then(result=>{projectSigns=result;window.portfolioSigns=result.signs.map(s=>({title:s.title,x:s.p.x,z:s.p.z}));}).catch(error=>console.error('Sign integration:',error));
+ createProjectSigns({scene,camera,host,panel,groundAt,obstacles,stopMovement}).then(result=>{projectSigns=result;treasure.add('forest',scene,groundAt,(x,z)=>!obstacles.some(o=>x>o.box.min.x-.6&&x<o.box.max.x+.6&&z>o.box.min.z-.6&&z<o.box.max.z+.6)&&!result.signs.some(m=>Math.hypot(x-m.p.x,z-m.p.z)<3),[[7,-3],[5,-5],[10,-3]]);window.portfolioSigns=result.signs.map(s=>({title:s.title,x:s.p.x,z:s.p.z}));}).catch(error=>console.error('Sign integration:',error));
  }catch(error){console.error('Edited world load failed:',error);status.textContent='World did not load. Check that assets/world and vendor files were uploaded.';}
 }
+// Immersive WebXR locomotion and controller interactions.
+renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(.85);
+const rig=new THREE.Group(), vrCamera=new THREE.PerspectiveCamera(68,1,.1,250);rig.add(vrCamera);
+const controllers=[], vrRay=new THREE.Raycaster();let turnLatch=false, enteringVR=false;
+const vrProjects=createVRProjects({launchMedicalLab:async()=>{const session=renderer.xr.getSession();if(session)await session.end();window.location.assign('https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/MedicalLabVR/index.html');},launchClubhouse:async()=>{const session=renderer.xr.getSession();if(session)await session.end();window.location.assign('https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Clubhouse_VR/index.html');}});
+const activeScene=()=>currentWorld==='forest'?scene:currentWorld==='ocean'?ocean.scene:planet.scene;
+const vrButton=document.getElementById('enterVR');
+let vrSupported=false;
+async function refreshVRSupport(){
+ try{vrSupported=!!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr');}catch(e){vrSupported=false;console.warn('WebXR availability:',e);}
+ vrButton.hidden=!vrSupported||renderer.xr.isPresenting;
+ vrButton.disabled=!vrSupported;
+}
+refreshVRSupport();navigator.xr?.addEventListener('devicechange',refreshVRSupport);window.addEventListener('pageshow',refreshVRSupport);
+vrButton.onclick=async()=>{if(enteringVR||renderer.xr.getSession())return;let session;enteringVR=true;vrButton.disabled=true;try{if(!ready)throw new Error('Please wait for the world to load.');session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});if(!document.body.classList.contains('is-exploring'))document.getElementById('exploreToggle')?.click();await renderer.xr.setSession(session);}catch(e){if(session)try{await session.end();}catch{}console.error(e);alert('Unable to enter VR: '+e.message);}finally{enteringVR=false;vrButton.disabled=false;vrButton.hidden=!vrSupported||renderer.xr.isPresenting;}};
+// Destination gateways are scene objects, not separate XR sessions.
+const gateways=new Map();const gatewayFailures=new Set();let exitPending=false,portalCooldown=0;
+const portalNames={forest:'Forest World',ocean:'Underwater World',planet:'Alien World',exit:'Return to Desktop'};
+const portalColors={forest:0x55ef9b,ocean:0x28caff,planet:0xb17aff,exit:0xffae45};
+function ensureGateways(){
+ if(gatewayFailures.has(currentWorld))return;
+ try{buildGateways();}catch(error){gatewayFailures.add(currentWorld);console.error("Portal initialization failed; world remains playable:",error);}
+}
+function buildGateways(){
+ if(gateways.has(currentWorld)||!ready)return;
+ const id=currentWorld,sc=activeScene(),floor=id==='forest'?groundAt:id==='ocean'?ocean.floor:planet.floor;
+ const hub=findNavigationHub(id);if(!hub)return;
+ const targets=['forest','ocean','planet'].filter(k=>k!==id).concat('exit'),list=[];
+ for(let i=0;i<3;i++){
+  const target=targets[i],color=portalColors[target],chosen=hub.slots[i];
+  const g=new THREE.Group();g.position.set(chosen.x,chosen.y+.18,chosen.z);g.rotation.y=hub.heading;g.userData.destination=target;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(1,.085,12,64),new THREE.MeshBasicMaterial({color}));ring.scale.set(1,1.48,1);ring.position.y=1.6;g.add(ring);
+  const cv=document.createElement('canvas');cv.width=256;cv.height=256;const ctx=cv.getContext('2d');const grad=ctx.createRadialGradient(128,128,12,128,128,128);grad.addColorStop(0,'#02040d');grad.addColorStop(.67,'#07101c');grad.addColorStop(.86,'#'+color.toString(16).padStart(6,'0'));grad.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,256,256);
+  const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;const disk=new THREE.Mesh(new THREE.PlaneGeometry(2.3,3.4),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false}));disk.position.y=1.6;g.add(disk);
+  const label=document.createElement('canvas');label.width=768;label.height=192;const c=label.getContext('2d');c.fillStyle='#101d30';c.fillRect(0,0,768,192);c.strokeStyle='#'+color.toString(16).padStart(6,'0');c.lineWidth=12;c.strokeRect(6,6,756,180);c.textAlign='center';c.fillStyle='white';c.font='bold 52px Arial';c.fillText(portalNames[target],384,80);c.font='30px Arial';c.fillText('Aim and select • or click',384,140);const lt=new THREE.CanvasTexture(label);lt.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:lt}));sign.scale.set(3.5,.875,1);sign.position.y=3.55;g.add(sign);g.userData.ring=ring;g.userData.disk=disk;sc.add(g);list.push(g);
+ }
+ gateways.set(id,list);
+
+}
+function returnToPortfolio(){if(currentWorld!=='forest')switcher.querySelector('[data-world="forest"]')?.click();if(document.body.classList.contains('is-exploring'))document.getElementById('exploreToggle')?.click();window.scrollTo(0,0);}
+async function activateGateway(target){if(exitPending||performance.now()<portalCooldown)return;portalCooldown=performance.now()+900;stopMovement();vrProjects.close();if(target==='exit'){const session=renderer.xr.getSession();if(session){exitPending=true;try{await session.end();}catch(e){exitPending=false;console.error('Portal exit:',e);}}else returnToPortfolio();return;}switcher.querySelector(`[data-world="${target}"]`)?.click();if(renderer.xr.isPresenting)syncRig();ensureGateways();}
+function pickGateway(r){const list=gateways.get(currentWorld)||[];const hit=r.intersectObjects(list.map(g=>g.userData.disk),false)[0];if(!hit)return false;activateGateway(hit.object.parent.userData.destination);return true;}
+renderer.domElement.addEventListener('click',e=>{if(renderer.xr.isPresenting||!document.body.classList.contains('is-exploring')||document.querySelector('dialog[open]'))return;const b=renderer.domElement.getBoundingClientRect();const r=new THREE.Raycaster();r.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1),camera);if(pickGateway(r))e.stopImmediatePropagation();},true);
+function syncRig(){activeScene().add(rig);rig.position.set(camera.position.x,camera.position.y-1.7,camera.position.z);rig.rotation.y=yaw;rig.updateMatrixWorld(true);}
+renderer.xr.addEventListener('sessionstart',()=>{window.portfolioMusic?.setImmersive(true);syncRig();stopMovement();turnLatch=false;vrButton.hidden=true;});
+renderer.xr.addEventListener('sessionend',()=>{window.portfolioMusic?.setImmersive(false);vrProjects.close();rig.removeFromParent();enteringVR=false;vrButton.disabled=false;vrButton.hidden=!vrSupported;last=performance.now();if(exitPending){exitPending=false;returnToPortfolio();}refreshVRSupport();});
+for(let i=0;i<2;i++){const c=renderer.xr.getController(i);rig.add(c);controllers.push(c);const beam=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]),new THREE.LineBasicMaterial({color:0x66ffff}));beam.scale.z=8;c.add(beam);c.userData.popupBeam=beam;const dot=new THREE.Mesh(new THREE.SphereGeometry(.009,12,8),new THREE.MeshBasicMaterial({color:0x008bdf,depthTest:false,depthWrite:false}));dot.renderOrder=10003;dot.visible=false;c.add(dot);c.userData.popupDot=dot;c.addEventListener("connected",()=>{c.userData.connected=true;});c.addEventListener("disconnected",()=>{c.userData.connected=false;dot.visible=false;});const grip=renderer.xr.getControllerGrip(i);rig.add(grip);const handle=new THREE.Mesh(new THREE.BoxGeometry(.045,.045,.12),new THREE.MeshBasicMaterial({color:0x334455}));grip.add(handle);c.addEventListener('select',()=>{if(!renderer.xr.isPresenting)return;c.updateWorldMatrix(true,false);vrRay.set(c.getWorldPosition(new THREE.Vector3()),new THREE.Vector3(0,0,-1).transformDirection(c.matrixWorld));vrRay.far=12;if(vrProjects.select(vrRay))return;try{if(pickGateway(vrRay))return;}catch(error){console.error('Portal selection:',error);}const entries=currentWorld==='forest'?projectSigns?.signs:currentWorld==='ocean'?ocean?.markers:planet?.markers;const hits=(entries||[]).map(m=>({m,p:vrRay.ray.intersectBox(new THREE.Box3().setFromObject(m.hit),new THREE.Vector3())})).filter(h=>h.p&&h.p.distanceTo(vrRay.ray.origin)<=12).sort((a,b)=>a.p.distanceTo(vrRay.ray.origin)-b.p.distanceTo(vrRay.ray.origin));if(hits.length){const m=hits[0].m;vrProjects.open(m.title||m.label,m.url,activeScene(),renderer.xr.getCamera());window.portfolioDiscovery?.discover(m.title||m.label);return;}if(treasure.selectRay(vrRay))return;if(currentWorld==='forest'&&garden){const hit=vrRay.intersectObjects(animals.map(a=>a.node),true)[0];if(hit&&hit.distance<4){const a=animals.find(a=>{for(let n=hit.object;n;n=n.parent)if(n===a.node)return true;return false;});if(a)garden.pet(a);}}});c.addEventListener('squeeze',()=>{if(!renderer.xr.isPresenting)return;if(vrProjects.active){vrProjects.close();return;}const next={forest:'ocean',ocean:'planet',planet:'forest'}[currentWorld];switcher.querySelector(`[data-world="${next}"]`)?.click();syncRig();});}
+function vrFrame(dt,xrFrame){if(vrProjects.active){let chosen=null;for(const c of controllers){const beam=c.userData.popupBeam,dot=c.userData.popupDot;if(!c.userData.connected){dot.visible=false;continue;}c.updateWorldMatrix(true,false);vrRay.set(c.getWorldPosition(new THREE.Vector3()),new THREE.Vector3(0,0,-1).transformDirection(c.matrixWorld));vrRay.far=12;const p=vrProjects.point(vrRay,false);beam.scale.z=p?.hit?.distance||8;beam.material.color.setHex(0x8ed2fa);dot.visible=!!p?.hit;if(p?.hit){dot.position.copy(c.worldToLocal(p.hit.point.clone()));dot.material.color.setHex(p.button?0x008bdf:0x8ed2fa);}if(!chosen||p?.button)chosen={origin:vrRay.ray.origin.clone(),direction:vrRay.ray.direction.clone(),button:p?.button};}if(chosen){vrRay.set(chosen.origin,chosen.direction);vrProjects.point(vrRay);}renderer.render(activeScene(),vrCamera);return;}for(const c of controllers){c.userData.popupDot.visible=false;c.userData.popupBeam.scale.z=8;c.userData.popupBeam.material.color.setHex(0x66ffff);}const session=renderer.xr.getSession();let x=0,z=0,t=0;for(const source of session.inputSources){const a=source.gamepad?.axes;if(!a||a.length<2)continue;const sx=a.length>=4?a[2]:a[0],sy=a.length>=4?a[3]:a[1];if(source.handedness==='right'){x=Math.abs(sx)>.18?sx:0;z=Math.abs(sy)>.18?sy:0;}else if(source.handedness==='left')t=sx;}
+if(Math.abs(t)>.7&&!turnLatch){yaw-=Math.sign(t)*Math.PI/6;rig.rotation.y=yaw;turnLatch=true;}if(Math.abs(t)<.3)turnLatch=false;
+// Use the current WebXR viewer pose in tracking space, then apply the rig's yaw exactly once.
+const ref=renderer.xr.getReferenceSpace();
+const pose=xrFrame && ref ? xrFrame.getViewerPose(ref) : null;
+const q=pose?.transform.orientation;
+const dir=new THREE.Vector3(0,0,-1);
+if(q)dir.applyQuaternion(new THREE.Quaternion(q.x,q.y,q.z,q.w));
+dir.y=0;
+if(dir.lengthSq()<.0001)dir.set(0,0,-1);
+dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),rig.rotation.y);
+const right=new THREE.Vector3(-dir.z,0,dir.x);
+const delta=dir.clone().multiplyScalar(-z).addScaledVector(right,x);
+if(delta.lengthSq()>1)delta.normalize();
+delta.multiplyScalar(dt*2.5);
+const move=currentWorld==='forest'?canMove:currentWorld==='ocean'?ocean.canMove:planet.canMove;const floor=currentWorld==='forest'?groundAt:currentWorld==='ocean'?ocean.floor:planet.floor;if(move(rig.position.x+delta.x,rig.position.z)){rig.position.x+=delta.x;camera.position.x=rig.position.x;}if(move(rig.position.x,rig.position.z+delta.z)){rig.position.z+=delta.z;camera.position.z=rig.position.z;}const y=floor(rig.position.x,rig.position.z);if(y!=null)rig.position.y=y;camera.position.copy(rig.position);camera.position.y+=1.7;camera.rotation.set(0,yaw,0);if(currentWorld==='forest'){garden?.update(dt);projectSigns?.update();}renderer.render(activeScene(),vrCamera);}
 loadEditedWorld();
-function frame(now){
- requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;
- if(!document.hidden&&currentWorld==='ocean')ocean.update(dt,camera);if(!document.hidden&&currentWorld==='planet')planet?.update(dt,camera);updateMarkerMenu();const nearbyRock=currentWorld==='ocean'&&document.body.classList.contains("is-exploring")?ocean?.nearby(camera):null;rockButton.hidden=!nearbyRock;if(nearbyRock)rockButton.textContent="View "+nearbyRock.title+" · F";
+
+const instructionBoards=new Map(),navigationHubs=new Map();
+function findNavigationHub(id){
+ if(navigationHubs.has(id))return navigationHubs.get(id);
+ if(id==='forest'&&!projectSigns)return null;
+ const floor=id==='forest'?groundAt:id==='ocean'?ocean.floor:planet.floor;
+ const markers=id==='forest'?projectSigns.signs:id==='ocean'?ocean.markers:planet.markers;
+ const center=id==='forest'?new THREE.Vector3(7,0,-3):new THREE.Vector3();
+ const clear=(x,z,h)=>!(markers||[]).some(m=>{const p=m.p||m.g?.position;return p&&Math.hypot(x-p.x,z-p.z)<2.5;})&&(id==='forest'?!obstacles.some(o=>x>o.box.min.x-.35&&x<o.box.max.x+.35&&z>o.box.min.z-.35&&z<o.box.max.z+.35&&o.box.max.y>h+.15&&o.box.min.y<h+4): (id==='ocean'?ocean:planet).canMove(x,z));
+ let best=null;
+ // All four objects share one baseline. Board is left of the three gateways.
+ const offsets=[-6.1,-1.9,2.1,6.1];
+ const candidates=[];
+ if(id==='forest'){
+  for(let x=bounds.min.x+2;x<bounds.max.x-2;x+=2)for(let z=bounds.min.z+2;z<bounds.max.z-2;z+=2)candidates.push({x,z});
+ }else for(let x=-32;x<=32;x+=3)for(let z=-32;z<=32;z+=3)candidates.push({x,z});
+ candidates.sort((a,b)=>Math.hypot(a.x-center.x,a.z-center.z)-Math.hypot(b.x-center.x,b.z-center.z));
+ for(const {x,z} of candidates){
+  const distance=Math.hypot(x-center.x,z-center.z);if(distance<7)continue;
+  if(best&&distance>best.score+4)break;
+  const facing=Math.atan2(center.x-x,center.z-z);
+  for(const heading of [facing,0,Math.PI/2,Math.PI,-Math.PI/2]){
+   const sx=Math.cos(heading),sz=-Math.sin(heading),nx=Math.sin(heading),nz=Math.cos(heading);
+   const at=(u,v)=>({x:x+sx*u+nx*v,z:z+sz*u+nz*v});
+   let lo=Infinity,hi=-Infinity,ok=true;
+   for(let u=-8;u<=8&&ok;u+=1)for(let v=-1;v<=3;v+=1){const p=at(u,v),h=floor(p.x,p.z);if(!Number.isFinite(h)||!clear(p.x,p.z,h)){ok=false;break;}lo=Math.min(lo,h);hi=Math.max(hi,h);if(hi-lo>(id==='forest'?.35:.85)){ok=false;break;}}
+   if(!ok)continue;
+   const sites=offsets.map(u=>{const p=at(u,0);let y=-Infinity;for(const du of [-1.7,0,1.7])for(const dv of [-.4,0,.4]){const q=at(u+du,dv);y=Math.max(y,floor(q.x,q.z));}return {...p,y};});
+   const score=distance+(hi-lo)*8+Math.abs(Math.atan2(Math.sin(heading-facing),Math.cos(heading-facing)));
+   if(!best||score<best.score)best={heading,slots:sites.slice(1),board:{...sites[0],heading},score};
+  }
+ }
+ if(!best){console.warn('No sufficiently clear navigation hub',id);navigationHubs.set(id,null);return null;}
+ navigationHubs.set(id,best);return best;
+}
+function ensureInstructionBoard(){
+ const id=currentWorld;if(!ready||instructionBoards.has(id))return;
+ const hub=findNavigationHub(id);if(!hub)return;
+ const sc=activeScene(),best=hub.board;
+ const g=new THREE.Group();g.name='Physical_VR_Instruction_Board_'+id;g.position.set(best.x,best.y+.05,best.z);g.rotation.y=best.heading;
+ const wood=new THREE.MeshStandardMaterial({color:0x754627,roughness:.9});
+ function box(w,h,d,x,y,z,mat=wood){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);g.add(m);return m;}
+ for(const x of [-1.48,1.48])box(.18,2.7,.23,x,1.35,-.20);
+ box(3.45,2.04,.18,0,1.85,0);
+ const tex=new THREE.TextureLoader().load('./assets/signs/VR_Instruction_Texture.png?v=20',undefined,undefined,e=>console.error('Instruction PNG failed',e));tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ const face=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1.8),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,toneMapped:false,fog:false}));face.position.set(0,1.85,.15);g.add(face);
+ sc.add(g);instructionBoards.set(id,g);console.info('Physical instruction board',id,best);
+}
+
+function frame(now,xrFrame){
+ const dt=Math.min((now-last)/1000,.04);last=now; if(ready&&(currentWorld!=='forest'||projectSigns)){try{ensureGateways();for(const g of gateways.get(currentWorld)||[]){const pulse=1+.045*Math.sin(now*.004);g.userData.ring.scale.set(pulse,1.48*pulse,1);}}catch(error){gatewayFailures.add(currentWorld);gateways.delete(currentWorld);console.error("Portal animation:",error);}}
+ if(ready){try{ensureInstructionBoard();}catch(e){console.error('Instruction board:',e);}}
+ if(!document.hidden&&currentWorld==='ocean')ocean.update(dt,camera);if(!document.hidden&&currentWorld==='planet')planet?.update(dt,camera);treasure.update(dt);updateMarkerMenu();const nearbyRock=currentWorld!=='forest'&&document.body.classList.contains("is-exploring")?(currentWorld==='planet'?planet:ocean)?.nearby(camera):null;rockButton.hidden=!nearbyRock;if(nearbyRock)rockButton.textContent="View "+nearbyRock.title+" · F";
  if(!document.hidden&&currentWorld==='forest'){if(mixer)mixer.update(dt);if(ready)updateAnimals(dt);}
  for(const [key,expiry]of keyExpiry)if(now>expiry){keys.delete(key);keyExpiry.delete(key);}
+ if(renderer.xr.isPresenting){vrFrame(dt,xrFrame);return;}
  if(blocked()){stopMovement();renderer.render(currentWorld==='ocean'?ocean.scene:currentWorld==='planet'?planet.scene:scene,camera);return;}
  if(ready&&active&&keys.size>0){
   let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
@@ -345,6 +463,6 @@ function frame(now){
  }
  camera.rotation.set(pitch,yaw,0);scene.updateMatrixWorld(true);if(currentWorld==='forest'&&garden&&!document.hidden)garden.update(dt);if(currentWorld==='forest'&&projectSigns)projectSigns.update();renderer.render(currentWorld==='ocean'?ocean.scene:currentWorld==='planet'?planet.scene:scene,camera);
 }
-requestAnimationFrame(frame);
+renderer.setAnimationLoop(frame);
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 }catch(error){console.error(error);host.hidden=true;status.textContent='3D background is unavailable on this device.';}
