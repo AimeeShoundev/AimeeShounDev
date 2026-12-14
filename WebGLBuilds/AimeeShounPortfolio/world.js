@@ -1,13 +1,15 @@
+import {createVisits} from './butterfly-visits.js';
+const visits=createVisits();
 import {createTeleport} from './teleport.js?v=1';
 const teleport=createTeleport();
-import {createVRProjects} from './vr-projects.js?v=vrposters7';
+import {createVRProjects} from './vr-projects.js?v=visits10';
 import {createTreasureSystem} from './treasure.js?v=pointer8';
 import * as THREE from './vendor/three.module.js';
 import {createOcean} from './ocean.js?v=discovery-1';
-import {createPlanet} from './planet.js?v=discovery-1';
+import {createPlanet} from './planet.js?v=hint12';
 import {createProjectSigns} from './project-signs.js?v=discovery-2';
 
-function createGardenInteractions({scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
+function createGardenInteractions({renderer,scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
  const ui=document.createElement('div');ui.className='garden-tools';
  ui.innerHTML='<div class="garden-actions"><button type="button" data-garden="pet" aria-pressed="true">♡ Pet animals</button><button type="button" data-garden="plant" aria-pressed="false">✿ Plant flowers</button></div><span class="garden-hint" role="status">Click a nearby animal to pet it. Stand still for a butterfly visit.</span>';
  panel.append(ui);const hint=ui.querySelector('.garden-hint');let mode='pet',time=0,still=0,nextVisit=7+Math.random()*5,visitor=null;
@@ -71,7 +73,7 @@ function createGardenInteractions({scene,camera,host,panel,animals,terrain,obsta
   const moved=lastPosition.distanceToSquared(camera.position)>.000001||1-Math.abs(lastQuaternion.dot(camera.quaternion))>.000001;
   lastPosition.copy(camera.position);lastQuaternion.copy(camera.quaternion);
   if(!exploring||moved){still=0;depart();}else still+=dt;
-  if(exploring&&!visitor&&still>nextVisit&&butterflies.length){
+  if(!renderer.xr.isPresenting&&exploring&&!visitor&&still>nextVisit&&butterflies.length){
    const node=butterflies.reduce((a,b)=>a.position.distanceToSquared(camera.position)<b.position.distanceToSquared(camera.position)?a:b);
    const direction=camera.getWorldDirection(new THREE.Vector3());direction.y=0;direction.normalize();
    const target=camera.position.clone().addScaledVector(direction,1.3);target.x+=.45;
@@ -148,8 +150,24 @@ const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,250);camer
 const keys=new Set(),keyExpiry=new Map(),touchKeys=new Set();let active=true,yaw=0,pitch=-.08,last=performance.now(),ready=false,mixer=null,garden=null,projectSigns=null;
 const panel=document.getElementById('worldControls');
 let ocean=null,planet=null,currentWorld='forest',forestPose=null,oceanPose=null,planetPose=null;
+const shardRay=new THREE.Raycaster(),shardMouse=new THREE.Vector2();
+function shardHit(e){
+ if(currentWorld!=='planet'||renderer.xr.isPresenting||!document.body.classList.contains('is-exploring')||document.querySelector('dialog[open]'))return;
+ const b=renderer.domElement.getBoundingClientRect();
+ shardMouse.set((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2);
+ shardRay.setFromCamera(shardMouse,camera);shardRay.far=12;
+ const h=planet.crystals.pick(shardRay);
+ if(!h)return;
+ shardRay.far=h.distance;
+ if(shardRay.intersectObjects(planet.markers.map(m=>m.hit),false).length||treasure.selectRay(shardRay,true))return;
+ return h;
+}
+renderer.domElement.addEventListener('click',e=>{
+ const h=shardHit(e);if(!h)return;
+ e.stopImmediatePropagation();h.action();
+},true);
 const treasure=createTreasureSystem({canvas:renderer.domElement,camera,getWorld:()=>currentWorld});
-const switcher=document.createElement("div");switcher.className="world-picker";switcher.innerHTML='<button type="button" data-world="forest" aria-pressed="true">🌳 Forest</button><button type="button" data-world="ocean" aria-pressed="false">🐠 Ocean</button><button type="button" data-world="planet" aria-pressed="false">🪐 Alien Planet</button>';panel.prepend(switcher);
+const switcher=document.createElement("div");switcher.className="world-picker";switcher.innerHTML='<button type="button" data-world="forest" aria-pressed="true">🌳 Forest</button><button type="button" data-world="ocean" aria-pressed="false">🐠 Ocean</button><button type="button" data-world="planet" aria-pressed="false">🪐 Alien Planet 💎</button>';panel.prepend(switcher);
 function applyWorldState(next){
   currentWorld=next;window.portfolioDiscovery.setWorld(next);window.portfolioMusic?.setWorld(next);
   document.body.classList.toggle("ocean-active",next==="ocean");
@@ -181,7 +199,7 @@ rockButton.addEventListener('click',()=>openRock((currentWorld==='planet'?planet
 function oceanPick(e){if(currentWorld==='forest'||document.querySelector('dialog[open]')||e.target!==renderer.domElement)return null;return (currentWorld==='planet'?planet:ocean)?.pick(e,camera,renderer.domElement);}
 // One click event for mouse and touch; never intercept dialog controls.
 renderer.domElement.addEventListener('click',e=>{const rock=oceanPick(e);if(!rock)return;e.stopImmediatePropagation();openRock(rock);},true);
-renderer.domElement.addEventListener('pointermove',e=>{if(currentWorld!=='forest')renderer.domElement.style.cursor=oceanPick(e)?'pointer':'';});
+renderer.domElement.addEventListener('pointermove',e=>{if(currentWorld!=='forest')renderer.domElement.style.cursor=(shardHit(e)||oceanPick(e))?'pointer':'';});
 window.addEventListener('keydown',e=>{if(currentWorld!=='forest'&&e.code==='KeyF'&&!e.repeat&&!document.querySelector('dialog[open]')){const rock=(currentWorld==='planet'?planet:ocean)?.nearby(camera);if(rock){e.preventDefault();openRock(rock);}}});
 
 const animals=[],terrain=[],obstacles=[],groundCache=new Map(),ray=new THREE.Raycaster(),bounds=new THREE.Box3();
@@ -326,7 +344,7 @@ async function loadEditedWorld(){
  if(floor===null){const center=bounds.getCenter(new THREE.Vector3());camera.position.x=center.x;camera.position.z=center.z;floor=groundAt(center.x,center.z);}
  if(floor===null){const top=terrain[0].box.getCenter(new THREE.Vector3());camera.position.x=top.x;camera.position.z=top.z;floor=groundAt(top.x,top.z);}
  camera.position.y=(floor??bounds.min.y)+1.7;ready=true;
- garden=createGardenInteractions({scene,camera,host,panel,animals,terrain,obstacles,groundAt,root});
+ garden=createGardenInteractions({renderer,scene,camera,host,panel,animals,terrain,obstacles,groundAt,root});
  status.textContent='Walk around the forest and click wooden signs to view projects.';
  createProjectSigns({scene,camera,host,panel,groundAt,obstacles,stopMovement}).then(result=>{projectSigns=result;treasure.add('forest',scene,groundAt,(x,z)=>!obstacles.some(o=>x>o.box.min.x-.6&&x<o.box.max.x+.6&&z>o.box.min.z-.6&&z<o.box.max.z+.6)&&!result.signs.some(m=>Math.hypot(x-m.p.x,z-m.p.z)<3),[[7,-3],[5,-5],[10,-3]]);window.portfolioSigns=result.signs.map(s=>({title:s.title,x:s.p.x,z:s.p.z}));}).catch(error=>console.error('Sign integration:',error));
  }catch(error){console.error('Edited world load failed:',error);status.textContent='World did not load. Check that assets/world and vendor files were uploaded.';}
@@ -374,9 +392,9 @@ function returnToPortfolio(){if(currentWorld!=='forest')switcher.querySelector('
 async function activateGateway(target){if(exitPending||performance.now()<portalCooldown)return;portalCooldown=performance.now()+900;stopMovement();vrProjects.close();if(target==='exit'){const session=renderer.xr.getSession();if(session){exitPending=true;try{await session.end();}catch(e){exitPending=false;console.error('Portal exit:',e);}}else returnToPortfolio();return;}switcher.querySelector(`[data-world="${target}"]`)?.click();if(renderer.xr.isPresenting)syncRig();ensureGateways();}
 function pickGateway(r){const list=gateways.get(currentWorld)||[];const hit=r.intersectObjects(list.map(g=>g.userData.disk),false)[0];if(!hit)return false;activateGateway(hit.object.parent.userData.destination);return true;}
 renderer.domElement.addEventListener('click',e=>{if(renderer.xr.isPresenting||!document.body.classList.contains('is-exploring')||document.querySelector('dialog[open]'))return;const b=renderer.domElement.getBoundingClientRect();const r=new THREE.Raycaster();r.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1),camera);if(pickGateway(r))e.stopImmediatePropagation();},true);
-function syncRig(){teleport.cancel();activeScene().add(rig);rig.position.set(camera.position.x,camera.position.y-1.7,camera.position.z);rig.rotation.y=yaw;rig.updateMatrixWorld(true);}
+function syncRig(){visits.reset();teleport.cancel();activeScene().add(rig);rig.position.set(camera.position.x,camera.position.y-1.7,camera.position.z);rig.rotation.y=yaw;rig.updateMatrixWorld(true);}
 renderer.xr.addEventListener('sessionstart',()=>{window.portfolioMusic?.setImmersive(true);syncRig();stopMovement();turnLatch=false;vrButton.hidden=true;});
-renderer.xr.addEventListener('sessionend',()=>{teleport.cancel();window.portfolioMusic?.setImmersive(false);vrProjects.close();rig.removeFromParent();enteringVR=false;vrButton.disabled=false;vrButton.hidden=!vrSupported;last=performance.now();if(exitPending){exitPending=false;returnToPortfolio();}refreshVRSupport();});
+renderer.xr.addEventListener('sessionend',()=>{visits.reset();teleport.cancel();window.portfolioMusic?.setImmersive(false);vrProjects.close();rig.removeFromParent();enteringVR=false;vrButton.disabled=false;vrButton.hidden=!vrSupported;last=performance.now();if(exitPending){exitPending=false;returnToPortfolio();}refreshVRSupport();});
 function aimController(c){
  c.updateWorldMatrix(true,false);
  vrRay.ray.origin.setFromMatrixPosition(c.matrixWorld);
@@ -399,6 +417,10 @@ function worldTarget(){
      vrProjects.open(m.title||m.label,m.url,activeScene(),renderer.xr.getCamera());
      window.portfolioDiscovery?.discover(m.title||m.label);
    });
+ }
+ if(currentWorld==='planet'){
+   const crystal=planet.crystals.pick(vrRay);
+   if(crystal)consider(crystal,crystal.action);
  }
  consider(treasure.selectRay(vrRay,true),()=>treasure.selectRay(vrRay));
  if(currentWorld==='forest'&&garden){
@@ -441,7 +463,7 @@ for(let i=0;i<2;i++){
  c.add(beam,dot);c.userData.popupBeam=beam;c.userData.popupDot=dot;
  c.addEventListener('connected',e=>{c.userData.source=e.data;c.userData.connected=true;});
  c.addEventListener('disconnected',()=>{c.userData.source=null;c.userData.connected=false;beam.visible=dot.visible=false;});
- const grip=renderer.xr.getControllerGrip(i);rig.add(grip);const handle=new THREE.Mesh(new THREE.BoxGeometry(.045,.045,.12),new THREE.MeshBasicMaterial({color:0x334455}));grip.add(handle);
+ const grip=renderer.xr.getControllerGrip(i);rig.add(grip);c.userData.perch=grip;const handle=new THREE.Mesh(new THREE.BoxGeometry(.045,.045,.12),new THREE.MeshBasicMaterial({color:0x334455}));grip.add(handle);
  c.addEventListener('select',()=>{
    if(teleport.active||!renderer.xr.isPresenting||!c.visible)return;
    aimController(c);
@@ -451,6 +473,8 @@ for(let i=0;i<2;i++){
  c.addEventListener('squeezestart',()=>{c.userData.cancelJump=teleport.active;if(teleport.active)teleport.cancel();});
  c.addEventListener('squeeze',()=>{if(c.userData.cancelJump){c.userData.cancelJump=false;return;}if(!renderer.xr.isPresenting)return;if(vrProjects.active){vrProjects.close();return;}const next={forest:'ocean',ocean:'planet',planet:'forest'}[currentWorld];switcher.querySelector(`[data-world="${next}"]`)?.click();syncRig();});}
 function vrFrame(dt,xrFrame){
+ if(currentWorld==='forest'&&!vrProjects.active&&!teleport.active)visits.update(dt,scene,controllers,garden?.butterflies);
+ else visits.reset();
  if(vrProjects.active){teleport.cancel();vrProjects.update();updatePointers();renderer.render(activeScene(),vrCamera);return;}
  const session=renderer.xr.getSession();let x=0,z=0,t=0;for(const source of session.inputSources){const a=source.gamepad?.axes;if(!a||a.length<2)continue;const sx=a.length>=4?a[2]:a[0],sy=a.length>=4?a[3]:a[1];if(source.handedness==='right'){x=Math.abs(sx)>.18?sx:0;z=Math.abs(sy)>.18?sy:0;}else if(source.handedness==='left')t=sx;}
 // Use the current WebXR viewer pose in tracking space, then apply the rig's yaw exactly once.

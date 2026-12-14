@@ -21,7 +21,7 @@ export function createCrystals(scene,floor,clear,rocks){
  }
  const roots=new Set([starter,...rocks]),shards=new Map(),sparks=[];
  const gem=new T.OctahedronGeometry(.155),tiny=new T.OctahedronGeometry(.035);
- let time=0,total=0;
+ let time=0;
  const label=document.createElement('canvas');label.width=512;label.height=96;
  const ctx=label.getContext('2d'),tex=new T.CanvasTexture(label);tex.colorSpace=T.SRGBColorSpace;
  const tag=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
@@ -52,12 +52,12 @@ export function createCrystals(scene,floor,clear,rocks){
    if(shards.has(root)){
      if(!shards.get(root).ready)return;
      shards.delete(root);root.removeFromParent();burst(root.position,16);
-     caption('Crystals collected: '+(++total),root.position.clone().add(new T.Vector3(0,.85,0)));until=time+1.4;return;
+     return;
    }
    if(!roots.delete(root))return;
    const p=new T.Box3().setFromObject(root).getCenter(new T.Vector3());
    root.visible=false;burst(p,36);
-   if(!total){tag.visible=false;until=0;tag.scale.set(1.65,.31,1);}
+   tag.visible=false;until=0;
    for(let i=0;i<5;i++){
      const m=new T.Mesh(gem,mats[i]);m.scale.y=1.55;m.position.copy(p);scene.add(m);
      const end=p.clone();
@@ -99,5 +99,5 @@ export function createCrystals(scene,floor,clear,rocks){
      if(s.life<=0){s.m.removeFromParent();sparks.splice(i,1);}
    }
  }
- return {pick,update,get count(){return total;}};
+ return {pick,update};
 }
