@@ -1,9 +1,9 @@
-import {createVRProjects} from './vr-projects.js?v=vrfilm4';
+import {createVRProjects} from './vr-projects.js?v=vrposters7';
 import {createTreasureSystem} from './treasure.js?v=webxr-1';
 import * as THREE from './vendor/three.module.js';
 import {createOcean} from './ocean.js?v=discovery-1';
 import {createPlanet} from './planet.js?v=discovery-1';
-import {createProjectSigns} from './project-signs.js?v=discovery-1';
+import {createProjectSigns} from './project-signs.js?v=discovery-2';
 
 function createGardenInteractions({scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
  const ui=document.createElement('div');ui.className='garden-tools';
