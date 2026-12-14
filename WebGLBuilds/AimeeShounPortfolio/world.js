@@ -1,3 +1,5 @@
+import {createTeleport} from './teleport.js?v=1';
+const teleport=createTeleport();
 import {createVRProjects} from './vr-projects.js?v=vrposters7';
 import {createTreasureSystem} from './treasure.js?v=pointer8';
 import * as THREE from './vendor/three.module.js';
@@ -372,9 +374,9 @@ function returnToPortfolio(){if(currentWorld!=='forest')switcher.querySelector('
 async function activateGateway(target){if(exitPending||performance.now()<portalCooldown)return;portalCooldown=performance.now()+900;stopMovement();vrProjects.close();if(target==='exit'){const session=renderer.xr.getSession();if(session){exitPending=true;try{await session.end();}catch(e){exitPending=false;console.error('Portal exit:',e);}}else returnToPortfolio();return;}switcher.querySelector(`[data-world="${target}"]`)?.click();if(renderer.xr.isPresenting)syncRig();ensureGateways();}
 function pickGateway(r){const list=gateways.get(currentWorld)||[];const hit=r.intersectObjects(list.map(g=>g.userData.disk),false)[0];if(!hit)return false;activateGateway(hit.object.parent.userData.destination);return true;}
 renderer.domElement.addEventListener('click',e=>{if(renderer.xr.isPresenting||!document.body.classList.contains('is-exploring')||document.querySelector('dialog[open]'))return;const b=renderer.domElement.getBoundingClientRect();const r=new THREE.Raycaster();r.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1),camera);if(pickGateway(r))e.stopImmediatePropagation();},true);
-function syncRig(){activeScene().add(rig);rig.position.set(camera.position.x,camera.position.y-1.7,camera.position.z);rig.rotation.y=yaw;rig.updateMatrixWorld(true);}
+function syncRig(){teleport.cancel();activeScene().add(rig);rig.position.set(camera.position.x,camera.position.y-1.7,camera.position.z);rig.rotation.y=yaw;rig.updateMatrixWorld(true);}
 renderer.xr.addEventListener('sessionstart',()=>{window.portfolioMusic?.setImmersive(true);syncRig();stopMovement();turnLatch=false;vrButton.hidden=true;});
-renderer.xr.addEventListener('sessionend',()=>{window.portfolioMusic?.setImmersive(false);vrProjects.close();rig.removeFromParent();enteringVR=false;vrButton.disabled=false;vrButton.hidden=!vrSupported;last=performance.now();if(exitPending){exitPending=false;returnToPortfolio();}refreshVRSupport();});
+renderer.xr.addEventListener('sessionend',()=>{teleport.cancel();window.portfolioMusic?.setImmersive(false);vrProjects.close();rig.removeFromParent();enteringVR=false;vrButton.disabled=false;vrButton.hidden=!vrSupported;last=performance.now();if(exitPending){exitPending=false;returnToPortfolio();}refreshVRSupport();});
 function aimController(c){
  c.updateWorldMatrix(true,false);
  vrRay.ray.origin.setFromMatrixPosition(c.matrixWorld);
@@ -437,23 +439,35 @@ for(let i=0;i<2;i++){
  beam.renderOrder=10002;dot.renderOrder=10003;
  beam.visible=dot.visible=false;
  c.add(beam,dot);c.userData.popupBeam=beam;c.userData.popupDot=dot;
- c.addEventListener('connected',()=>{c.userData.connected=true;});
- c.addEventListener('disconnected',()=>{c.userData.connected=false;beam.visible=dot.visible=false;});
+ c.addEventListener('connected',e=>{c.userData.source=e.data;c.userData.connected=true;});
+ c.addEventListener('disconnected',()=>{c.userData.source=null;c.userData.connected=false;beam.visible=dot.visible=false;});
  const grip=renderer.xr.getControllerGrip(i);rig.add(grip);const handle=new THREE.Mesh(new THREE.BoxGeometry(.045,.045,.12),new THREE.MeshBasicMaterial({color:0x334455}));grip.add(handle);
  c.addEventListener('select',()=>{
-   if(!renderer.xr.isPresenting||!c.visible)return;
+   if(teleport.active||!renderer.xr.isPresenting||!c.visible)return;
    aimController(c);
    if(vrProjects.active){vrProjects.select(vrRay);return;}
    worldTarget()?.action();
  });
- c.addEventListener('squeeze',()=>{if(!renderer.xr.isPresenting)return;if(vrProjects.active){vrProjects.close();return;}const next={forest:'ocean',ocean:'planet',planet:'forest'}[currentWorld];switcher.querySelector(`[data-world="${next}"]`)?.click();syncRig();});}
+ c.addEventListener('squeezestart',()=>{c.userData.cancelJump=teleport.active;if(teleport.active)teleport.cancel();});
+ c.addEventListener('squeeze',()=>{if(c.userData.cancelJump){c.userData.cancelJump=false;return;}if(!renderer.xr.isPresenting)return;if(vrProjects.active){vrProjects.close();return;}const next={forest:'ocean',ocean:'planet',planet:'forest'}[currentWorld];switcher.querySelector(`[data-world="${next}"]`)?.click();syncRig();});}
 function vrFrame(dt,xrFrame){
- if(vrProjects.active){vrProjects.update();updatePointers();renderer.render(activeScene(),vrCamera);return;}
+ if(vrProjects.active){teleport.cancel();vrProjects.update();updatePointers();renderer.render(activeScene(),vrCamera);return;}
  const session=renderer.xr.getSession();let x=0,z=0,t=0;for(const source of session.inputSources){const a=source.gamepad?.axes;if(!a||a.length<2)continue;const sx=a.length>=4?a[2]:a[0],sy=a.length>=4?a[3]:a[1];if(source.handedness==='right'){x=Math.abs(sx)>.18?sx:0;z=Math.abs(sy)>.18?sy:0;}else if(source.handedness==='left')t=sx;}
-if(Math.abs(t)>.7&&!turnLatch){yaw-=Math.sign(t)*Math.PI/6;rig.rotation.y=yaw;turnLatch=true;}if(Math.abs(t)<.3)turnLatch=false;
 // Use the current WebXR viewer pose in tracking space, then apply the rig's yaw exactly once.
 const ref=renderer.xr.getReferenceSpace();
 const pose=xrFrame && ref ? xrFrame.getViewerPose(ref) : null;
+const left=controllers.find(c=>c.userData.source?.handedness==='left');
+const axes=left?.userData.source?.gamepad?.axes;
+const axis=axes?.[axes.length>=4?3:1];
+const area=currentWorld==='forest'?null:currentWorld==='ocean'?ocean:planet;
+const terrainHeight=area?area.floor:groundAt;
+const walkable=area?area.canMove:canMove;
+if(teleport.frame(left,axis,activeScene(),rig,pose,terrainHeight,walkable)){
+ for(const c of controllers)c.userData.popupBeam.visible=c.userData.popupDot.visible=false;
+ camera.position.copy(rig.position);camera.position.y+=1.7;
+ renderer.render(activeScene(),vrCamera);return;
+}
+if(Math.abs(t)>.7&&!turnLatch){yaw-=Math.sign(t)*Math.PI/6;rig.rotation.y=yaw;turnLatch=true;}if(Math.abs(t)<.3)turnLatch=false;
 const q=pose?.transform.orientation;
 const dir=new THREE.Vector3(0,0,-1);
 if(q)dir.applyQuaternion(new THREE.Quaternion(q.x,q.y,q.z,q.w));
