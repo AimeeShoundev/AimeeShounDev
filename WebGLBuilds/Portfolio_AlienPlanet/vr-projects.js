@@ -2,7 +2,10 @@ import * as THREE from './vendor/three.module.js';
 export function createVRProjects({launchMedicalLab,launchClubhouse}={}){
  let lastHead=null, group=null, video=null, videoTexture=null, videoScreen=null, page=0, pages=[], canvas, ctx, texture, buttons=[], message='', project;
  let poster=null,started=false,external=null;
- const localVideos={"Rewind AR Tape Shelf":"./assets/videos/rewind.mp4","Great Depression Escape Room":"./assets/videos/escape-room.mp4","Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator": "./assets/videos/thermo-fisher-vr.mp4", "Unwelcome Visitors": "./assets/videos/unwelcome-visitors-vr.mp4", "Fun Factory": "./assets/videos/fun-sweets-factory.mp4", "Grammar Glider": "./assets/videos/grammar-glider.mp4", "Threads of Innovation": "./assets/videos/threads-of-innovation.mp4", "YARDFORM Shed & Deck AR": "./assets/videos/yardform.mp4", "Spanish Conquest": "./assets/videos/spanish-conquest.mp4", "Mongol Invasion of China": "./assets/videos/mongol-invasion.mp4", "Portfolio Introduction": "./assets/videos/intro.mp4", "Tiny Troops AR": "./assets/videos/tiny-troops.mp4", "Wedding Planner AR": "./assets/videos/vowspace.mp4", "Garden AR": "./assets/videos/garden-ar.mp4", "Configurator Studio": "./assets/videos/configurator.mp4", "Multiplayer Basketball AR": "./assets/videos/basketball.mp4", "Underwater VR Demo": "./assets/videos/underwater-vr.mp4", "Accurate Angel Paddle Ball AR": "./assets/videos/accurate-angel-paddle-ball.mp4", "Unreal Engine VR Interaction & Physics": "./assets/videos/unreal-vr-skills.mp4"};
+ const medal=new Image();
+ medal.onload=()=>{if(group&&key(project.title)==='grammarglider')draw();};
+ medal.src='./assets/serious-play-silver.webp';
+ const localVideos={"Digestion Expedition":"./assets/videos/digestion-expedition.mp4","Rewind AR Tape Shelf":"./assets/videos/rewind.mp4","Great Depression Escape Room":"./assets/videos/escape-room.mp4","Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator": "./assets/videos/thermo-fisher-vr.mp4", "Unwelcome Visitors": "./assets/videos/unwelcome-visitors-vr.mp4", "Fun Factory": "./assets/videos/fun-sweets-factory.mp4", "Grammar Glider": "./assets/videos/grammar-glider.mp4", "Threads of Innovation": "./assets/videos/threads-of-innovation.mp4", "YARDFORM Shed & Deck AR": "./assets/videos/yardform.mp4", "Spanish Conquest": "./assets/videos/spanish-conquest.mp4", "Mongol Invasion of China": "./assets/videos/mongol-invasion.mp4", "Portfolio Introduction": "./assets/videos/intro.mp4", "Tiny Troops AR": "./assets/videos/tiny-troops.mp4", "Wedding Planner AR": "./assets/videos/vowspace.mp4", "Garden AR": "./assets/videos/garden-ar.mp4", "Configurator Studio": "./assets/videos/configurator.mp4", "Multiplayer Basketball AR": "./assets/videos/basketball.mp4", "Underwater VR Demo": "./assets/videos/underwater-vr.mp4", "Accurate Angel Paddle Ball AR": "./assets/videos/accurate-angel-paddle-ball.mp4", "Unreal Engine VR Interaction & Physics": "./assets/videos/unreal-vr-skills.mp4"};
  const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
  const aliases={skyboundarbasketball:'multiplayerbasketballar',arbasketball:'multiplayerbasketballar',vowspaceweddingplanner:'weddingplannerar',weddingplanner:'weddingplannerar',rewindar:'rewindartapeshelf',vrescaperoom:'greatdepressionescaperoom'};
  const key=s=>aliases[norm(s)]||norm(s);
@@ -20,6 +23,14 @@ export function createVRProjects({launchMedicalLab,launchClubhouse}={}){
      const scale=Math.min(1400/poster.naturalWidth,420/poster.naturalHeight);
      const w=poster.naturalWidth*scale,h=poster.naturalHeight*scale;
      ctx.drawImage(poster,800-w/2,380-h/2,w,h);
+   }
+   if(key(project.title)==='grammarglider'){
+     rounded(110,190,288,380,18,'#FFFFFF','#C4D6E4');
+     if(medal.naturalWidth)ctx.drawImage(medal,125,203,258,238);
+     ctx.save();ctx.textAlign='center';ctx.fillStyle='#204F70';ctx.font='bold 26px sans-serif';
+     ctx.fillText('ELA Village',254,477);
+     ctx.font='bold 22px sans-serif';ctx.fillText('2025 Silver Medal',254,512);
+     ctx.font='19px sans-serif';ctx.fillText('Serious Play Awards',254,544);ctx.restore();
    }
    const play=()=>{
      if(external){

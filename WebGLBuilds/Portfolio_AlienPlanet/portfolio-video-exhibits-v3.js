@@ -1110,6 +1110,7 @@ function openProjectModal(project) {
   document.getElementById("modalVisualTitle").textContent = project.title;
   document.getElementById("modalType").textContent = project.type;
   document.getElementById("modalTitle").textContent = project.title;
+  document.getElementById("gliderAward").hidden = project.title !== "Grammar Glider";
   document.getElementById("modalDescription").textContent = project.description;
   document.getElementById("modalContribution").textContent = project.contribution;
   const tags = document.getElementById("modalTags");
