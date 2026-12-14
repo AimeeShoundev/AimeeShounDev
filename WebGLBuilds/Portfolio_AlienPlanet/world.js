@@ -1,4 +1,4 @@
-import {createVRProjects} from './vr-projects.js?v=original-video-restored-1';
+import {createVRProjects} from './vr-projects.js?v=vrfilm4';
 import {createTreasureSystem} from './treasure.js?v=webxr-1';
 import * as THREE from './vendor/three.module.js';
 import {createOcean} from './ocean.js?v=discovery-1';
