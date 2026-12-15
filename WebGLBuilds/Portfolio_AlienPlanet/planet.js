@@ -196,7 +196,7 @@ export function createPlanet(){
      crystal.node.rotation.y += dt*crystal.spinSpeed;
      crystal.node.position.y = crystal.baseY + Math.sin(time*1.8 + crystal.bobPhase)*0.06;
    }
-   for(const alien of aliens){
+   for(const alien of aliens){if(alien.float)continue;
      alien.timer-=dt; if(alien.timer<=0 || alien.g.position.distanceTo(alien.target)<.5) chooseTarget(alien);
      const pos=alien.g.position; const oldX=pos.x,oldZ=pos.z; const desired=new T.Vector3(alien.target.x-pos.x,0,alien.target.z-pos.z); const dist=desired.length();
      if(dist>.001){ desired.normalize();
@@ -217,5 +217,5 @@ export function createPlanet(){
  }
  function canMove(x,z){ return Math.abs(x)<60 && Math.abs(z)<60 && !obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.4); }
  const crystals=createCrystals(scene,floor,canMove,rocks);
- return {scene,floor,update,pick,nearby,markers,canMove,crystals};
+ return {aliens,scene,floor,update,pick,nearby,markers,canMove,crystals};
 }
