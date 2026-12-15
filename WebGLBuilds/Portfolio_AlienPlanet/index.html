@@ -84,7 +84,7 @@
  }
  body:not(.is-exploring) #exploreToggle:active { background:#ffbf72; }
  body.is-exploring #portfolioWorld .world-touch {
-   position:fixed; left:calc(16px + env(safe-area-inset-left,0px)); bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:100;
+   position:fixed; left:50%; right:auto; transform:translateX(-50%); bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:100;
    --pad-size:clamp(48px,13vw,56px);display: grid !important; grid-template-columns: repeat(3, var(--pad-size)); grid-template-rows: repeat(2, var(--pad-size));
    width: auto !important; gap: 7px; padding: 0 !important; margin: 0 !important; border: 0 !important;
    pointer-events: none;
