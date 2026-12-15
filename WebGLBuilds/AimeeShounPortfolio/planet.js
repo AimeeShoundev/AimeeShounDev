@@ -1,4 +1,4 @@
-import {createCrystals} from './crystals.js?v=hint12';
+import {createCrystals} from './crystals.js?v=rounded13';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
