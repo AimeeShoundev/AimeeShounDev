@@ -1,14 +1,14 @@
 import * as T from './vendor/three.module.js'
-import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=4'
-import {range,bubbles,finds} from './activities.js?v=4'
-import {festival} from './fireworks.js?v=4'
-import {equipment} from './equipment.js?v=4'
-import {scuba} from './scuba.js?v=4'
+import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=5'
+import {range,bubbles,finds} from './activities.js?v=5'
+import {festival} from './fireworks.js?v=5'
+import {equipment} from './equipment.js?v=5'
+import {scuba} from './scuba.js?v=5'
 const enabled={scuba:true,festival:true,range:true,bubbles:true,finds:true}
-export function createPlay({renderer,camera,world,blocked,protectedHit,trace,turn,crystalHit,dive}){
+export function createPlay({renderer,camera,world,blocked,protectedHit,trace,turn,restoreView,crystalHit,dive}){
  const worlds={},canvas=renderer.domElement,ray=new T.Raycaster(),hands=new Map(),cursor=new T.Vector2()
  const eye=()=>renderer.xr.isPresenting?renderer.xr.getCamera():camera
- const kit=equipment(renderer,camera,turn);let active,mouse,consume=false
+ const kit=equipment(renderer,camera,turn,restoreView);let active,mouse,consume=false
  function enter(id,scene,floor,clear,origin,aliens,avoid){
  if(worlds[id])return
  const w=worlds[id]={id,scene,floor,aliens,clear,avoid,eye,kit,trace,crystalHit,dive,renderer,targets:[],updates:[],stops:[],spots:[],...effects(scene,eye,id)}

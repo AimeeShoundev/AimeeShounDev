@@ -1,4 +1,5 @@
-import {createCrystals} from './crystals.js?v=4';
+import {batch} from './batches.js'
+import {createCrystals} from './crystals.js?v=5';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
@@ -30,7 +31,7 @@ export function createPlanet(){
  skyPlanet(0xd96cff,5.2,-28,24,-48); skyPlanet(0x4ec6ff,3.8,36,18,-42); skyPlanet(0xf6b35f,2.2,14,30,-60);
 
  const obstacles=[];
- const rockPalette=[0x3f2b62,0x6a4b97,0x2a6f7c,0x7a5cc4].map(c=>new T.MeshStandardMaterial({color:c,roughness:1,flatShading:true}));
+ const stemGeo=new T.CylinderGeometry(.05,.11,1,5),stones=[],stoneGeo=new T.DodecahedronGeometry(1,0);const rockPalette=[0x3f2b62,0x6a4b97,0x2a6f7c,0x7a5cc4].map(c=>new T.MeshStandardMaterial({color:c,roughness:1,flatShading:true}));
  const crystalPalette=[0xff7ad9,0x6de6ff,0x95ff7a,0xffc65d].map(c=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.28,roughness:.35,metalness:.05,flatShading:true}));
  const plantPalette=[0x65dc9e,0xc468ff,0xff7c8d].map(c=>new T.MeshStandardMaterial({color:c,roughness:.95,flatShading:true}));
 
@@ -44,8 +45,8 @@ export function createPlanet(){
  for(let i=0;i<90;i++){
    const x=range(-55,55), z=range(-55,55); if(safe(x,z)) continue; const y=floor(x,z);
    const g=new T.Group(); g.position.set(x,y,z); g.rotation.y=range(0,Math.PI*2); scene.add(g);
-   const rock=new T.Mesh(new T.DodecahedronGeometry(range(.7,1.6),0), rockPalette[i%rockPalette.length]);
-   rock.scale.set(range(.8,1.5),range(.55,1.25),range(.8,1.5)); g.add(rock); obstacles.push({x,z,r:1.15});
+   const rock=new T.Mesh(stoneGeo, rockPalette[i%rockPalette.length]);
+   rock.scale.set(range(.8,1.5),range(.55,1.25),range(.8,1.5)); rock.scale.multiplyScalar(range(.7,1.6));stones.push(rock);g.add(rock); obstacles.push({x,z,r:1.15});
    if(i%2===0){
      const crystalAnchor=new T.Group();
      crystalAnchor.position.set(range(-.25,.25),range(.7,1.2),range(-.25,.25));
@@ -54,14 +55,14 @@ export function createPlanet(){
      if(crystalAssets.length) populateCrystalAnchor(crystalAnchor,decorHeight,decorScaleY); else pendingCrystalPlacements.push({anchor:crystalAnchor,height:decorHeight,scaleY:decorScaleY});
      animatedCrystals.push({node:crystalAnchor, baseY:crystalAnchor.position.y, spinSpeed:range(0.25,0.65), bobPhase:range(0,Math.PI*2)});
    }
-   if(i%3===0){ for(let k=0;k<3;k++){ const stem=new T.Mesh(new T.CylinderGeometry(.05,.11,range(.8,1.6),5), plantPalette[(i+k)%plantPalette.length]); stem.position.set(range(-.45,.45),range(.4,.8),range(-.45,.45)); stem.rotation.z=range(-.25,.25); g.add(stem);} }
+   if(i%3===0){ for(let k=0;k<3;k++){ const stem=new T.Mesh(stemGeo, plantPalette[(i+k)%plantPalette.length]); stem.scale.y=range(.8,1.6);stones.push(stem);stem.position.set(range(-.45,.45),range(.4,.8),range(-.45,.45)); stem.rotation.z=range(-.25,.25); g.add(stem);} }
  }
 
  // imported alien walkers using the uploaded rigged walking alien
  const aliens=[];
  const loader=new GLTFLoader();
  const alienMixers=[];
- const crystalFiles=[
+ batch(scene,stones,24);const crystalFiles=[
    './assets/planet/big_crystal.glb',
    './assets/planet/crystal_a.glb',
    './assets/planet/crystal_b.glb',

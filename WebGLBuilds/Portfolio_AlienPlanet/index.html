@@ -38,9 +38,9 @@
 
   <link rel="stylesheet" href="./world.css?v=planet-v2">
 <link rel="stylesheet" href="./explore-mode.css?v=large-return-1">
-<link rel="stylesheet" href="./discovery.css"><script src="./discovery.js?v=27" defer></script><script src="./explore-mode.js?v=aim4" defer></script>
-<link rel="stylesheet" href="./world-music.css?v=1"><script src="./world-music.js?v=31" defer></script>
-<script type="module" src="./world.js?v=aim4" onerror="forestLoad.set(-1,'World files could not load. Check your connection and retry.')"></script>
+<link rel="stylesheet" href="./discovery.css"><script src="./discovery.js?v=27" defer></script><script src="./explore-mode.js?v=5" defer></script>
+<link rel="stylesheet" href="./world-music.css?v=1"><script src="./world-music.js?v=5" defer></script>
+<script type="module" src="./world.js?v=5" onerror="forestLoad.set(-1,'World files could not load. Check your connection and retry.')"></script>
 <link rel="stylesheet" href="./rolodex.css?v=modern-1"><script src="./rolodex.js?v=modern-1" defer></script><style id="cute-wander-controls">
 .site-header .rd-top-resume{margin-left:5px;display:inline-flex!important;align-items:center;justify-content:center;flex-shrink:0;min-height:39px;padding:9px 19px;border-radius:12px;background:#f37535!important;color:#fff!important;border:1px solid #e96b2e;text-decoration:none;font-size:13px;font-weight:700;box-shadow:0 3px 0 #cc591f1c;transition:background .15s}
 .site-header .rd-top-resume:hover{background:#df6024!important}.site-header .rd-top-resume:focus-visible{outline:3px solid #2677b6;outline-offset:3px}.site-header .brand{margin-right:auto}
@@ -144,7 +144,15 @@ html.phone-layout body.is-exploring #portfolioWorld .world-touch button {font-si
 html:not(.phone-layout) body:not(.is-exploring) #exploreToggle {bottom:22px}
 #portfolioWorld > .world-touch {display:none}
 html.phone-layout body:not(.is-exploring) #exploreToggle::after {content:"›";font-size:25px;line-height:1}
-</style><style>.treasure-hud,.treasure-toast{display:none;position:fixed;z-index:35;background:#18382de8;color:#ffe3a0;border:1px solid #d8b972;border-radius:12px;padding:8px 13px;font:700 14px Lato,sans-serif;pointer-events:none}.is-exploring .treasure-hud{display:block;right:12px;bottom:100px}.is-exploring .treasure-toast.show{display:block;left:50%;top:45%;transform:translate(-50%,-50%);text-align:center}@media(max-width:760px){.is-exploring .treasure-hud{bottom:155px;font-size:11px;padding:5px 8px}}</style><style>#enterVR[hidden]{display:none!important}#enterVR{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:#f37535;color:white;border:1px solid #e96b2e;border-radius:12px;padding:12px 20px;font:700 16px Arial,sans-serif;cursor:pointer}#enterVR:disabled{opacity:.65}body.is-exploring #enterVR:not([hidden]){position:fixed;top:12px;right:16px;z-index:10000}</style><link rel="stylesheet" href="./sign-popup.css?v=2"></head>
+</style><style>.treasure-hud,.treasure-toast{display:none;position:fixed;z-index:35;background:#18382de8;color:#ffe3a0;border:1px solid #d8b972;border-radius:12px;padding:8px 13px;font:700 14px Lato,sans-serif;pointer-events:none}.is-exploring .treasure-hud{display:block;right:12px;bottom:100px}.is-exploring .treasure-toast.show{display:block;left:50%;top:45%;transform:translate(-50%,-50%);text-align:center}@media(max-width:760px){.is-exploring .treasure-hud{bottom:155px;font-size:11px;padding:5px 8px}}</style><style>#enterVR[hidden]{display:none!important}#enterVR{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:#f37535;color:white;border:1px solid #e96b2e;border-radius:12px;padding:12px 20px;font:700 16px Arial,sans-serif;cursor:pointer}#enterVR:disabled{opacity:.65}body.is-exploring #enterVR:not([hidden]){position:fixed;top:12px;right:16px;z-index:10000}</style><link rel="stylesheet" href="./sign-popup.css?v=2"><style>
+#forestLoader{background:radial-gradient(ellipse at 50% 26%,#f4fcff,#b8e6ff 75%,#91d3f8);font:500 16px/1.5 Lato,sans-serif}
+#forestLoader section{background:white;color:#123c59;border-radius:26px;box-shadow:0 22px 80px #13588d28;width:min(420px,100%);padding:32px;text-align:center}
+#forestLoader section:before{content:'AIMEE SHOUN';letter-spacing:.22em;font:bold 12px Lato,sans-serif;color:#ad4a0a}
+#forestLoader strong{margin:10px auto}#forestLoader progress::-webkit-progress-bar{background:#dcf3ff}
+#forestLoader progress::-webkit-progress-value{background:linear-gradient(90deg,#ffac50,#f27023)}
+#forestLoader button{background:#e4f5ff;color:#144a6a;margin-top:20px}
+#worldTrip:not([hidden]){display:block!important;position:fixed;z-index:12000;top:21%;left:50%;transform:translateX(-50%);padding:14px 24px;background:white;color:#153d59;border-bottom:4px solid #fa8627;border-radius:30px;font:bold 17px Lato,sans-serif;pointer-events:none}
+</style></head>
 
 <body>
 <div id="portfolioWorld" aria-hidden="true"></div><aside id="worldControls" hidden style="display:none!important"><span id="worldStatus" role="status"></span><div class="world-touch" role="group" aria-label="Movement"><button type="button" data-world-key="KeyQ" aria-label="Turn left" title="Turn left">←</button><button type="button" data-world-key="KeyS" aria-label="Move backward" title="Move backward">↓</button><button type="button" data-world-key="KeyW" aria-label="Move forward" title="Move forward">↑</button><button type="button" data-world-key="KeyE" aria-label="Turn right" title="Turn right">→</button></div></aside>

@@ -18,12 +18,14 @@
   function cancelLoad(){clearTimeout(timer);loader.hidden=true;toggle.focus({preventScroll:true});}
   function progress(){
     if(loader.hidden)return;
-    if(load.value===100){cancelLoad();setExploring(true);return;}
+    if(load.value===100){clearTimeout(timer);bar.value=100;loader.querySelector('strong').textContent='Ready to explore!';
+ setExploring(true);loader.style.pointerEvents='none';const finish=()=>{loader.hidden=true;loader.style.pointerEvents=''};
+ if(loader.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)loader.animate([{opacity:1},{opacity:0}],{duration:230}).finished.then(finish,finish);else finish();return;}
     const failed=load.value<0;
 
     bar.hidden=failed;retry.hidden=!failed;
     bar.value=Math.max(0,load.value);
-    loader.querySelector('strong').textContent=failed?'Unable to open the world':'Opening the forest';
+    loader.querySelector('strong').textContent=failed?'Unable to open the world':'Opening the forest · '+Math.round(bar.value)+'%';
     loader.querySelector('[role=status]').textContent=load.label;
   }
   retry.onclick=()=>location.reload();back.onclick=cancelLoad;
@@ -31,14 +33,14 @@
   function enter(){
     if(load.value===100){setExploring(true);return;}
     loader.hidden=false;progress();back.focus({preventScroll:true});
-    clearTimeout(timer);timer=setTimeout(()=>{if(!loader.hidden)retry.hidden=false;},20000);
+    clearTimeout(timer);timer=setTimeout(()=>{if(!loader.hidden&&load.value!==100){retry.hidden=false;loader.querySelector('[role=status]').textContent='Loading is taking longer than expected. Retry or go back.'}},20000);
   }
   const layers = new Map();
   let exploring = false, previousFocus = null;
   const movement = new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
   function captureLayers() {
     for (const element of document.body.children) {
-      if (['heldKit','aimDot','diveKeys'].includes(element.id)||element === loader || element === world || element === controls || element === toggle || element.id === "discoveryHUD" ||
+      if (['worldTrip','heldKit','aimDot','diveKeys'].includes(element.id)||element === loader || element === world || element === controls || element === toggle || element.id === "discoveryHUD" ||
           ['SCRIPT','STYLE','LINK','DIALOG'].includes(element.tagName)) continue;
       if (!layers.has(element)) layers.set(element, {inert: element.inert});
       element.classList.add('portfolio-fade-layer');

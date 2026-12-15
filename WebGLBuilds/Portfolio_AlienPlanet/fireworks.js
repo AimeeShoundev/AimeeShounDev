@@ -1,18 +1,16 @@
 import * as T from './vendor/three.module.js'
-import {V,pos,up,tau,colors,add,model,ball,pool,preload} from './play-kit.js?v=4'
+import {V,pos,up,tau,colors,add,model,ball,pool,preload} from './play-kit.js?v=5'
 const {sin,cos,random}=Math
 export async function festival(w){
  const names=colors.map((_,i)=>'rocket'+i)
- await preload(['table','launcher',...names])
+ await preload(['table',...names])
  const g=w.station('FIREWORK STATION',['1. Pick up a rocket.','2. Point it in your desired direction.','3. Press the launch button.','4. Watch your firework explode!','5. Grab another rocket and try again.'],false,[-21,-16])
- const tube=model(g,'launcher',0,.94,.28)
- const pad=add(g,new T.Mesh(new T.RingGeometry(.16,.21,32),new T.MeshBasicMaterial({color:0xffb336,side:2})),0,.929,.25);pad.rotation.x=-1.57
- const rack=names.map((n,i)=>model(g,n,[-1.21,-.93,-.65,-.37,.52,.86,1.19][i],1.12,.12))
+ const rack=names.map((n,i)=>model(g,n,(i-3)*.39,1.12,.12))
  const flights=pool(6,()=>{const o=model(w.scene,'rocket0');o.scale.setScalar(.81);return o})
  const held=pool(2,()=>{
  const group=add(w.scene,new T.Group())
  group.body=model(group,'rocket0')
- group.tube=model(group,'launcher',0,-.34,0)
+
  group.dots=Array.from({length:6},(_,i)=>ball(group,.011+i*.002,0xffedab,0,.32+i*.17,0))
  return group
  })
@@ -38,8 +36,8 @@ export async function festival(w){
  function pick(source,c){
  if(source.userData.busy||!source.visible)return false
  const obj=held.take();if(!obj)return false
- const index=source===tube?Math.floor(random()*7):rack.indexOf(source)
- obj.body.geometry=rack[index].geometry;obj.tube.visible=source===tube
+ const index=rack.indexOf(source)
+ obj.body.geometry=rack[index].geometry
  obj.scale.setScalar(c?.82:.56)
  source.visible=false;source.userData.busy=true
  function restore(){obj.visible=false;source.visible=true;source.userData.busy=false}
@@ -65,11 +63,11 @@ export async function festival(w){
  }
  if(c)return {move,fire,cancel:restore,grip:true,home:g.position}
  source.userData.busy=false
- return w.kit.take(w,{source,label:source===tube?'Launcher':'Firework',aim:true,once:true,home:g.position,table:g.table,restore,move,fire})
+ return w.kit.take(w,{source,label:'Firework',aim:true,once:true,home:g.position,table:g.table,restore,move,fire})
  }
- for(const o of [...rack,tube]){
+ for(const o of rack){
  o.userData.rocket=true
- w.on(o,c=>pick(o,c),4,o===tube?.16:.112)
+ w.on(o,c=>pick(o,c),4,.112)
  }
  w.tick(dt=>{
  for(const f of flights.items)if(f.visible){

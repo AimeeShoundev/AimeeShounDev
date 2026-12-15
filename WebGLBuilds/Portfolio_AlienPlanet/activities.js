@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js'
-import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=4'
+import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=5'
 const {sin,cos,random}=Math
 const rainbow=[...colors.slice(0,6)]
 export async function finds(w,origin){
@@ -44,15 +44,25 @@ export async function finds(w,origin){
  })
 }
 export async function range(w,origin){
- await preload(['table','target','bow','arrow','quiver'])
+ await preload(['table','target','bow','arrow'])
  const g=w.station('ARCHERY & DART RANGE',['1. Stand in the gold circle. Turn to pick up gear.','2. Choose a dart or a bow and arrow.','3. Aim at a target. Hold, then release.','4. Use the score button to reset.'],false,[36,3.08])
  g.rotation.y=Math.PI;w.line=V(36,0,2)
  const bow=model(g,'bow',-.72,1.28,.29);bow.rotation.z=1.57;bow.scale.setScalar(.81)
- const quiver=model(g,'quiver',.97,1.13,.29)
- const spare=model(g,'arrow',.7,1.66,.34);spare.rotation.x=1.57
- const dart=model(g,'arrow',.33,1.28,.35);dart.rotation.x=1.57;dart.scale.set(1.65,1.65,.48);dart.name='Dart'
- for(const o of [dart,spare,bow,quiver])o.userData.equipment=true
-  let score=0,hand=null,draw=null
+ const shafts=[.30,.71,1.12].map((x,i)=>{
+ const arrow=model(g,'arrow',x,1.62,.34)
+ arrow.rotation.x=Math.PI/2;arrow.name='RackArrow'+(i+1)
+ return arrow
+ })
+ // Keep darts accessible in their own side cradle, away from the arrows.
+ const dart=add(g,new T.Group(),-1.47,1.04,.14);dart.name='Dart'
+ const part=(geometry,color,z)=>add(dart,new T.Mesh(geometry,new T.MeshBasicMaterial({color})),0,0,z)
+ part(new T.CylinderGeometry(.035,.032,.24,9),0x13c5be,0).rotation.x=Math.PI/2
+ part(new T.ConeGeometry(.036,.09,9),0xffb339,-.16).rotation.x=-Math.PI/2
+ for(const a of [0,1.57])part(new T.BoxGeometry(.125,.012,.11),0x50f2cc,.11).rotation.z=a
+ add(g,new T.Mesh(new T.BoxGeometry(.23,.08,.48),new T.MeshBasicMaterial({color:0x183949})),-1.48,.94,.14)
+ const dartLabel=board(g,-1.46,.84,.4,.48,.18).write('DART')
+ for(const o of [dart,...shafts,bow])o.userData.equipment=true
+   let score=0,hand=null,draw=null
  const panel=board(g,-.47,1.065,.49,.83,.245)
  function show(){panel.write(score+' pts   •   Reset')}show()
  const targets=[],arrows=pool(14,()=>model(w.scene,'arrow'))
@@ -65,19 +75,19 @@ export async function range(w,origin){
  const a=arrows.take()||arrows.items.filter(a=>a.stuck).sort((a,b)=>b.t-a.t)[0];if(!a)return
  w.scene.add(a);a.scale.set(isDart?1.65:1,isDart?1.65:1,isDart?.48:1);a.position.copy(p);a.v=d.clone().multiplyScalar(7+strength*19);a.t=0;a.stuck=false;a.embedded=false;w.sound(p,'pluck',2)
  }
- function equip(isDart){
+ function equip(isDart,spare=shafts[0]){
  w.kit.put(true)
  let pull=0,drawing=false
  const source=isDart?dart:bow
- spare.visible=isDart
- spare.userData.busy=!isDart
+ const setLoaded=value=>{if(!isDart){spare.visible=!value;spare.userData.busy=value}}
+ setLoaded(true)
  return w.kit.take(w,{source,home:g.position,limit:8,table:g.table,aim:true,label:isDart?'Dart':'Bow + arrow',button:'Hold to aim',
- start(){drawing=true;pull=0},cancelCharge(){drawing=false;pull=0;show()},
+ start(){setLoaded(true);drawing=true;pull=0},cancelCharge(){drawing=false;pull=0;show()},
  move(ray,dt){if(!drawing)return
  const prev=Math.floor(pull*10);pull=Math.min(1,pull+dt*1.33)
  if(prev!==Math.floor(pull*10))w.kit.label.textContent=(isDart?'Dart ':'Bow ')+Math.round(100*pull)+'%'},
- fire(ray){fire(ray.origin,ray.direction,Math.max(.43,pull),isDart);pull=0;drawing=false;show();w.kit.label.textContent=isDart?'Dart':'Bow + arrow'},
- restore(){spare.visible=true;spare.userData.busy=false;show()}})
+ fire(ray){fire(ray.origin,ray.direction,Math.max(.43,pull),isDart);setLoaded(false);pull=0;drawing=false;show();w.kit.label.textContent=isDart?'Dart':'Bow + arrow'},
+ restore(){setLoaded(false);show()}})
  }
  w.on(dart,c=>{
  if(!c)return equip(true)
@@ -93,8 +103,8 @@ export async function range(w,origin){
  const end=()=>{hand=null;draw?.cancel();grip.cancel()}
  return {move:grip.move,release:end,cancel:end}
  })
- function drawArrow(c){
- if(!c)return equip(false)
+ function drawArrow(c,spare){
+ if(!c)return equip(false,spare)
  
  if(!hand||!c||c===hand||draw)return false
  let pull=0,d=V()
@@ -107,7 +117,10 @@ export async function range(w,origin){
  },release(){if(draw&&pull>.24)fire(pos(bow),d,pull);cancel()}}
  return draw
  }
- w.on(quiver,drawArrow,5,.16);w.on(spare,drawArrow,5,.12)
+ for(const spare of shafts){
+ const grip=add(spare,new T.Mesh(new T.BoxGeometry(.23,.18,.79),new T.MeshBasicMaterial({visible:false})),0,0,.31)
+ w.on(spare,c=>drawArrow(c,spare),4,.09)
+ }
  // The firing mark faces north. Stagger height and bearing to keep the far row visible.
  const railMat=new T.MeshBasicMaterial({color:0x995331}),beam=new T.BoxGeometry()
  function wood(x,y,z,a,b,c){const part=add(w.scene,new T.Mesh(beam,railMat),x,y,z);part.scale.set(a,b,c)}
@@ -144,7 +157,7 @@ export async function range(w,origin){
  t.halo.visible=(t.flash-=dt)>0
  }
  for(const a of arrows.items)if(a.visible){
- if((a.t+=dt)>(a.embedded?Infinity:a.stuck?16:4)){a.visible=false;w.scene.add(a);continue}
+ if((a.t+=dt)>(a.embedded?35:a.stuck?16:4)){a.visible=false;w.scene.add(a);continue}
  if(a.stuck)continue
  const old=a.position.clone();a.v.y-=9.81*dt;a.position.addScaledVector(a.v,dt);a.lookAt(old)
  for(const target of targets){const {o}=target

@@ -1,8 +1,29 @@
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
+import {mergeGeometries} from './vendor/BufferGeometryUtils.js'
+// Merge fixed siblings only. The lid hinge and its animation tracks stay intact.
+function prepareChest(asset){
+ const parents=[]
+ asset.scene.traverse(p=>{if(p.children.length>2)parents.push(p)})
+ for(const p of parents){
+ const groups=new Map()
+ for(const o of p.children){
+ if(!o.isMesh||o.children.length||o.isSkinnedMesh||o.material.transparent||Array.isArray(o.material))continue
+ const key=[o.material.uuid,!!o.geometry.index,...Object.keys(o.geometry.attributes)].join('/')
+ if(!groups.has(key))groups.set(key,[])
+ groups.get(key).push(o)
+ }
+ for(const group of groups.values()){
+ if(group.length<2)continue
+ const geo=mergeGeometries(group.map(o=>{o.updateMatrix();return o.geometry.clone().applyMatrix4(o.matrix)}))
+ if(geo){p.add(new T.Mesh(geo,group[0].material));p.remove(...group)}
+ }
+ }
+ return asset
+}
 export function createTreasureSystem({play,canvas,camera,getWorld}){
  const loader=new GLTFLoader(), load=n=>loader.loadAsync(new URL('./assets/treasure/'+n,import.meta.url).href);
- const assets=Promise.all([load('chest.glb'),...Array.from({length:5},(_,i)=>load(`gem-${i+1}.glb`))]);
+ let assets;const provision=()=>assets??=Promise.all([load('chest.glb').then(prepareChest),...Array.from({length:5},(_,i)=>load(`gem-${i+1}.glb`))]);
  const worlds={},ray=new T.Raycaster(),pointer=new T.Vector2();let collected={};try{collected=JSON.parse(localStorage.getItem('portfolio-treasure-v1')||'{}')||{};}catch{}
  const hud=document.createElement('div');hud.className='treasure-hud';hud.setAttribute('aria-live','polite');document.body.append(hud);
  const toast=document.createElement('div');toast.className='treasure-toast';document.body.append(toast);let timer;
@@ -10,7 +31,7 @@ export function createTreasureSystem({play,canvas,camera,getWorld}){
  function say(s){toast.textContent=s;toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),2400);}
  const rand=(a,b)=>a+Math.random()*(b-a);
  async function add(id,scene,floor,clear,spots){if(worlds[id])return;const w=worlds[id]={scene,floor,gems:[],particles:[],opened:false};play.enter(id,scene,floor,clear,play.origin(id),play.aliens(id),()=>[w.chest?.position,...play.avoid(id)]);
- try{const [chest,...gems]=await assets;let p;const candidates=[];for(let i=0;i<160;i++){const a=rand(0,Math.PI*2),r=rand(7,20);candidates.push([Math.cos(a)*r,Math.sin(a)*r]);}candidates.push(...spots);for(const [x,z] of candidates){const y=floor(x,z);if(y==null||!Number.isFinite(y))continue; if(play.fx(id).spots.some(p=>Math.hypot(x-p.x,z-p.z)<3.6)||play.avoid(id).some(p=>Math.hypot(x-p.x,z-p.z)<3))continue;if([[0,0],[1.8,0],[-1.8,0],[0,1.8],[0,-1.8]].every(([dx,dz])=>clear(x+dx,z+dz)&&floor(x+dx,z+dz)!=null&&Math.abs(floor(x+dx,z+dz)-y)<.7)){p=new T.Vector3(x,y,z);break;}}if(!p){console.warn('No safe treasure placement',id);return;}
+ try{const [chest,...gems]=await provision();let p;const candidates=[];for(let i=0;i<160;i++){const a=rand(0,Math.PI*2),r=rand(7,20);candidates.push([Math.cos(a)*r,Math.sin(a)*r]);}candidates.push(...spots);for(const [x,z] of candidates){const y=floor(x,z);if(y==null||!Number.isFinite(y))continue; if(play.fx(id).spots.some(p=>Math.hypot(x-p.x,z-p.z)<3.6)||play.avoid(id).some(p=>Math.hypot(x-p.x,z-p.z)<3))continue;if([[0,0],[1.8,0],[-1.8,0],[0,1.8],[0,-1.8]].every(([dx,dz])=>clear(x+dx,z+dz)&&floor(x+dx,z+dz)!=null&&Math.abs(floor(x+dx,z+dz)-y)<.7)){p=new T.Vector3(x,y,z);break;}}if(!p){console.warn('No safe treasure placement',id);return;}
  const root=w.chest=chest.scene.clone(true);root.position.copy(p);root.rotation.y=rand(0,6.28);scene.add(root);w.mixer=new T.AnimationMixer(root);w.open=w.mixer.clipAction(chest.animations.find(a=>a.name==='Open'));w.open.setLoop(T.LoopOnce,1);w.open.clampWhenFinished=true;w.assets=gems;
  const glow=w.glow=new T.Mesh(new T.SphereGeometry(.54,12,8),new T.MeshBasicMaterial({color:0xffce55,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));
  glow.position.y=.86;root.add(glow);glow.visible=false; if(Array.from({length:5},(_,i)=>collected[id+'-'+i]).every(Boolean)){w.open.play();w.mixer.update(w.open.getClip().duration);w.opened=true;}
