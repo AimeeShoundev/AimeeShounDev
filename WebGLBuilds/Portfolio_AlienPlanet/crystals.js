@@ -84,6 +84,24 @@ export function createCrystals(scene,floor,clear,rocks){
    for(const [m,s] of shards)if(s.ready)test(m);
    return best;
  }
+ const sweep=new T.Raycaster()
+ function strike(p,d,length,fx){
+ sweep.set(p,d);sweep.far=length+.13
+ let closest=null,chosen
+ for(const root of roots){
+ root.getWorldPosition(center)
+ if(center.distanceToSquared(p)>(length+5)**2)continue
+ root.updateWorldMatrix(true,true)
+ const h=sweep.intersectObject(root,true)[0]
+ if(h&&(!closest||h.distance<closest.distance)){closest=h;chosen=root}
+ }
+ if(!chosen)return false
+ const color=chosen===starter?0xab79ff:closest.object.material?.color||0x83fbff
+ roots.delete(chosen);chosen.visible=false;tag.visible=false
+ fx.burst(closest.point,color,34,2.6);fx.sound(closest.point,'glass')
+ fx.later(7,()=>{chosen.visible=true;roots.add(chosen)})
+ return true
+ }
  function update(dt){
    time+=dt;
    if(until&&time>until){until=0;tag.visible=false;}
@@ -99,5 +117,5 @@ export function createCrystals(scene,floor,clear,rocks){
      if(s.life<=0){s.m.removeFromParent();sparks.splice(i,1);}
    }
  }
- return {pick,update};
+ return {pick,update,strike};
 }

@@ -1,15 +1,15 @@
-import {forestWalkers} from './forest-walkers.js?v=503';
+import {forestWalkers} from './forest-walkers.js?v=4';
 let visitors;
 import {createVisits} from './butterfly-visits.js';
 const visits=createVisits();
 import {createTeleport} from './teleport.js?v=1';
 const teleport=createTeleport();
 import {createVRProjects} from './vr-projects.js?v=visits10';
-import {createPlay} from './play.js?v=503';
-import {createTreasureSystem} from './treasure.js?v=play503';
+import {createPlay} from './play.js?v=4';
+import {createTreasureSystem} from './treasure.js?v=aim4';
 import * as THREE from './vendor/three.module.js';
-import {createOcean} from './ocean.js?v=discovery-1';
-import {createPlanet} from './planet.js?v=play503';
+import {createOcean} from './ocean.js?v=4';
+import {createPlanet} from './planet.js?v=aim4';
 import {createProjectSigns} from './project-signs.js?v=fast17';
 
 function createGardenInteractions({renderer,scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
@@ -141,7 +141,23 @@ renderer.domElement.addEventListener('click',e=>{
  const h=shardHit(e);if(!h)return;
  e.stopImmediatePropagation();h.action();
 },true);
-const play=createPlay({renderer,camera,world:()=>currentWorld,
+const fireworksRay=new THREE.Raycaster()
+const dive={active:false,vertical:0,strafe:0,keys:new Set(),camera,
+ relocate(x,y,z,angle){stopMovement();yaw=angle;pitch=-.12;camera.position.set(x,y+1.7,z);camera.rotation.set(pitch,yaw,0,'YXZ');if(renderer.xr.isPresenting)syncRig()}}
+const play=createPlay({renderer,camera,dive,
+ turn:(x,y)=>{yaw+=x;pitch=THREE.MathUtils.clamp(pitch+y,-1.56,1.56);camera.rotation.set(pitch,yaw,0,'YXZ')},
+ crystalHit:(p,d,len,w)=>planet?.crystals.strike(p,d,len,w),
+ trace:(p,d,len)=>{
+ fireworksRay.set(p,d);fireworksRay.far=len
+ const candidates=[]
+ for(const {mesh,box} of [...terrain,...obstacles]){
+ if(box.distanceToPoint(p)>len+.08||!fireworksRay.ray.intersectsBox(box))continue
+ candidates.push(mesh)
+ }
+ for(const s of projectSigns?.signs||[])candidates.push(s.hit)
+ for(const gate of gateways.get('forest')||[])candidates.push(gate.userData.disk)
+ return fireworksRay.intersectObjects(candidates,false)[0]
+ },world:()=>currentWorld,
  blocked:()=>document.hidden||!document.body.classList.contains('is-exploring')||document.querySelector('dialog[open]')||vrProjects.active,
  protectedHit:r=>{
  const list=currentWorld==='forest'?projectSigns?.signs:currentWorld==='ocean'?ocean.markers:planet.markers;
@@ -163,7 +179,7 @@ function applyWorldState(next){
   else status.textContent="Explore the alien planet · Click crystal plaques to view projects.";
 }
 switcher.addEventListener("click",e=>{const b=e.target.closest("[data-world]");if(!b||!ready)return;const next=b.dataset.world;if(next===currentWorld)return;stopMovement();
-  if(currentWorld==='forest')forestPose={p:camera.position.clone(),yaw};
+  if(dive.active)dive.exit();if(currentWorld==='forest')forestPose={p:camera.position.clone(),yaw};
   else if(currentWorld==='ocean')oceanPose={p:camera.position.clone(),yaw};
   else if(currentWorld==='planet')planetPose={p:camera.position.clone(),yaw};
   if(next==='ocean'){ocean??=createOcean();camera.position.copy(oceanPose?.p||new THREE.Vector3(0,1.7,0));yaw=oceanPose?.yaw||0;}
@@ -438,7 +454,7 @@ function worldTarget(includePlay=true){
  }
  if(currentWorld==='planet'){
    const crystal=planet.crystals.pick(vrRay);
-   if(crystal)consider(crystal,crystal.action);
+   if(crystal&&(!best||crystal.distance<best.distance))best={distance:crystal.distance,action:crystal.action,crystal:true};
  }
  consider(treasure.selectRay(vrRay,true),()=>treasure.selectRay(vrRay));
  if(currentWorld==='forest'&&garden){
@@ -496,7 +512,13 @@ for(let i=0;i<2;i++){
    if(vrProjects.active){vrProjects.select(vrRay);return;}
    worldTarget(false)?.action?.();
  });
- c.addEventListener('squeezestart',()=>{c.userData.cancelJump=teleport.active;if(teleport.active)teleport.cancel();});
+ c.addEventListener('squeezestart',()=>{
+ c.userData.cancelJump=teleport.active
+ if(teleport.active){teleport.cancel();return}
+ if(vrProjects.active||!renderer.xr.isPresenting)return
+ aimController(c);play.grip(c,vrRay,worldTarget(false))
+ })
+ c.addEventListener('squeezeend',()=>play.ungrip(c));
  c.addEventListener('squeeze',()=>{if(c.userData.cancelJump){c.userData.cancelJump=false;return;}if(!renderer.xr.isPresenting)return;if(vrProjects.active){vrProjects.close();return;}});}
 function vrFrame(dt,xrFrame){
  if(currentWorld==='forest'&&!vrProjects.active&&!teleport.active)visits.update(dt,scene,controllers,garden?.butterflies);
@@ -512,7 +534,7 @@ const axis=axes?.[axes.length>=4?3:1];
 const area=currentWorld==='forest'?null:currentWorld==='ocean'?ocean:planet;
 const terrainHeight=area?area.floor:groundAt;
 const walkable=area?area.canMove:canMove;
-if(teleport.frame(left,axis,activeScene(),rig,pose,terrainHeight,walkable)){
+if(!dive.active&&teleport.frame(left,axis,activeScene(),rig,pose,terrainHeight,walkable)){
  for(const c of controllers)c.userData.popupBeam.visible=c.userData.popupDot.visible=false;
  camera.position.copy(rig.position);camera.position.y+=1.7;
  renderer.render(activeScene(),vrCamera);return;
@@ -527,8 +549,14 @@ dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),rig.rotation.y);
 const right=new THREE.Vector3(-dir.z,0,dir.x);
 const delta=dir.clone().multiplyScalar(-z).addScaledVector(right,x);
 if(delta.lengthSq()>1)delta.normalize();
-delta.multiplyScalar(dt*2.5);
-const move=currentWorld==='forest'?canMove:currentWorld==='ocean'?ocean.canMove:planet.canMove;const floor=currentWorld==='forest'?groundAt:currentWorld==='ocean'?ocean.floor:planet.floor;if(move(rig.position.x+delta.x,rig.position.z)){rig.position.x+=delta.x;camera.position.x=rig.position.x;}if(move(rig.position.x,rig.position.z+delta.z)){rig.position.z+=delta.z;camera.position.z=rig.position.z;}const y=floor(rig.position.x,rig.position.z);if(y!=null)rig.position.y=y;camera.position.copy(rig.position);camera.position.y+=1.7;camera.rotation.set(0,yaw,0);if(currentWorld==='forest'){garden?.update(dt);projectSigns?.update();}updatePointers();renderer.render(activeScene(),vrCamera);}
+delta.multiplyScalar(dt*(dive.active?1.75:2.5));
+ if(dive.active){
+ const exit=left?.userData.source?.gamepad?.buttons?.[4]?.pressed
+ if(exit&&!dive.exitHeld)dive.exit()
+ dive.exitHeld=exit
+ if(dive.active)dive.swim(rig.position,Math.abs(axis)>.22?-axis:0,dt,0)
+ }
+const move=currentWorld==='forest'?canMove:currentWorld==='ocean'?ocean.canMove:planet.canMove;const floor=currentWorld==='forest'?groundAt:currentWorld==='ocean'?ocean.floor:planet.floor;if(move(rig.position.x+delta.x,rig.position.z)){rig.position.x+=delta.x;camera.position.x=rig.position.x;}if(move(rig.position.x,rig.position.z+delta.z)){rig.position.z+=delta.z;camera.position.z=rig.position.z;}const y=floor(rig.position.x,rig.position.z);if(y!=null)rig.position.y=dive.active?Math.max(y,rig.position.y):y;camera.position.copy(rig.position);camera.position.y+=1.7;camera.rotation.set(0,yaw,0);if(currentWorld==='forest'){garden?.update(dt);projectSigns?.update();}updatePointers();renderer.render(activeScene(),vrCamera);}
 loadEditedWorld();
 
 const instructionBoards=new Map(),navigationHubs=new Map();
@@ -588,78 +616,26 @@ function frame(now,xrFrame){
  const dt=Math.min((now-last)/1000,.04);last=now; if(ready&&(currentWorld!=='forest'||projectSigns)){try{ensureGateways();for(const g of gateways.get(currentWorld)||[]){const pulse=1+.045*Math.sin(now*.004);g.userData.ring.scale.set(pulse,1.48*pulse,1);}}catch(error){gatewayFailures.add(currentWorld);gateways.delete(currentWorld);console.error("Portal animation:",error);}}
  if(ready){try{ensureInstructionBoard();}catch(e){console.error('Instruction board:',e);}}
  if(!document.hidden&&currentWorld==='ocean')ocean.update(dt,camera);if(!document.hidden&&currentWorld==='planet')planet?.update(dt,camera);play.update(dt);treasure.update(dt);updateMarkerMenu();const nearbyRock=currentWorld!=='forest'&&document.body.classList.contains("is-exploring")?(currentWorld==='planet'?planet:ocean)?.nearby(camera):null;rockButton.hidden=!nearbyRock;if(nearbyRock)rockButton.textContent="View "+nearbyRock.title+" · F";
- if(!document.hidden&&currentWorld==='forest'){if(mixer)mixer.update(dt);if(ready){updateAnimals(dt);visitors?.update(dt)}}
+ if(!document.hidden&&currentWorld==='forest'){if(mixer)mixer.update(dt);if(ready){updateAnimals(dt);visitors?.update(dt,document.body.classList.contains('is-exploring')&&!vrProjects.active&&!document.querySelector('dialog[open]'))}}
  for(const [key,expiry]of keyExpiry)if(now>expiry){keys.delete(key);keyExpiry.delete(key);}
  if(renderer.xr.isPresenting){vrFrame(dt,xrFrame);return;}
  if(blocked()){stopMovement();renderer.render(currentWorld==='ocean'?ocean.scene:currentWorld==='planet'?planet.scene:scene,camera);return;}
- if(ready&&active&&keys.size>0){
+ if(dive.active)dive.swim(camera.position,dive.vertical+Number(dive.keys.has('Space'))-Number(dive.keys.has('ShiftLeft')||dive.keys.has('ShiftRight')),dt,1.7)
+ if(ready&&active&&(keys.size>0||dive.strafe)){
   let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
-  let side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+  let side=dive.strafe+Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   yaw+=(Number(keys.has('KeyQ')||keys.has('ArrowLeft'))-Number(keys.has('KeyE')||keys.has('ArrowRight')))*dt*1.5;
   const len=Math.hypot(forward,side)||1;forward/=len;side/=len;
-  const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*dt*4,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*dt*4;
+  const speed=dive.active?2.25:4
+ const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*dt*speed,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*dt*speed;
   const canMoveFn=currentWorld==='ocean'?ocean.canMove:currentWorld==='planet'?planet.canMove:canMove;
   if(canMoveFn(camera.position.x+dx,camera.position.z))camera.position.x+=dx;
   if(canMoveFn(camera.position.x,camera.position.z+dz))camera.position.z+=dz;
-  const activeFloor=currentWorld==='ocean'?ocean.floor(camera.position.x,camera.position.z):currentWorld==='planet'?planet.floor(camera.position.x,camera.position.z):groundAt(camera.position.x,camera.position.z);if(activeFloor!==null)camera.position.y+=(activeFloor+1.7-camera.position.y)*Math.min(dt*12,1);
+  const activeFloor=currentWorld==='ocean'?ocean.floor(camera.position.x,camera.position.z):currentWorld==='planet'?planet.floor(camera.position.x,camera.position.z):groundAt(camera.position.x,camera.position.z);if(dive.active)camera.position.y=Math.max(camera.position.y,activeFloor+1.7);else if(activeFloor!==null)camera.position.y+=(activeFloor+1.7-camera.position.y)*Math.min(dt*12,1);
  }
  camera.rotation.set(pitch,yaw,0,'YXZ');scene.updateMatrixWorld(true);if(currentWorld==='forest'&&garden&&!document.hidden)garden.update(dt);if(currentWorld==='forest'&&projectSigns)projectSigns.update();renderer.render(currentWorld==='ocean'?ocean.scene:currentWorld==='planet'?planet.scene:scene,camera);
 }
 renderer.setAnimationLoop(frame);
-{
- const nav=document.createElement('div')
- nav.style.cssText='position:fixed;top:22%;left:10px;z-index:2147483600;display:grid;gap:5px;font:700 13px Arial;color:white;background:#102942ec;padding:8px;border-radius:13px;pointer-events:auto;max-width:156px'
- const title=document.createElement('button'),list=document.createElement('div'),note=document.createElement('span')
- list.style.cssText='display:grid;gap:5px';note.style.cssText='max-width:138px;font:12px Arial;line-height:1.3'
- title.textContent='V3 TEST  −'
- title.style.cssText='background:#ffb554;border:0;border-radius:8px;cursor:pointer;padding:8px;color:#182b43;font-weight:bold'
- nav.append(title,list);document.body.append(nav);nav.id='playtestNav'
- title.onclick=()=>{const hide=list.style.display!=='none';list.style.display=hide?'none':'grid';title.textContent=hide?'V3 TEST  +':'V3 TEST  −'}
- new MutationObserver(()=>{if(nav.inert)nav.inert=false;nav.classList.remove('portfolio-fade-layer')}).observe(nav,{attributes:true,attributeFilter:['inert']})
- const wait=()=>new Promise(resolve=>setTimeout(resolve,80))
- let choice=0
- async function jump(id){
- const token=++choice;note.textContent='Loading…'
- try{
- for(let n=0;window.forestLoad.value!==100;n++){if(n>550||window.forestLoad.value<0)throw Error('Forest failed to load');await wait()}
- if(!document.body.classList.contains('is-exploring'))document.getElementById('exploreToggle').click()
- if(token!==choice)return
- const dest=id==='bubbles'?'planet':id==='ocean'?'ocean':'forest'
- if(currentWorld!==dest)switcher.querySelector('[data-world="'+dest+'"]').click()
- stopMovement()
- let look,spot
- for(let n=0;n<350;n++){
- if(token!==choice||currentWorld!==dest)return
- const w=play.fx(dest),vec=(x,y,z)=>new THREE.Vector3(x,y,z)
- if(w){
- const targets=w.targets.filter(t=>t.o.name==='target')
- if(id==='walkers'&&visitors?.walkers.length===2){
- const [a,b]=visitors.walkers.map(v=>v.actor.position)
- look=a.clone().lerp(b,.5);look.y+=.96;spot=vec(9,0,2.7);note.textContent='Both walkers loaded'
- }else if(id==='range'&&targets.length===10){
- spot=vec(36,0,2);look=vec(36,1.8,-12);note.textContent='10 targets loaded'
- }else if(id==='fireworks'||id==='bubbles'){
- const station=w.scene.getObjectByName(id==='fireworks'?'Sky Festival':'Orbit Bubble Club')
- if(station){look=station.position.clone();look.y+=1.03;spot=station.localToWorld(vec(0,0,3.15));note.textContent=station.name}
- }else if(id==='ocean'){
- const pearl=w.targets.find(t=>t.o.name==='pearl'&&t.o.visible)
- if(pearl){look=pearl.o.position.clone();spot=look.clone();spot.z+=2.2;note.textContent='Ocean pearl'}
- }
- if(spot){spot.y=w.floor(spot.x,spot.z)+1.7;camera.position.copy(spot)
- yaw=Math.atan2(spot.x-look.x,spot.z-look.z);pitch=Math.atan2(look.y-spot.y,Math.hypot(spot.x-look.x,spot.z-look.z));camera.rotation.set(pitch,yaw,0,'YXZ');if(renderer.xr.isPresenting)syncRig();return}
- }
- await wait()
- }
- throw Error('Location unavailable. Try another stop.')
- }catch(e){note.textContent=e.message}
- }
- for(const [id,label] of Object.entries({walkers:'Characters',range:'Archery',fireworks:'Fireworks',bubbles:'Alien bubbles',ocean:'Ocean'})){
- const b=document.createElement('button');b.textContent=label;b.style.cssText='padding:8px 12px;background:#e7f7ff;border-radius:7px;border:0;color:#12314d;font-weight:700;cursor:pointer';b.onclick=()=>jump(id);list.append(b)
- }
- list.append(note)
- if(new URLSearchParams(location.search).has('preview'))jump('walkers')
-}
-
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 }catch(error){console.error(error);window.forestLoad.set(-1,'3D graphics are unavailable. Try a WebGL-enabled browser.');host.hidden=true;status.textContent='3D background is unavailable on this device.';}
 

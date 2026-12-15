@@ -1,14 +1,17 @@
 import * as T from './vendor/three.module.js'
-import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=503'
-import {festival,range,bubbles,finds} from './activities.js?v=503'
-const enabled={festival:true,range:true,bubbles:true,finds:true}
-export function createPlay({renderer,camera,world,blocked,protectedHit}){
+import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=4'
+import {range,bubbles,finds} from './activities.js?v=4'
+import {festival} from './fireworks.js?v=4'
+import {equipment} from './equipment.js?v=4'
+import {scuba} from './scuba.js?v=4'
+const enabled={scuba:true,festival:true,range:true,bubbles:true,finds:true}
+export function createPlay({renderer,camera,world,blocked,protectedHit,trace,turn,crystalHit,dive}){
  const worlds={},canvas=renderer.domElement,ray=new T.Raycaster(),hands=new Map(),cursor=new T.Vector2()
  const eye=()=>renderer.xr.isPresenting?renderer.xr.getCamera():camera
- let active,mouse,consume=false
+ const kit=equipment(renderer,camera,turn);let active,mouse,consume=false
  function enter(id,scene,floor,clear,origin,aliens,avoid){
  if(worlds[id])return
- const w=worlds[id]={id,scene,floor,aliens,clear,avoid,eye,targets:[],updates:[],stops:[],spots:[],...effects(scene,eye,id)}
+ const w=worlds[id]={id,scene,floor,aliens,clear,avoid,eye,kit,trace,crystalHit,dive,renderer,targets:[],updates:[],stops:[],spots:[],...effects(scene,eye,id)}
  w.on=(o,start,range=5,radius=0)=>{w.targets.push({o,start,range,radius});return o}
  w.tick=fn=>w.updates.push(fn)
  w.stop=fn=>w.stops.push(fn)
@@ -28,7 +31,10 @@ export function createPlay({renderer,camera,world,blocked,protectedHit}){
  if(site)w.spots.push({x:p.x,z:p.z,size:4});if(!p)throw Error('No clearance for '+title)
  const g=add(scene,new T.Group(),...p.toArray());g.rotation.y=Math.atan2(origin.x-p.x,origin.z-p.z)
  g.scale.setScalar(.81)
- model(g,tech?'dock':'table');g.label=board(g,0,1.83,-.34,2.76,.85).write(title,...lines)
+ g.table=model(g,tech?'dock':'table')
+ g.table.userData.returnHere=true
+ w.on(g.table,c=>{if(c||!kit.current)return false;kit.put()},4)
+ g.label=board(g,0,1.97,-.38,3.15,1.13).write(title,...lines)
  g.name=title;return g
  }
  w.carry=(o,c,drop,offset=.19)=>{
@@ -43,14 +49,14 @@ export function createPlay({renderer,camera,world,blocked,protectedHit}){
  const fall=dt=>{o.position.y=Math.max(bottom,o.position.y-(speed+=9.8*dt)*dt);if((age+=dt)>1.1){reset();w.updates.splice(w.updates.indexOf(fall),1)}};w.tick(fall)
  }}
  }
- const systems=id==='forest'?[festival,range]:id==='planet'?[bubbles]:[]
+ const systems=id==='forest'?[festival,range]:id==='planet'?[bubbles]:[scuba]
  ;(async()=>{for(const fn of [...systems,finds])if(enabled[fn.name])try{await fn(w,origin)}catch(err){console.error(fn.name,err)}})()
  }
  function hit(r){
  if(!active)return
  let best
  for(const t of active.targets){
- const {o,range,radius}=t;if(!o.visible||o.userData.busy)continue
+ const {o,range,radius}=t;if(o.userData.returnHere&&kit.current?.table!==o)continue;if(!o.visible||o.userData.busy)continue
  const p=pos(o);if(p.distanceTo(r.ray.origin)>range)continue
  if(!renderer.xr.isPresenting&&t.o.name==='target'&&active.line&&active.line.distanceTo(r.ray.origin)>8)continue
  const h=radius?r.ray.intersectSphere(new T.Sphere(p,radius),V()):null
@@ -73,12 +79,22 @@ export function createPlay({renderer,camera,world,blocked,protectedHit}){
  const result=h.start(c,r)
  if(result===false)return false
  pulse(c);active.sound(pos(h.o),'grab')
- if(result){hands.set(c,result);result.move?.(r)}
+ if(result&&typeof result==='object'){hands.set(c,result);result.move?.(r)}
  return true
  }
+ function grip(c,r,other){
+ if(!active||hands.has(c))return false
+ const hand=c.userData.perch
+ const near=hand?.visible&&active.targets.find(t=>t.o.userData.rocket&&t.o.visible&&pos(t.o).distanceTo(pos(hand))<.23)
+ const h=near||hit(r)
+ if(!h?.o.userData.rocket||(!near&&other&&other.distance<h.distance))return false
+ return press(h,c,r.ray)
+ }
+ function ungrip(c){const a=hands.get(c);if(a?.grip){a.cancel();hands.delete(c)}}
  function down(c,r,other){
  const held=hands.get(c)
- if(held?.fire&&other){hands.delete(c);held.cancel();return false}
+ if(held?.grip){if(held.fire(r.ray)!==false){hands.delete(c);pulse(c)}return true}
+ if(held?.fire&&other&&!other.crystal){hands.delete(c);held.cancel();return false}
  if(held?.fire){held.fire(r.ray);pulse(c);return true}
  const hand=c?.userData.perch
  const close=hand?.visible&&active?.targets.find(t=>t.o.visible&&!t.o.userData.busy&&t.radius>0&&pos(t.o).distanceTo(pos(hand))<Math.min(.25,t.radius+.07))
@@ -90,11 +106,11 @@ export function createPlay({renderer,camera,world,blocked,protectedHit}){
  }
  function release(c,r){
  const a=hands.get(c);if(!a)return
- if(a.fire&&!a.ready){a.ready=true;return}
+ if(a.grip)return; if(a.fire&&!a.ready){a.ready=true;return}
  if(a.fire&&!a.done)return
  hands.delete(c);a.release?.(r)
  }
- function reset(){for(const a of hands.values())a.cancel?.();hands.clear();active?.stops.forEach(f=>f());clearHover();mouse=null}
+ function reset(){kit.put(true);for(const a of hands.values())a.cancel?.();hands.clear();active?.stops.forEach(f=>f());clearHover();mouse=null}
  function aim(e){
  const b=canvas.getBoundingClientRect();cursor.set((e.clientX-b.left)*2/b.width-1,1-(e.clientY-b.top)*2/b.height);ray.setFromCamera(cursor,camera)
  }
@@ -102,7 +118,8 @@ export function createPlay({renderer,camera,world,blocked,protectedHit}){
  window.addEventListener('pointerdown',e=>{
  consume=false;if(!usable(e)||e.button!==0)return
  aim(e);mouse=e;const h=hit(ray),d=protectedHit(ray)
- if(h&&h.distance<d)consume=press(h,null,ray.ray)
+ if(kit.intercept(e,ray,h))consume=true
+ else if(h&&h.distance<d)consume=press(h,null,ray.ray)
  else if(d===Infinity)consume=!!active.free?.(null,ray.ray,hands)
  if(consume){canvas.setPointerCapture(e.pointerId);e.stopImmediatePropagation()}
  },true)
@@ -116,14 +133,15 @@ export function createPlay({renderer,camera,world,blocked,protectedHit}){
  const w=blocked()?null:worlds[world()]
  if(w!==active){reset();active=w}
  if(!w)return
- clearHover()
+ clearHover();kit.update(dt)
  if(mouse&&!renderer.xr.isPresenting){aim(mouse);hover(hit(ray))}
  for(const [c,a] of hands){
- if(c&&!c.userData.connected){a.cancel?.();hands.delete(c);continue}
+ if(c&&(!c.userData.connected||(a.home&&a.home.distanceTo(pos(c))>12))){a.cancel?.();hands.delete(c);continue}
  a.move?.(c?new T.Ray(pos(c),V(0,0,-1).transformDirection(c.matrixWorld)):ray.ray,dt)
  }
  for(const f of [...w.updates])f(dt)
  w.step(dt)
  }
- return {enter,hit,hover,down,release,update,reset,fx:id=>worlds[id]}
+ return {enter,hit,hover,down,grip,ungrip,release,update,reset,fx:id=>worlds[id]}
 }
+

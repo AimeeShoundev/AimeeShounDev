@@ -37,7 +37,7 @@ export function effects(scene,eye,id){
  const n=480,mesh=new T.InstancedMesh(new T.OctahedronGeometry(),new T.MeshBasicMaterial(),n),dummy=new T.Object3D()
  scene.add(mesh);mesh.frustumCulled=false;mesh.count=0
  const particles=Array.from({length:n},()=>({p:V(),v:V(),life:0,c:new T.Color()}))
- let cursor=0
+ const fade=new T.Color(),dark=new T.Color(0x10142e);let cursor=0
  function spark(p,c,v,size=.05,time=.8,g=2){
  const q=particles[cursor++%n];q.p.copy(p);q.v.copy(v);q.c.set(c);q.life=q.max=time;q.size=size;q.g=g
  }
@@ -48,7 +48,7 @@ export function effects(scene,eye,id){
  let i=0
  for(const q of particles)if(q.life>0&&(q.life-=dt)>0){
  q.v.y-=q.g*dt;q.p.addScaledVector(q.v,dt);dummy.position.copy(q.p);dummy.scale.setScalar(q.size*Math.sqrt(q.life/q.max));dummy.rotation.set(q.life*4,q.life*3,0);dummy.updateMatrix()
- mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i++,q.c)
+ mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i++,fade.copy(q.c).lerp(scene.fog?.color||dark,1-Math.min(1,q.life*3.5)))
  }
  mesh.count=i;if(i){mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true}
  }
@@ -60,15 +60,15 @@ export function effects(scene,eye,id){
  const diff=p.clone().sub(pos(eye())),dist=diff.length(),pan=ctx.createStereoPanner()
  pan.pan.value=diff.normalize().dot(V(1,0,0).applyQuaternion(eye().getWorldQuaternion(new T.Quaternion())))
  pan.connect(ctx.destination)
- const notes={pick:[740,1110],unlock:[392,587,784],win:[523,659,784,1047],wood:[186,112],pop:[350],pluck:[240,270],grab:[600],launch:[160],boom:[94,61],creak:[117,105,114,98],puff:[150,90],twinkle:[1320,1568,1976]}[type]
+ const notes={travel:[890],glass:[1010,1480,1975],pick:[740,1110],unlock:[392,587,784],win:[523,659,784,1047],wood:[186,112],pop:[350],pluck:[240,270],grab:[600],launch:[160],boom:[94,61],creak:[117,105,114,98],puff:[150,90],twinkle:[1320,1568,1976]}[type]
  const world=id==='planet'?1.22:id==='ocean'?.75:1
  notes.forEach((freq,i)=>{
- const start=t+i*.075,len=type==='wood'?.108:type==='boom'?.66:type==='launch'?.73:type==='pick'||type==='win'?.34:.16
+ const start=t+i*.075,len=type==='travel'?.39:type==='wood'?.108:type==='boom'?.66:type==='launch'?.73:type==='pick'||type==='win'?.34:.16
  const osc=ctx.createOscillator(),gain=ctx.createGain()
  osc.type=['creak','boom','puff'].includes(type)?'sawtooth':id==='planet'?'triangle':'sine'
- osc.frequency.setValueAtTime(freq*world*pitch,start);osc.frequency.exponentialRampToValueAtTime(freq*world*pitch*(type==='launch'?6:type==='pop'?3:['wood','boom','puff','creak'].includes(type)?.4:id==='ocean'?1.3:1),start+len)
- gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,.25*level/(1+dist*.16)),start+.012);gain.gain.exponentialRampToValueAtTime(.0001,start+len)
- osc.connect(gain).connect(pan);osc.start(start);osc.stop(start+len+.01)
+ osc.frequency.setValueAtTime(freq*world*pitch,start);osc.frequency.exponentialRampToValueAtTime(freq*world*pitch*(type==='travel'?1.32:type==='launch'?6:type==='pop'?3:['wood','boom','puff','creak'].includes(type)?.4:id==='ocean'?1.3:1),start+len)
+ gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,(type==='travel'?.075:.25)*level/(1+dist*.16)),start+.012);gain.gain.exponentialRampToValueAtTime(.0001,start+len)
+ osc.connect(gain).connect(pan);osc.onended=()=>{osc.disconnect();gain.disconnect();if(i===notes.length-1)pan.disconnect()};osc.start(start);osc.stop(start+len+.01)
  })
  }
  return {spark,burst,step,sound}
