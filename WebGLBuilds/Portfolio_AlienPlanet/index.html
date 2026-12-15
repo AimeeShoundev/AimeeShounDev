@@ -20,9 +20,9 @@
 
   <link rel="stylesheet" href="./world.css?v=planet-v2">
 <link rel="stylesheet" href="./explore-mode.css?v=large-return-1">
-<link rel="stylesheet" href="./discovery.css"><script src="./discovery.js?v=27" defer></script><script src="./explore-mode.js?v=discovery-1" defer></script>
+<link rel="stylesheet" href="./discovery.css"><script src="./discovery.js?v=27" defer></script><script src="./explore-mode.js?v=mobile16" defer></script>
 <link rel="stylesheet" href="./world-music.css?v=1"><script src="./world-music.js?v=25" defer></script>
-<script type="module" src="./world.js?v=rounded13"></script>
+<script type="module" src="./world.js?v=mobile16"></script>
 <link rel="stylesheet" href="./rolodex.css?v=modern-1"><script src="./rolodex.js?v=modern-1" defer></script><style id="cute-wander-controls">
 /* Compact garden controls and a visible orange resume button. */
 #worldControls{max-width:760px!important;width:calc(100% - 28px)!important;left:0!important;right:0!important;bottom:12px!important;display:flex!important;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px!important;border-radius:24px!important;background:#f5fbf2!important;border:1px solid #b8cdb4!important;color:#2e4c3b!important;box-shadow:0 5px 24px #183b252b!important;text-align:left!important}
@@ -34,10 +34,102 @@
 .site-header .rd-top-resume:hover{background:#df6024!important}.site-header .rd-top-resume:focus-visible{outline:3px solid #2677b6;outline-offset:3px}.site-header .brand{margin-right:auto}
 #worldControls .world-touch{width:100%;justify-content:center;border-top:1px solid #d5e3d0;padding-top:9px;margin-top:0}#worldControls .world-touch button{background:#fff;border:1px solid #bbcfb5;border-radius:9px;color:#36563e;font-size:11px}
 @media(max-width:650px){#worldControls{justify-content:center;gap:9px!important;padding:10px 12px!important;border-radius:20px!important;bottom:8px!important}.wander-title{gap:8px;flex:1 1 180px}.wander-keys{gap:12px;flex:0 1 auto}.wander-icon{width:34px;height:34px;border-radius:12px}#worldControls .wander-title strong{font-size:12px!important}#worldControls #worldStatus{font-size:10px!important}#worldControls kbd{min-width:20px;height:22px;font-size:10px}.site-header .rd-top-resume{font-size:11px;min-height:34px;padding:7px 11px;border-radius:9px}.site-header{gap:9px!important}.rd-brand-name{font-size:12px}.rd-monogram{font-size:21px}.wander-keys b{font-size:9px}}
-</style><link rel="stylesheet" href="./mobile-explore.css?v=large-return-1"><style>.treasure-hud,.treasure-toast{display:none;position:fixed;z-index:35;background:#18382de8;color:#ffe3a0;border:1px solid #d8b972;border-radius:12px;padding:8px 13px;font:700 14px Lato,sans-serif;pointer-events:none}.is-exploring .treasure-hud{display:block;right:12px;bottom:100px}.is-exploring .treasure-toast.show{display:block;left:50%;top:45%;transform:translate(-50%,-50%);text-align:center}@media(max-width:760px){.is-exploring .treasure-hud{bottom:155px;font-size:11px;padding:5px 8px}}</style><style>#enterVR[hidden]{display:none!important}#enterVR{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:#f37535;color:white;border:1px solid #e96b2e;border-radius:12px;padding:12px 20px;font:700 16px Arial,sans-serif;cursor:pointer}#enterVR:disabled{opacity:.65}body.is-exploring #enterVR:not([hidden]){position:fixed;top:12px;right:16px;z-index:10000}</style><link rel="stylesheet" href="./sign-popup.css?v=2"></head>
+</style><script id="mobile-layout">(() => {
+ const phone=matchMedia('(max-width:760px), (max-width:1100px) and (any-pointer:coarse), (max-width:1000px) and (max-height:500px)');
+ const mobile=()=>phone.matches || (/iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) && !/Quest|Oculus/i.test(navigator.userAgent));
+ const root=document.documentElement;
+ root.classList.toggle('phone-layout',mobile());
+ document.addEventListener('DOMContentLoaded',()=>{
+   const panel=document.getElementById('worldControls');
+   const pad=panel.querySelector('.world-touch');
+   const world=document.getElementById('portfolioWorld');
+   const anchor=document.createComment('desktop controls');
+   panel.before(anchor);
+   pad.addEventListener('click',event=>event.stopPropagation());
+   function sync(){
+     const small=mobile();
+     root.classList.toggle('phone-layout',small);
+     if(small && panel.isConnected){
+       world.append(pad);
+       panel.remove();
+     }else if(!small && !panel.isConnected){
+       panel.append(pad);
+       anchor.after(panel);
+     }
+   }
+   sync();
+   phone.addEventListener('change',sync);
+   window.addEventListener('pageshow',sync);
+ });
+})();
+</script>
+<style id="phone-controls">
+/* Phone-only HUD. Keep desktop and portfolio cards unchanged. */
+@media (max-width:760px), (max-width:1100px) and (any-pointer:coarse), (max-width:1000px) and (max-height:500px) {
+ body.is-exploring #discoveryHUD { top:calc(max(8px,env(safe-area-inset-top)) + 60px); }
+ html.phone-layout body #worldControls { display:none !important; }
+ body:not(.is-exploring) #exploreToggle[aria-pressed="false"] {
+   position:fixed; top:auto; bottom:calc(16px + env(safe-area-inset-bottom,0px));
+   left:50%; transform:translateX(-50%); justify-content:center;
+   min-height:56px; min-width:214px; padding:12px 24px;
+   font:800 19px/1.2 Lato,Arial,sans-serif; white-space:nowrap;
+   background:linear-gradient(#ffad54,#ff862e); color:#192c38;
+   border:3px solid white; border-radius:40px;
+   box-shadow:0 3px 0 #ac4517,0 6px 20px #10263666;
+   touch-action:manipulation;
+ }
+ body:not(.is-exploring) #exploreToggle::before {
+   content:""; width:24px;height:24px; flex:none;
+   background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.5' fill='none' stroke='%23192c38' stroke-width='2'/%3E%3Cpath d='M18 6l-4 8-8 4 4-8z' fill='%23192c38'/%3E%3Ccircle cx='12' cy='12' r='1.4' fill='white'/%3E%3C/svg%3E");
+ }
+ body:not(.is-exploring) #exploreToggle:active { background:#ffbf72; }
+ body.is-exploring #portfolioWorld .world-touch {
+   position:fixed; left:calc(16px + env(safe-area-inset-left,0px)); bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:100;
+   --pad-size:clamp(48px,13vw,56px);display: grid !important; grid-template-columns: repeat(3, var(--pad-size)); grid-template-rows: repeat(2, var(--pad-size));
+   width: auto !important; gap: 7px; padding: 0 !important; margin: 0 !important; border: 0 !important;
+   pointer-events: none;
+ }
+ body.is-exploring #portfolioWorld .world-touch button {
+   min-width: var(--pad-size); min-height: var(--pad-size); width: var(--pad-size); height: var(--pad-size); padding: 0;
+   display:flex; justify-content:center; align-items:center; box-sizing:border-box; margin:0;
+   border: 3px solid white; border-radius: 15px; background:#bde8ff; color:#214965;
+   box-shadow:0 2px 0 #6499b5,0 3px 9px #142c4240; -webkit-tap-highlight-color:transparent;
+   font-size: 0; line-height: 1; pointer-events: auto; touch-action: none; user-select: none;
+ }
+ body.is-exploring #portfolioWorld .world-touch button::after { font: 400 34px/1 Arial,sans-serif; transform:translateY(-2px); }
+ body.is-exploring #portfolioWorld .world-touch button:active { background:#77cdf9;transform:translateY(2px);box-shadow:inset 0 2px 4px #17416540; }
+ body.is-exploring #portfolioWorld [data-world-key="KeyW"] { grid-area: 1/2; }
+ body.is-exploring #portfolioWorld [data-world-key="KeyS"] { grid-area: 2/2; }
+ body.is-exploring #portfolioWorld [data-world-key="KeyQ"] { grid-area: 2/1; }
+ body.is-exploring #portfolioWorld [data-world-key="KeyE"] { grid-area: 2/3; }
+ body.is-exploring #portfolioWorld [data-world-key="KeyA"], body.is-exploring #portfolioWorld [data-world-key="KeyD"] { display: none !important; }
+ body.is-exploring #portfolioWorld [data-world-key="KeyW"]::after { content: '↑'; }
+ body.is-exploring #portfolioWorld [data-world-key="KeyS"]::after { content: '↓'; }
+ body.is-exploring #portfolioWorld [data-world-key="KeyQ"]::after { content: '←'; }
+ body.is-exploring #portfolioWorld [data-world-key="KeyE"]::after { content: '→'; }
+ body.is-exploring #exploreToggle { top: max(8px, env(safe-area-inset-top)); min-height: 40px; padding: 8px 14px; font-size: 12px; }
+ body.is-exploring #exploreToggle span { display: none; }
+ body.is-exploring.ocean-active #worldControls { background: transparent !important; border: 0 !important; }
+ body.is-exploring #portfolioWorld canvas { touch-action: none; }
+}
+
+@media (max-width:760px), (max-width:1100px) and (any-pointer:coarse), (max-width:1000px) and (max-height:500px) {
+ body.is-exploring #exploreToggle { min-height:52px; padding:10px 22px; font-size:17px; max-width:calc(100vw - 20px); }
+}
+
+@media (max-height:550px) and (pointer:coarse) and (max-width:1000px) and (min-width:560px){
+ body.is-exploring #portfolioWorld {--pad-size:46px;}
+ body.is-exploring #discoveryHUD {top:max(8px,env(safe-area-inset-top));left:auto;right:max(8px,env(safe-area-inset-right));transform:none;width:min(220px,33vw);}
+ body.is-exploring #exploreToggle {left:31%;}
+}
+
+html.phone-layout body #worldControls {display:none!important}
+#portfolioWorld > .world-touch {display:none}
+html.phone-layout body:not(.is-exploring) #exploreToggle::after {content:"›";font-size:25px;line-height:1}
+</style><style>.treasure-hud,.treasure-toast{display:none;position:fixed;z-index:35;background:#18382de8;color:#ffe3a0;border:1px solid #d8b972;border-radius:12px;padding:8px 13px;font:700 14px Lato,sans-serif;pointer-events:none}.is-exploring .treasure-hud{display:block;right:12px;bottom:100px}.is-exploring .treasure-toast.show{display:block;left:50%;top:45%;transform:translate(-50%,-50%);text-align:center}@media(max-width:760px){.is-exploring .treasure-hud{bottom:155px;font-size:11px;padding:5px 8px}}</style><style>#enterVR[hidden]{display:none!important}#enterVR{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:#f37535;color:white;border:1px solid #e96b2e;border-radius:12px;padding:12px 20px;font:700 16px Arial,sans-serif;cursor:pointer}#enterVR:disabled{opacity:.65}body.is-exploring #enterVR:not([hidden]){position:fixed;top:12px;right:16px;z-index:10000}</style><link rel="stylesheet" href="./sign-popup.css?v=2"></head>
 
 <body>
-<div id="portfolioWorld" aria-hidden="true"></div><aside id="worldControls" aria-label="Walk around the background world"><div class="wander-title"><span class="wander-icon" aria-hidden="true"><svg width="23" height="23" viewbox="0 0 24 24" fill="none"><path d="M5 19C5 10 11 4 20 4c0 9-5 15-13 15" fill="#9dcc9b"></path><path d="M5 21 16 10" stroke="#37684c" stroke-width="2" stroke-linecap="round"></path></svg></span><span><strong>Take a little wander</strong><span id="worldStatus" role="status">Hold a key to wander. Release to stop.</span></span></div><div class="wander-keys" aria-label="Movement controls"><span><span class="key-pair"><kbd>W</kbd><kbd>S</kbd><small>or</small><kbd>↑</kbd><kbd>↓</kbd></span><b>Walk</b></span><span><span class="key-pair"><kbd>←</kbd><kbd>→</kbd></span><b>Turn</b></span><span><span class="key-pair"><kbd>A</kbd><kbd>D</kbd></span><b>Sidestep</b></span></div><div class="world-touch"><button data-world-key="KeyW">Forward</button><button data-world-key="KeyA">Left</button><button data-world-key="KeyS">Back</button><button data-world-key="KeyD">Right</button><button data-world-key="KeyQ">Turn left</button><button data-world-key="KeyE">Turn right</button></div></aside>
+<div id="portfolioWorld" aria-hidden="true"></div><aside id="worldControls" aria-label="Walk around the background world"><div class="wander-title"><span class="wander-icon" aria-hidden="true"><svg width="23" height="23" viewbox="0 0 24 24" fill="none"><path d="M5 19C5 10 11 4 20 4c0 9-5 15-13 15" fill="#9dcc9b"></path><path d="M5 21 16 10" stroke="#37684c" stroke-width="2" stroke-linecap="round"></path></svg></span><span><strong>Take a little wander</strong><span id="worldStatus" role="status">Hold a key to wander. Release to stop.</span></span></div><div class="wander-keys" aria-label="Movement controls"><span><span class="key-pair"><kbd>W</kbd><kbd>S</kbd><small>or</small><kbd>↑</kbd><kbd>↓</kbd></span><b>Walk</b></span><span><span class="key-pair"><kbd>←</kbd><kbd>→</kbd></span><b>Turn</b></span><span><span class="key-pair"><kbd>A</kbd><kbd>D</kbd></span><b>Sidestep</b></span></div><div class="world-touch"><button aria-label="Move forward" data-world-key="KeyW">Forward</button><button data-world-key="KeyA">Left</button><button aria-label="Move backward" data-world-key="KeyS">Back</button><button data-world-key="KeyD">Right</button><button aria-label="Turn left" data-world-key="KeyQ">Turn left</button><button aria-label="Turn right" data-world-key="KeyE">Turn right</button></div></aside>
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="site-header" id="home">

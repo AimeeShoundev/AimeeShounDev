@@ -1,31 +1,46 @@
 /* Phone-only HUD. Keep desktop and portfolio cards unchanged. */
-@media (max-width: 650px), (max-height: 550px) and (pointer: coarse) and (max-width: 1000px) {
+@media (max-width: 760px), (max-height: 600px) and (pointer: coarse) and (max-width: 1100px) {
+ body.is-exploring #discoveryHUD { top:calc(max(8px,env(safe-area-inset-top)) + 60px); }
+ body:not(.is-exploring) #worldControls { display:none !important; }
+ body:not(.is-exploring) #exploreToggle[aria-pressed="false"] {
+   position:fixed; top:auto; bottom:calc(16px + env(safe-area-inset-bottom,0px));
+   left:50%; transform:translateX(-50%); justify-content:center;
+   min-height:56px; min-width:214px; padding:12px 24px;
+   font:800 19px/1.2 Lato,Arial,sans-serif; white-space:nowrap;
+   background:linear-gradient(#ffad54,#ff862e); color:#192c38;
+   border:3px solid white; border-radius:40px;
+   box-shadow:0 3px 0 #ac4517,0 6px 20px #10263666;
+   touch-action:manipulation;
+ }
+ body:not(.is-exploring) #exploreToggle::before {
+   content:""; width:24px;height:24px; flex:none;
+   background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.5' fill='none' stroke='%23192c38' stroke-width='2'/%3E%3Cpath d='M18 6l-4 8-8 4 4-8z' fill='%23192c38'/%3E%3Ccircle cx='12' cy='12' r='1.4' fill='white'/%3E%3C/svg%3E");
+ }
+ body:not(.is-exploring) #exploreToggle:active { background:#ffbf72; }
  body.is-exploring #worldControls {
-   position: fixed; inset: auto 0 max(8px, env(safe-area-inset-bottom)) 0 !important;
+   position: fixed; inset: auto 0 calc(14px + env(safe-area-inset-bottom,0px)) 0 !important;
    width: 100% !important; max-width: none !important; margin: 0 !important;
-   padding: 0 12px !important; display: flex !important; justify-content: center;
+   box-sizing:border-box; padding:0 0 0 calc(16px + env(safe-area-inset-left,0px)) !important;
+   display:flex !important; justify-content:flex-start !important; backdrop-filter:none;
+   --pad-size:clamp(48px,13vw,56px);
    background: transparent !important; border: 0 !important; box-shadow: none !important;
    pointer-events: none; gap: 0 !important;
  }
- body.is-exploring #worldControls > :not(.world-picker):not(.world-touch) { display: none !important; }
- body.is-exploring #worldControls .world-picker {
-   position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 48px); left: 50%; transform: translateX(-50%);
-   width: max-content; max-width: calc(100vw - 16px); gap: 4px; padding: 4px;
-   background: #142622d9; border-radius: 24px; pointer-events: auto;
- }
- body.is-exploring #worldControls .world-picker button { min-height: 40px; padding: 5px 10px; font-size: 11px; white-space: nowrap; }
+ body.is-exploring #worldControls > :not(.world-touch) { display: none !important; }
  body.is-exploring #worldControls .world-touch {
-   display: grid !important; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(2, 46px);
-   width: auto !important; gap: 5px; padding: 0 !important; margin: 0 !important; border: 0 !important;
+   display: grid !important; grid-template-columns: repeat(3, var(--pad-size)); grid-template-rows: repeat(2, var(--pad-size));
+   width: auto !important; gap: 7px; padding: 0 !important; margin: 0 !important; border: 0 !important;
    pointer-events: none;
  }
  body.is-exploring #worldControls .world-touch button {
-   min-width: 46px; min-height: 46px; width: 46px; height: 46px; padding: 0;
-   border: 1px solid #ffffff85; border-radius: 12px; background: #162a25df; color: #fff;
+   min-width: var(--pad-size); min-height: var(--pad-size); width: var(--pad-size); height: var(--pad-size); padding: 0;
+   display:flex; justify-content:center; align-items:center; box-sizing:border-box; margin:0;
+   border: 3px solid white; border-radius: 15px; background:#bde8ff; color:#214965;
+   box-shadow:0 2px 0 #6499b5,0 3px 9px #142c4240; -webkit-tap-highlight-color:transparent;
    font-size: 0; line-height: 1; pointer-events: auto; touch-action: none; user-select: none;
  }
- body.is-exploring #worldControls .world-touch button::after { font: 700 25px/1 Arial,sans-serif; }
- body.is-exploring #worldControls .world-touch button:active { background: #f37535; }
+ body.is-exploring #worldControls .world-touch button::after { font: 400 34px/1 Arial,sans-serif; transform:translateY(-2px); }
+ body.is-exploring #worldControls .world-touch button:active { background:#77cdf9;transform:translateY(2px);box-shadow:inset 0 2px 4px #17416540; }
  body.is-exploring #worldControls [data-world-key="KeyW"] { grid-area: 1/2; }
  body.is-exploring #worldControls [data-world-key="KeyS"] { grid-area: 2/2; }
  body.is-exploring #worldControls [data-world-key="KeyQ"] { grid-area: 2/1; }
@@ -41,7 +56,12 @@
  body.is-exploring #portfolioWorld canvas { touch-action: none; }
 }
 
-@media (max-width:650px), (max-height:550px) and (pointer:coarse) and (max-width:1000px) {
+@media (max-width: 760px), (max-height: 600px) and (pointer: coarse) and (max-width: 1100px) {
  body.is-exploring #exploreToggle { min-height:52px; padding:10px 22px; font-size:17px; max-width:calc(100vw - 20px); }
- body.is-exploring #worldControls .world-picker { top:calc(max(8px, env(safe-area-inset-top)) + 60px); }
+}
+
+@media (max-height:550px) and (pointer:coarse) and (max-width:1000px) and (min-width:560px){
+ body.is-exploring #worldControls {--pad-size:46px;}
+ body.is-exploring #discoveryHUD {top:max(8px,env(safe-area-inset-top));left:auto;right:max(8px,env(safe-area-inset-right));transform:none;width:min(220px,33vw);}
+ body.is-exploring #exploreToggle {left:31%;}
 }
