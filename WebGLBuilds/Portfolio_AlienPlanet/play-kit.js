@@ -60,13 +60,13 @@ export function effects(scene,eye,id){
  const diff=p.clone().sub(pos(eye())),dist=diff.length(),pan=ctx.createStereoPanner()
  pan.pan.value=diff.normalize().dot(V(1,0,0).applyQuaternion(eye().getWorldQuaternion(new T.Quaternion())))
  pan.connect(ctx.destination)
- const notes={pick:[740,1110],unlock:[392,587,784],win:[523,659,784,1047],pour:[430,320,250],pop:[350],stir:[240,270],grab:[600],launch:[160],boom:[94,61],creak:[117,105,114,98],puff:[150,90],twinkle:[1320,1568,1976]}[type]
+ const notes={pick:[740,1110],unlock:[392,587,784],win:[523,659,784,1047],wood:[186,112],pop:[350],pluck:[240,270],grab:[600],launch:[160],boom:[94,61],creak:[117,105,114,98],puff:[150,90],twinkle:[1320,1568,1976]}[type]
  const world=id==='planet'?1.22:id==='ocean'?.75:1
  notes.forEach((freq,i)=>{
- const start=t+i*.075,len=type==='boom'?.66:type==='launch'?.73:type==='pick'||type==='win'?.34:.16
+ const start=t+i*.075,len=type==='wood'?.108:type==='boom'?.66:type==='launch'?.73:type==='pick'||type==='win'?.34:.16
  const osc=ctx.createOscillator(),gain=ctx.createGain()
  osc.type=['creak','boom','puff'].includes(type)?'sawtooth':id==='planet'?'triangle':'sine'
- osc.frequency.setValueAtTime(freq*world*pitch,start);osc.frequency.exponentialRampToValueAtTime(freq*world*pitch*(type==='launch'?6:type==='pop'?3:['boom','puff','creak'].includes(type)?.4:id==='ocean'?1.3:1),start+len)
+ osc.frequency.setValueAtTime(freq*world*pitch,start);osc.frequency.exponentialRampToValueAtTime(freq*world*pitch*(type==='launch'?6:type==='pop'?3:['wood','boom','puff','creak'].includes(type)?.4:id==='ocean'?1.3:1),start+len)
  gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,.25*level/(1+dist*.16)),start+.012);gain.gain.exponentialRampToValueAtTime(.0001,start+len)
  osc.connect(gain).connect(pan);osc.start(start);osc.stop(start+len+.01)
  })
@@ -76,6 +76,10 @@ export function effects(scene,eye,id){
 export function bubble(parent){
  const o=ball(parent,1,0x72edff);Object.assign(o.material,{transparent:true,opacity:.21,depthWrite:false})
  const rim=add(o,new T.Mesh(new T.TorusGeometry(.976,.012,4,32),new T.MeshBasicMaterial({color:0xffacfa})))
+ const rgb=[]
+ const v=rim.geometry.attributes.position
+ for(let i=0;i<v.count;i++)rgb.push(...new T.Color().setHSL((Math.atan2(v.getY(i),v.getX(i))/tau+1)%1,.92,.72).toArray())
+ rim.geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));rim.material.vertexColors=true;rim.material.color.set(0xffffff)
  ball(o,.095,0xffffff,-.43,.62,.65);ball(o,.041,0xffffff,-.59,.43,.68)
  return o
 }

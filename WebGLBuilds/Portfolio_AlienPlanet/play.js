@@ -1,14 +1,14 @@
 import * as T from './vendor/three.module.js'
-import {V,pos,add,model,board,preload,effects} from './play-kit.js'
-import {alchemy,festival,range,bubbles,finds} from './activities.js'
-const enabled={alchemy:true,festival:true,range:true,bubbles:true,finds:true}
+import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=42'
+import {festival,range,bubbles,finds} from './activities.js?v=42'
+const enabled={festival:true,range:true,bubbles:true,finds:true}
 export function createPlay({renderer,camera,world,blocked,protectedHit}){
  const worlds={},canvas=renderer.domElement,ray=new T.Raycaster(),hands=new Map(),cursor=new T.Vector2()
  const eye=()=>renderer.xr.isPresenting?renderer.xr.getCamera():camera
  let active,mouse,consume=false
  function enter(id,scene,floor,clear,origin,aliens,avoid){
  if(worlds[id])return
- const w=worlds[id]={id,scene,floor,aliens,eye,targets:[],updates:[],stops:[],spots:[],...effects(scene,eye,id)}
+ const w=worlds[id]={id,scene,floor,aliens,clear,avoid,eye,targets:[],updates:[],stops:[],spots:[],...effects(scene,eye,id)}
  w.on=(o,start,range=5,radius=0)=>{w.targets.push({o,start,range,radius});return o}
  w.tick=fn=>w.updates.push(fn)
  w.stop=fn=>w.stops.push(fn)
@@ -23,25 +23,27 @@ export function createPlay({renderer,camera,world,blocked,protectedHit}){
  w.spots.push({x,z,size});return V(x,y,z)
  }
  }
- w.station=(title,lines,tech=false)=>{
- const p=w.place(1.65);if(!p)throw Error('No clearance for '+title)
+ w.station=(title,lines,tech=false,site)=>{
+ const p=site?V(site[0],floor(...site),site[1]):w.place(2.05,origin,13,36);
+ if(site)w.spots.push({x:p.x,z:p.z,size:4});if(!p)throw Error('No clearance for '+title)
  const g=add(scene,new T.Group(),...p.toArray());g.rotation.y=Math.atan2(origin.x-p.x,origin.z-p.z)
+ g.scale.setScalar(.81)
  model(g,tech?'dock':'table');g.label=board(g,0,1.83,-.34,2.76,.85).write(title,...lines)
  g.name=title;return g
  }
  w.carry=(o,c,drop,offset=.19)=>{
  const parent=o.parent,home=o.position.clone(),rot=o.quaternion.clone()
- o.userData.busy=true;scene.attach(o)
- const reset=()=>{parent.add(o);o.position.copy(home);o.quaternion.copy(rot);o.userData.busy=false}
+ const homeScale=o.scale.clone();o.userData.busy=true;scene.attach(o)
+ const reset=()=>{parent.add(o);o.position.copy(home);o.quaternion.copy(rot);o.scale.copy(homeScale);o.userData.busy=false}
  return {move(r){o.position.copy(r.origin).addScaledVector(r.direction,offset);o.quaternion.copy(c.getWorldQuaternion(new T.Quaternion()))},
  cancel:reset,release(r){
  if(drop(o.position,r)){reset();return}
  let speed=0,age=0;const q=parent.worldToLocal(o.position.clone()),h=floor(o.position.x,o.position.z)
- const bottom=Math.abs(q.x)<1.52&&Math.abs(q.z)<.56?parent.position.y+home.y:(h??parent.position.y)+.2
+ const bottom=Math.abs(q.x)<1.52&&Math.abs(q.z)<.56?parent.position.y+home.y*parent.scale.y:(h??parent.position.y)+.2
  const fall=dt=>{o.position.y=Math.max(bottom,o.position.y-(speed+=9.8*dt)*dt);if((age+=dt)>1.1){reset();w.updates.splice(w.updates.indexOf(fall),1)}};w.tick(fall)
  }}
  }
- const systems=id==='forest'?[alchemy,festival,range]:id==='planet'?[bubbles]:[]
+ const systems=id==='forest'?[festival,range]:id==='planet'?[bubbles]:[]
  ;(async()=>{for(const fn of [...systems,finds])if(enabled[fn.name])try{await fn(w,origin)}catch(err){console.error(fn.name,err)}})()
  }
  function hit(r){
@@ -50,6 +52,7 @@ export function createPlay({renderer,camera,world,blocked,protectedHit}){
  for(const t of active.targets){
  const {o,range,radius}=t;if(!o.visible||o.userData.busy)continue
  const p=pos(o);if(p.distanceTo(r.ray.origin)>range)continue
+ if(!renderer.xr.isPresenting&&t.o.name==='target'&&active.line&&active.line.distanceTo(r.ray.origin)>8)continue
  const h=radius?r.ray.intersectSphere(new T.Sphere(p,radius),V()):null
  const distance=h?h.distanceTo(r.ray.origin):r.intersectObject(o,true)[0]?.distance
  if(distance!=null&&(!best||distance<best.distance))best={...t,distance}

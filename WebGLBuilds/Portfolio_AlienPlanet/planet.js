@@ -217,5 +217,5 @@ export function createPlanet(){
  }
  function canMove(x,z){ return Math.abs(x)<60 && Math.abs(z)<60 && !obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.4); }
  const crystals=createCrystals(scene,floor,canMove,rocks);
- return {aliens,scene,floor,update,pick,nearby,markers,canMove,crystals};
+ return {landingSpots,aliens,scene,floor,update,pick,nearby,markers,canMove,crystals};
 }
