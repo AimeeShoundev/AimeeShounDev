@@ -1,5 +1,5 @@
 import {batch} from './batches.js'
-import {createCrystals} from './crystals.js?v=5';
+import {createCrystals} from './crystals.js?v=6';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
@@ -38,7 +38,7 @@ export function createPlanet(){
  const videoLabels={"Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator": "Thermo Fisher VR", "Unreal Engine VR Interaction & Physics": "Unreal VR Interaction & Physics", "Accurate Angel Paddle Ball AR": "Accurate Angel Paddle Ball AR", "Unwelcome Visitors": "Unwelcome Visitors", "Fun Factory": "Fun Factory", "Spanish Conquest": "Spanish Conquest", "Mongol Invasion of China": "Mongol Invasion of China", "Threads of Innovation": "Threads of Innovation", "Great Depression Escape Room": "Great Depression Escape Room"};
  const markerSpots=[[0,-9],[15,-14],[-16,-13],[23,9],[-24,8],[4,27],[-9,-32]];
  const landingSpots=[[9,-7],[-10,7],[20,20],[-23,-24],[35,12],[-35,20]];
- function safe(x,z){ return Math.hypot(x,z)<6 || [...markerSpots,...landingSpots].some(([a,b])=>Math.hypot(x-a,z-b)<5); }
+ function safe(x,z){ return (Math.abs(x-12)<4.8&&z>-4.8&&z<15)||Math.hypot(x,z)<6 || [...markerSpots,...landingSpots].some(([a,b])=>Math.hypot(x-a,z-b)<5); }
  const crystalAssets=[];
  const animatedCrystals=[];
  const pendingCrystalPlacements=[];

@@ -2,7 +2,7 @@ import * as T from './vendor/three.module.js'
 import {GLTFLoader} from './vendor/GLTFLoader.js'
 
 // Each character keeps its original size, skin and independent animation clock.
-export function forestWalkers(scene,floor,roam,player){
+export function forestWalkers(scene,floor,roam,player,clear=()=>true){
  const loader=new GLTFLoader(),walkers=[]
  function greeting(actor,hair){
  const canvas=document.createElement('canvas');canvas.width=900;canvas.height=334
@@ -74,12 +74,11 @@ export function forestWalkers(scene,floor,roam,player){
  action.play()
  const canStep=(u,v,a,b)=>{
  const y=floor(a,b)
- return y!=null&&Math.abs(y-floor(u,v))<.2&&b>-5.8&&b<-.9&&
- Math.hypot(a-10,b+9)>3.7&&Math.hypot(a-12,b+3)>.95&&
- Math.hypot(a-player.position.x,b-player.position.z)>Math.min(.87,Math.hypot(u-player.position.x,v-player.position.z))&&
+ return Number.isFinite(y)&&Math.abs(y-floor(u,v))<=1.01&&clear(a,b,y)&&
+  Math.hypot(a-player.position.x,b-player.position.z)>Math.min(.87,Math.hypot(u-player.position.x,v-player.position.z))&&
  !walkers.some(w=>w.actor!==actor&&Math.hypot(w.actor.position.x-a,w.actor.position.z-b)<1)
  }
- const brain=roam({x,z,speed,radius:3.65,yaw:Math.atan2(7-x,-3-z),canStep})
+ const brain=roam({x,z,speed,radius:10.5,visitor:true,yaw:Math.atan2(7-x,-3-z),canStep})
  actor.position.set(x,floor(x,z),z);scene.add(actor)
  // Stop at a feet-together frame rather than freezing halfway through a stride.
  const l=actor.getObjectByName('Foot_L'),r=actor.getObjectByName('Foot_R')
@@ -95,10 +94,11 @@ export function forestWalkers(scene,floor,roam,player){
  }))
  function update(dt,visible=true){
  for(const {actor,brain,mixer,action,rest,rate,greet} of walkers){
- if(actor.position.distanceToSquared(player.position)>32*32){actor.visible=false;continue}
+ if(actor.position.distanceToSquared(player.position)>40*40){actor.visible=false;greet(dt,brain,false);continue}
  actor.visible=true;const chatting=greet(dt,brain,visible)
  const state=chatting?brain:brain.update(dt)
- actor.position.set(state.x,floor(state.x,state.z),state.z);actor.rotation.y=state.yaw
+ const h=floor(state.x,state.z)
+ actor.position.set(state.x,T.MathUtils.damp(actor.position.y,h,15,dt),state.z);actor.rotation.y=state.yaw
  if(chatting)continue
  if(state.moving)mixer.update(dt*rate)
  else{

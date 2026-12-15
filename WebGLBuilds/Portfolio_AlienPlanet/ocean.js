@@ -5,7 +5,12 @@ export function createOcean(){
  const scene=new T.Scene();scene.background=new T.Color(0x167d9b);scene.fog=new T.FogExp2(0x167d9b,.046);
  scene.add(new T.HemisphereLight(0x9efbff,0x426a76,2.4));const light=new T.DirectionalLight(0xb5fff0,2.5);light.position.set(-8,20,5);scene.add(light);
  let seed=(Math.random()*4294967296)>>>0;const rnd=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};const range=(a,b)=>a+(b-a)*rnd();
- const floor=(x,z)=>.25*Math.sin(x*.19)*Math.cos(z*.21)+.12*Math.sin(z*.4+x*.17);
+ const naturalFloor=(x,z)=>.25*Math.sin(x*.19)*Math.cos(z*.21)+.12*Math.sin(z*.4+x*.17);
+ // Reserve a flat apron and a clear approach along the west reef.
+ const floor=(x,z)=>{
+ const t=T.MathUtils.clamp((Math.hypot(x+16,z)-3)/3,0,1)
+ return T.MathUtils.lerp(naturalFloor(-16,0),naturalFloor(x,z),t*t*(3-2*t))
+ }
  const geo=new T.PlaneGeometry(100,100,100,100);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,floor(pos.getX(i),pos.getZ(i)));geo.computeVertexNormals();
  const sand=new T.MeshStandardMaterial({color:0xd7c998,roughness:1});const bottom=new T.Mesh(geo,sand);scene.add(bottom);
  // Animated caustic pattern integrated into the sand shader.
@@ -13,7 +18,7 @@ export function createOcean(){
  const mat=c=>new T.MeshStandardMaterial({color:c,roughness:.75});const rocks=[0x708d91,0x557d82,0x8e9f9e].map(mat);const stone=new T.DodecahedronGeometry(1,0);const obstacles=[];const weeds=[],stones=[],reefs=[];const reefSpots=[];const proceduralCorals=[];
  const videoLabels={"Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator": "Thermo Fisher VR", "Unreal Engine VR Interaction & Physics": "Unreal VR Interaction & Physics", "Accurate Angel Paddle Ball AR": "Accurate Angel Paddle Ball AR", "Unwelcome Visitors": "Unwelcome Visitors", "Fun Factory": "Fun Factory", "Spanish Conquest": "Spanish Conquest", "Mongol Invasion of China": "Mongol Invasion of China", "Threads of Innovation": "Threads of Innovation", "Great Depression Escape Room": "Great Depression Escape Room"};
  const markerSpots=Array.from({length:6},(_,i)=>{const a=i<8?i*Math.PI/4:(i-8)*Math.PI*2/9+Math.PI/9;const r=i<8?12:25;return [r*Math.sin(a),-r*Math.cos(a)];});
- const safe=(x,z)=>Math.hypot(x,z)<5||Math.abs(x)<2.8||Math.abs(z)<2.8||markerSpots.some(([a,b])=>Math.hypot(x-a,z-b)<4);
+ const safe=(x,z)=>Math.hypot(x+16,z)<6||(Math.abs(x)<10&&z>-9&&z<-1)||Math.hypot(x,z)<5||Math.abs(x)<2.8||Math.abs(z)<2.8||markerSpots.some(([a,b])=>Math.hypot(x-a,z-b)<4);
  const coralM=[0xff7b85,0xef9b55,0xc884ed,0xffcc79,0xf45e90].map(mat);const twig=new T.CylinderGeometry(.055,.12,1,6);const tip=new T.SphereGeometry(.11,7,5);const up=new T.Vector3(0,1,0);
  function branch(g,a,b,m){const d=b.clone().sub(a);const o=new T.Mesh(twig,m);o.position.copy(a).add(b).multiplyScalar(.5);o.scale.y=d.length();o.quaternion.setFromUnitVectors(up,d.normalize());g.add(o);const t=new T.Mesh(tip,m);t.position.copy(b);g.add(t);}
  for(let i=0;i<110;i++){const x=range(-43,43),z=range(-43,43);if(safe(x,z))continue;const y=floor(x,z);const g=new T.Group();g.position.set(x,y,z);scene.add(g);const r=new T.Mesh(stone,rocks[i%3]);r.scale.set(range(.5,1.2),range(.25,.65),range(.5,1.1));g.add(r);stones.push(r);obstacles.push({x,z,r:.85});if(i%3!==0){const m=coralM[i%5];const cg=new T.Group();g.add(cg);proceduralCorals.push(cg);reefSpots.push({x,z});for(let k=0;k<4;k++){const a=new T.Vector3(range(-.4,.4),.25,range(-.4,.4));const b=a.clone().add(new T.Vector3(range(-.4,.4),range(.65,1.4),range(-.4,.4)));branch(cg,a,b,m);for(let j=0;j<2;j++)branch(cg,b.clone().lerp(a,.28),b.clone().add(new T.Vector3(range(-.48,.48),range(.12,.55),range(-.48,.48))),m);}}}

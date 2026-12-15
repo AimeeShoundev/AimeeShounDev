@@ -60,7 +60,7 @@ export function effects(scene,eye,id){
  const diff=p.clone().sub(pos(eye())),dist=diff.length(),pan=ctx.createStereoPanner()
  pan.pan.value=diff.normalize().dot(V(1,0,0).applyQuaternion(eye().getWorldQuaternion(new T.Quaternion())))
  pan.connect(ctx.destination)
- const notes={travel:[890],glass:[1010,1480,1975],pick:[740,1110],unlock:[392,587,784],win:[523,659,784,1047],wood:[186,112],pop:[350],pluck:[240,270],grab:[600],launch:[160],boom:[94,61],creak:[117,105,114,98],puff:[150,90],twinkle:[1320,1568,1976]}[type]
+ const notes={portal:[440,659,880,1318],travel:[890],glass:[1010,1480,1975],pick:[740,1110],unlock:[392,587,784],win:[523,659,784,1047],wood:[186,112],pop:[350],pluck:[240,270],grab:[600],launch:[160],boom:[94,61],creak:[117,105,114,98],puff:[150,90],twinkle:[1320,1568,1976]}[type]
  const world=id==='planet'?1.22:id==='ocean'?.75:1
  notes.forEach((freq,i)=>{
  const start=t+i*.075,len=type==='travel'?.39:type==='wood'?.108:type==='boom'?.66:type==='launch'?.73:type==='pick'||type==='win'?.34:.16

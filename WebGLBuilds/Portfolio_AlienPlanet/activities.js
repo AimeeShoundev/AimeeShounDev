@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js'
-import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=5'
+import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=6'
 const {sin,cos,random}=Math
 const rainbow=[...colors.slice(0,6)]
 export async function finds(w,origin){
@@ -16,7 +16,7 @@ export async function finds(w,origin){
  if(w.id==='forest'){
  // Surveyed flat patches on the edited terrain, including pockets behind tree lines.
  const u=x+random()*.5-.25,v=z+random()*.5-.25
- p=V(u,w.floor(u,v),v);w.spots.push({x:u,z:v,size:.3})
+ p=w.place(.35,V(u,0,v),.05,3)||w.place(.35,V(x,0,z),3,8)||w.place(.35,origin,10,39)
  }else{
  p=w.place(.65,V(x,0,z),.1,7)||w.place(.65,V(x,0,z),5,16)||w.place(.45,origin,13,40)
  }
@@ -49,7 +49,7 @@ export async function range(w,origin){
  g.rotation.y=Math.PI;w.line=V(36,0,2)
  const bow=model(g,'bow',-.72,1.28,.29);bow.rotation.z=1.57;bow.scale.setScalar(.81)
  const shafts=[.30,.71,1.12].map((x,i)=>{
- const arrow=model(g,'arrow',x,1.62,.34)
+ const arrow=model(g,'arrow',x,1.57,.24)
  arrow.rotation.x=Math.PI/2;arrow.name='RackArrow'+(i+1)
  return arrow
  })
