@@ -2,6 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <link rel="preload" href="./assets/world/mincraftworld.glb.gz" as="fetch" crossorigin="anonymous" fetchpriority="high">
+  <link rel="modulepreload" href="./vendor/three.module.js">
+  <link rel="modulepreload" href="./vendor/GLTFLoader.js">
+  <script>
+  window.forestLoad={value:3,label:'Preparing the forest',set(value,label){
+    this.value=value;this.label=label;document.dispatchEvent(new Event('forest-progress'));
+  }};
+  </script>
+  <style>
+  #forestLoader{position:fixed;inset:0;z-index:11000;background:#102e29e8;display:grid;place-items:center;padding:18px}
+  #forestLoader[hidden],#forestLoader [hidden]{display:none!important}
+  #forestLoader section{box-sizing:border-box;width:min(360px,100%);padding:26px;border-radius:24px;background:#f6fbf2;color:#174436;box-shadow:0 14px 48px #001e2380;text-align:center;font:600 16px/1.4 Lato,Arial,sans-serif}
+  #forestLoader strong{display:block;font-size:23px;margin-bottom:10px}
+  #forestLoader progress{display:block;width:100%;height:13px;accent-color:#e36a26;margin:16px auto;border:0;border-radius:10px;overflow:hidden}
+  #forestLoader progress::-webkit-progress-bar{background:#d8e8db}
+  #forestLoader progress::-webkit-progress-value{background:#f58338;border-radius:10px;transition:width .18s}
+  #forestLoader button{background:#205442;color:white;padding:11px 18px;border:0;border-radius:28px;font:inherit;margin:8px 4px 0;cursor:pointer}
+  </style>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="The Shoun Files — the interactive worlds, browser games, 3D art and XR experiences of Aimee Shoun.">
@@ -20,9 +38,9 @@
 
   <link rel="stylesheet" href="./world.css?v=planet-v2">
 <link rel="stylesheet" href="./explore-mode.css?v=large-return-1">
-<link rel="stylesheet" href="./discovery.css"><script src="./discovery.js?v=27" defer></script><script src="./explore-mode.js?v=mobile16" defer></script>
+<link rel="stylesheet" href="./discovery.css"><script src="./discovery.js?v=27" defer></script><script src="./explore-mode.js?v=fast17" defer></script>
 <link rel="stylesheet" href="./world-music.css?v=1"><script src="./world-music.js?v=25" defer></script>
-<script type="module" src="./world.js?v=mobile16"></script>
+<script type="module" src="./world.js?v=fast17" onerror="forestLoad.set(-1,'World files could not load. Check your connection and retry.')"></script>
 <link rel="stylesheet" href="./rolodex.css?v=modern-1"><script src="./rolodex.js?v=modern-1" defer></script><style id="cute-wander-controls">
 /* Compact garden controls and a visible orange resume button. */
 #worldControls{max-width:760px!important;width:calc(100% - 28px)!important;left:0!important;right:0!important;bottom:12px!important;display:flex!important;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px!important;border-radius:24px!important;background:#f5fbf2!important;border:1px solid #b8cdb4!important;color:#2e4c3b!important;box-shadow:0 5px 24px #183b252b!important;text-align:left!important}
@@ -84,7 +102,7 @@
  }
  body:not(.is-exploring) #exploreToggle:active { background:#ffbf72; }
  body.is-exploring #portfolioWorld .world-touch {
-   position:fixed; left:calc(16px + env(safe-area-inset-left,0px)); bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:100;
+   position:fixed; left:50%; right:auto; transform:translateX(-50%); bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:100;
    --pad-size:clamp(48px,13vw,56px);display: grid !important; grid-template-columns: repeat(3, var(--pad-size)); grid-template-rows: repeat(2, var(--pad-size));
    width: auto !important; gap: 7px; padding: 0 !important; margin: 0 !important; border: 0 !important;
    pointer-events: none;

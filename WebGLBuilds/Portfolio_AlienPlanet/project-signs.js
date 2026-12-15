@@ -155,35 +155,9 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  const button=document.createElement('button');button.type='button';button.hidden=true;ui.append(hint,button);panel.append(ui);
  let nearest=null;
  const horizontal=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
- function clear(x,z,y,r=.9){const meshes=obstacles.filter(o=>o.box.max.y>y+.25&&o.box.min.y<y+3&&x>o.box.min.x-r&&x<o.box.max.x+r&&z>o.box.min.z-r&&z<o.box.max.z+r).map(o=>o.mesh);for(const dx of [-r,0,r])for(const dz of [-r,0,r]){const floor=groundAt(x+dx,z+dz);if(floor===null||Math.abs(floor-y)>.65)return false;ray.set(new THREE.Vector3(x+dx,y+3,z+dz),new THREE.Vector3(0,-1,0));ray.near=0;ray.far=2.7;if(ray.intersectObjects(meshes,false).length)return false;}return true;}
- function walkable(a,b){const y=groundAt(b.x,b.z);if(y===null||Math.abs(y-a.y)>.75)return false;const d=new THREE.Vector3(b.x-a.x,0,b.z-a.z),len=d.length();for(const h of [.65,1.35]){ray.set(new THREE.Vector3(a.x,a.y+h,a.z),d.clone().normalize());ray.near=0;ray.far=len+.25;const meshes=obstacles.filter(o=>b.x>o.box.min.x-2&&b.x<o.box.max.x+2&&b.z>o.box.min.z-2&&b.z<o.box.max.z+2).map(o=>o.mesh);if(ray.intersectObjects(meshes,false).length)return false;}return true;}
- const queue=[{x:start.x,z:start.z,y:groundAt(start.x,start.z)}], seen=new Set(['0,0']), candidates=[];const step=1.5;
- for(let i=0;i<queue.length&&i<7500;i++){const p=queue[i];const distance=horizontal(p,start);if(distance>=5&&distance<=68&&clear(p.x,p.z,p.y))candidates.push(p);if(distance>69)continue;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=p.x+dx*step,z=p.z+dz*step,key=Math.round((x-start.x)/step)+','+Math.round((z-start.z)/step);if(seen.has(key))continue;const b={x,z};if(!walkable(p,b))continue;seen.add(key);b.y=groundAt(x,z);queue.push(b);}}
- // Choose open, reachable sites near the entrance, with a clear approach.
- const locations=[];
- const eye=new THREE.Vector3();
- function visibleFrom(a,b){
-   eye.set(a.x,a.y+1.7,a.z);const target=new THREE.Vector3(b.x,b.y+1.5,b.z);
-   const direction=target.sub(eye),dist=direction.length();if(dist<.1)return true;
-   ray.set(eye,direction.normalize());ray.near=0;ray.far=dist-.2;
-   return !ray.intersectObjects(obstacles.filter(o=>o.box.max.y>Math.min(a.y,b.y)+.3).map(o=>o.mesh),false).length;
- }
- const entrance={x:start.x,z:start.z,y:groundAt(start.x,start.z)};
- // Reserve one nearby introduction, then distribute the rest in eight compass sectors.
- const targets=[ [0,-8],[-30,-30],[0,-38],[30,-30],[38,0],[30,30],[0,38],[-30,30],[-38,0],[15,-19],[-16,-17],[16,-35],[30,-10],[31,16],[12,34],[-18,30],[-33,12],[-30,-12] ];
- for(let i=0;i<definitions.length;i++){
-   const [dx,dz]=targets[i];
-   const target={x:THREE.MathUtils.clamp(start.x+dx,-43,42),z:THREE.MathUtils.clamp(start.z+dz,-43,42)};
-   let pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>14));
-   if(!pool.length)pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>9));
-   if(!pool.length)pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>4));
-   if(!pool.length)pool=candidates.filter(p=>locations.every(q=>!q||horizontal(p,q)>2.5));
-   if(!pool.length)pool=candidates.filter(p=>!locations.includes(p));
-   const ranked=pool.map(p=>({p,score:horizontal(p,target)})).sort((a,b)=>a.score-b.score).slice(0,25);
-   for(const item of ranked){const p=item.p; if(!clear(p.x,p.z,p.y,1.2))item.score+=5;}
-   ranked.sort((a,b)=>a.score-b.score);locations.push(ranked[0]?.p||null);
- }
- await ensureFonts();
+ // Precomputed on mincraftworld.glb.gz from the forest entrance.
+ const locations=[{"x": 10, "z": -9, "y": 3}, {"x": 5.5, "z": -39, "y": 3}, {"x": 13, "z": -27, "y": 3}, {"x": 28, "z": -39, "y": 3}, {"x": 17.5, "z": 3, "y": 3}, {"x": 17.5, "z": 18, "y": 3}];
+ await Promise.race([ensureFonts(),new Promise(resolve=>setTimeout(resolve,220))]);
  await Promise.all(definitions.map(async(def,i)=>{const p=locations[i];if(!p)return;const [file,label,title,category,boardY,boardW,boardH,placement]=def;try{const group=new THREE.Group();group.name='ProjectSign_'+label;
  // Dedicated exhibit board: consistent proportions, upright and facing the approach.
  const wood=new THREE.MeshStandardMaterial({color:0x69442c,roughness:.87});

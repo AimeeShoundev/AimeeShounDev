@@ -7,12 +7,38 @@
   toggle.setAttribute('aria-pressed', 'false');
   toggle.textContent = 'Explore world';
   document.body.append(toggle);
+  const load=window.forestLoad;
+  const loader=document.createElement('div');
+  loader.id='forestLoader';loader.hidden=true;
+  loader.innerHTML='<section role="dialog" aria-modal="true" aria-labelledby="forestTitle"><strong id="forestTitle">Opening the forest</strong><progress max="100" aria-label="World loading"></progress><div role="status"></div><button type="button" hidden>Retry</button><button type="button">Back to portfolio</button></section>';
+  document.body.append(loader);
+  const [retry,back]=loader.querySelectorAll('button');
+  const bar=loader.querySelector('progress');
+  let timer;
+  function cancelLoad(){clearTimeout(timer);loader.hidden=true;toggle.focus({preventScroll:true});}
+  function progress(){
+    if(loader.hidden)return;
+    if(load.value===100){cancelLoad();setExploring(true);return;}
+    const failed=load.value<0;
+
+    bar.hidden=failed;retry.hidden=!failed;
+    bar.value=Math.max(0,load.value);
+    loader.querySelector('strong').textContent=failed?'Unable to open the world':'Opening the forest';
+    loader.querySelector('[role=status]').textContent=load.label;
+  }
+  retry.onclick=()=>location.reload();back.onclick=cancelLoad;
+  document.addEventListener('forest-progress',progress);
+  function enter(){
+    if(load.value===100){setExploring(true);return;}
+    loader.hidden=false;progress();back.focus({preventScroll:true});
+    clearTimeout(timer);timer=setTimeout(()=>{if(!loader.hidden)retry.hidden=false;},20000);
+  }
   const layers = new Map();
   let exploring = false, previousFocus = null;
   const movement = new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
   function captureLayers() {
     for (const element of document.body.children) {
-      if (element === world || element === controls || element === toggle || element.id === "discoveryHUD" ||
+      if (element === loader || element === world || element === controls || element === toggle || element.id === "discoveryHUD" ||
           ['SCRIPT','STYLE','LINK','DIALOG'].includes(element.tagName)) continue;
       if (!layers.has(element)) layers.set(element, {inert: element.inert});
       element.classList.add('portfolio-fade-layer');
@@ -35,9 +61,10 @@
     else if (previousFocus?.isConnected && previousFocus !== document.body) previousFocus.focus({preventScroll:true});
     else toggle.focus({preventScroll:true});
   }
-  toggle.addEventListener('click', () => setExploring(!exploring));
+  toggle.addEventListener('click', () => exploring?setExploring(false):enter());
   // Capture early so focus and mode changes finish before the world receives the key.
   window.addEventListener('keydown', event => {
+    if(!loader.hidden){if(event.code==='Escape')cancelLoad();return;}
     if (event.code === 'Escape' && exploring && !document.querySelector('dialog[open]')) {setExploring(false); return;}
     if (exploring || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || document.hidden || !document.hasFocus()) return;
     if (!movement.has(event.code) || document.querySelector('dialog[open]')) return;

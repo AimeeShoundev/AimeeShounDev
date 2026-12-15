@@ -7,7 +7,7 @@ import {createTreasureSystem} from './treasure.js?v=pointer8';
 import * as THREE from './vendor/three.module.js';
 import {createOcean} from './ocean.js?v=discovery-1';
 import {createPlanet} from './planet.js?v=rounded13';
-import {createProjectSigns} from './project-signs.js?v=discovery-2';
+import {createProjectSigns} from './project-signs.js?v=fast17';
 
 function createGardenInteractions({renderer,scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
  const ui=document.createElement('div');ui.className='garden-tools';
@@ -309,14 +309,33 @@ function updateAnimals(dt){
   node.rotation.z+=( (r.moving?Math.sin(animal.phase)*.025:0)-node.rotation.z)*Math.min(dt*12,1);
  }
 }
+const stage=(n,label)=>window.forestLoad.set(n,label);
+const allowPaint=()=>new Promise(resolve=>setTimeout(resolve,16));
+async function readForest(response){
+ const size=Number(response.headers.get('content-length'));
+ if(!response.body?.getReader||!size)return new Uint8Array(await response.arrayBuffer());
+ const reader=response.body.getReader(),chunks=[];let used=0,last=0;
+ while(true){
+   const {done,value}=await reader.read();if(done)break;
+   chunks.push(value);used+=value.length;
+   const n=Math.min(60,8+Math.floor(52*used/size));
+   if(n>last){stage(n,'Downloading the forest');last=n;}
+ }
+ const packed=new Uint8Array(used);let offset=0;
+ for(const chunk of chunks){packed.set(chunk,offset);offset+=chunk.length;}
+ return packed;
+}
 async function loadEditedWorld(){
+ stage(8,'Downloading the forest');
  status.textContent='Loading your edited world…';
  try{
  const [{GLTFLoader},{gunzipSync},response]=await Promise.all([import('./vendor/GLTFLoader.js'),import('./vendor/fflate.module.js'),fetch('./assets/world/mincraftworld.glb.gz')]);
  if(!response.ok)throw Error('World file could not be downloaded ('+response.status+')');
- const packed=new Uint8Array(await response.arrayBuffer());
+ const packed=await readForest(response);
+ stage(62,'Unpacking the landscape');await allowPaint();
  const raw=packed[0]===0x67&&packed[1]===0x6c?packed:gunzipSync(packed);
- const gltf=await new GLTFLoader().parseAsync(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),'');
+ stage(72,'Building the 3D world');await allowPaint();
+ const gltf=await new GLTFLoader().parseAsync(raw.byteOffset===0&&raw.byteLength===raw.buffer.byteLength?raw.buffer:raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),'');
  const root=gltf.scene;root.name='Edited_Portfolio_World';root.updateMatrixWorld(true);
  const allStatic=[];
  root.traverse(node=>{
@@ -332,6 +351,7 @@ async function loadEditedWorld(){
  if(!terrain.length)terrain.push(...allStatic.filter(item=>item.box.min.y<6));
  if(!terrain.length)throw Error('No walkable terrain found in this model');
  terrain.forEach(item=>bounds.union(item.box));scene.add(root);root.updateMatrixWorld(true);
+ stage(84,'Preparing animals and paths');await allowPaint();
  initAnimals(root);
  if(gltf.animations.length){
   mixer=new THREE.AnimationMixer(root);
@@ -346,8 +366,12 @@ async function loadEditedWorld(){
  camera.position.y=(floor??bounds.min.y)+1.7;ready=true;
  garden=createGardenInteractions({renderer,scene,camera,host,panel,animals,terrain,obstacles,groundAt,root});
  status.textContent='Walk around the forest and click wooden signs to view projects.';
- createProjectSigns({scene,camera,host,panel,groundAt,obstacles,stopMovement}).then(result=>{projectSigns=result;treasure.add('forest',scene,groundAt,(x,z)=>!obstacles.some(o=>x>o.box.min.x-.6&&x<o.box.max.x+.6&&z>o.box.min.z-.6&&z<o.box.max.z+.6)&&!result.signs.some(m=>Math.hypot(x-m.p.x,z-m.p.z)<3),[[7,-3],[5,-5],[10,-3]]);window.portfolioSigns=result.signs.map(s=>({title:s.title,x:s.p.x,z:s.p.z}));}).catch(error=>console.error('Sign integration:',error));
- }catch(error){console.error('Edited world load failed:',error);status.textContent='World did not load. Check that assets/world and vendor files were uploaded.';}
+ stage(91,'Placing signs and portals');
+ createProjectSigns({scene,camera,host,panel,groundAt,obstacles,stopMovement}).then(result=>{projectSigns=result;treasure.add('forest',scene,groundAt,(x,z)=>!obstacles.some(o=>x>o.box.min.x-.6&&x<o.box.max.x+.6&&z>o.box.min.z-.6&&z<o.box.max.z+.6)&&!result.signs.some(m=>Math.hypot(x-m.p.x,z-m.p.z)<3),[[7,-3],[5,-5],[10,-3]]);window.portfolioSigns=result.signs.map(s=>({title:s.title,x:s.p.x,z:s.p.z}));}).catch(error=>console.error('Sign integration:',error)).finally(()=>{
+   stage(97,'Drawing the first view');
+   requestAnimationFrame(()=>requestAnimationFrame(()=>stage(100,'Ready')));
+ });
+ }catch(error){stage(-1,'The forest could not load. Check your connection and retry.');console.error('Edited world load failed:',error);status.textContent='World did not load. Check that assets/world and vendor files were uploaded.';}
 }
 // Immersive WebXR locomotion and controller interactions.
 renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(.85);
@@ -509,6 +533,7 @@ const instructionBoards=new Map(),navigationHubs=new Map();
 function findNavigationHub(id){
  if(navigationHubs.has(id))return navigationHubs.get(id);
  if(id==='forest'&&!projectSigns)return null;
+ if(id==='forest'){const hub={"heading": 1.5707963267948966, "slots": [{"x": -8.5, "z": -22.6, "y": 0}, {"x": -8.5, "z": -26.6, "y": 0}, {"x": -8.5, "z": -30.6, "y": 0}], "board": {"x": -8.5, "z": -18.4, "y": 0, "heading": 1.5707963267948966}, "score": 27.450877465420426};navigationHubs.set(id,hub);return hub;}
  const floor=id==='forest'?groundAt:id==='ocean'?ocean.floor:planet.floor;
  const markers=id==='forest'?projectSigns.signs:id==='ocean'?ocean.markers:planet.markers;
  const center=id==='forest'?new THREE.Vector3(7,0,-3):new THREE.Vector3();
@@ -576,4 +601,4 @@ function frame(now,xrFrame){
 }
 renderer.setAnimationLoop(frame);
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-}catch(error){console.error(error);host.hidden=true;status.textContent='3D background is unavailable on this device.';}
+}catch(error){console.error(error);window.forestLoad.set(-1,'3D graphics are unavailable. Try a WebGL-enabled browser.');host.hidden=true;status.textContent='3D background is unavailable on this device.';}
