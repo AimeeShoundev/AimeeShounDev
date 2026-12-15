@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js'
-import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=503'
+import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=4'
 const {sin,cos,random}=Math
 const rainbow=[...colors.slice(0,6)]
 export async function finds(w,origin){
@@ -43,66 +43,17 @@ export async function finds(w,origin){
  })
  })
 }
-export async function festival(w){
- const names=Array.from({length:7},(_,i)=>'rocket'+i)
- await preload(['table','launcher',...names])
- const lines=['Load a color  •  Hold the tube to aim, release to launch','Pink stars   /   Blue heart   /   Gold rain   /   Mint rainbow','Violet spiral   /   Orange trio   /   White cascade']
- const g=w.station('Sky Festival',lines,false,[-21,-16]),tube=model(g,'launcher',0,.94,.28)
- const pad=add(g,new T.Mesh(new T.RingGeometry(.16,.21,32),new T.MeshBasicMaterial({color:0xffb336,side:2})),0,.929,.25);pad.rotation.x=-1.57
- let loaded=null
- const flights=pool(6,()=>ball(w.scene,.086,0xffffff))
- names.forEach((n,i)=>{
- const x=[-1.21,-.93,-.65,-.37,.52,.86,1.19][i],o=model(g,n,x,1.12,.12)
- function load(){
- if(loaded)loaded.visible=true
- loaded=o;o.visible=false;w.sound(pos(tube),'unlock');w.burst(pos(tube).addScaledVector(up,.41),colors[i],9,.45)
- }
- o.kind=i
- w.on(o,c=>{if(!c){load();return}return w.carry(o,c,p=>{if(p.distanceTo(pos(tube).addScaledVector(up,.42))<.52){load();return true}})},5,.135)
- })
- const tip=ball(tube,.083,0xffffff,0,.43,0);tip.visible=false
- function explode(p,k){
- w.sound(p,'boom');w.later(.27,()=>w.sound(p,'twinkle'))
- const right=V().crossVectors(pos(w.eye()).sub(p),up).normalize()
- for(let i=0;i<108;i++){
- let a=i*tau/108,v=V().randomDirection().multiplyScalar(2.8+random()*1.35),c=rainbow[i%6],life=1.45+random()*.6,gravity=1.6
- if(k===1){v=right.clone().multiplyScalar(3.5*sin(a)**3).addScaledVector(up,(13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a))*.21);c=0xff468d;gravity=.6}
- if(k===2){c=0xffcc51;gravity=4;life=2.3}
- if(k===3){v=right.clone().multiplyScalar(4*cos(a)).addScaledVector(up,4*sin(a));c=rainbow[Math.floor(i/18)]}
- if(k===4)v=right.clone().multiplyScalar(a*.65*cos(a*3)).addScaledVector(up,a*.65*sin(a*3))
- if(k===6){v.y=Math.abs(v.y);gravity=5;life=2.8;c=i%2?0xffffee:0x78eeff}
- w.spark(p,c,v,.12,life,gravity)
- }
- }
- function launch(){
- if(!loaded)return
- const k=loaded.kind,p=pos(tip),axis=up.clone().applyQuaternion(tube.getWorldQuaternion(new T.Quaternion()));if(!w.eye().isArrayCamera){axis.y=Math.min(axis.y,.71);axis.normalize()}
- for(let j=0;j<(k===5?3:1);j++){
- const f=flights.take();if(!f)break
- f.position.copy(p);f.v=axis.clone().multiplyScalar(16).add(V((j===1?-1:j===2?1:0)*4,0,0));f.t=0;f.kind=k;f.material.color.set(colors[k])
- }
- w.sound(p,'launch');loaded.visible=true;loaded=null;tube.quaternion.identity()
- }
- w.on(tube,(c,r)=>{
- if(!loaded){w.sound(pos(tube),'puff');return}
- return {move(ray){const d=ray.direction.clone();d.y=Math.max(.72,d.y+1.25);d.normalize();d.applyQuaternion(g.quaternion.clone().invert());tube.quaternion.setFromUnitVectors(up,d)},release:launch,cancel(){tube.quaternion.identity()}}
- },6,.24)
- w.tick(dt=>{
- tip.visible=!!loaded;if(loaded)tip.material.color.set(colors[loaded.kind])
- for(const f of flights.items)if(f.visible){
- f.position.addScaledVector(f.v,dt);w.spark(f.position,colors[f.kind],V().randomDirection(),.082,.49,1)
- if((f.t+=dt)>1.48){f.visible=false;explode(f.position.clone(),f.kind)}
- }
- })
-}
 export async function range(w,origin){
  await preload(['table','target','bow','arrow','quiver'])
- const g=w.station('Orchard Archery',['VR  •  Hold bow, grab quiver with free hand, draw & release','Screen  •  Hold a target to charge, release to shoot','Rings   10   /   25   /   50   /   100'],false,[32,2])
- g.rotation.y=0;w.line=V(36,0,2);
- const bow=model(g,'bow',-.76,1.34,.18);bow.rotation.z=1.57
- const quiver=model(g,'quiver',.98,1.13,.12)
- let score=0,hand=null,draw=null
- const panel=board(g,0,1.09,.47,.94,.29)
+ const g=w.station('ARCHERY & DART RANGE',['1. Stand in the gold circle. Turn to pick up gear.','2. Choose a dart or a bow and arrow.','3. Aim at a target. Hold, then release.','4. Use the score button to reset.'],false,[36,3.08])
+ g.rotation.y=Math.PI;w.line=V(36,0,2)
+ const bow=model(g,'bow',-.72,1.28,.29);bow.rotation.z=1.57;bow.scale.setScalar(.81)
+ const quiver=model(g,'quiver',.97,1.13,.29)
+ const spare=model(g,'arrow',.7,1.66,.34);spare.rotation.x=1.57
+ const dart=model(g,'arrow',.33,1.28,.35);dart.rotation.x=1.57;dart.scale.set(1.65,1.65,.48);dart.name='Dart'
+ for(const o of [dart,spare,bow,quiver])o.userData.equipment=true
+  let score=0,hand=null,draw=null
+ const panel=board(g,-.47,1.065,.49,.83,.245)
  function show(){panel.write(score+' pts   •   Reset')}show()
  const targets=[],arrows=pool(14,()=>model(w.scene,'arrow'))
  w.on(panel,()=>{score=0;show();for(const t of targets)t.flash=0;for(const a of arrows.items){a.visible=false;w.scene.add(a)}})
@@ -110,20 +61,44 @@ export async function range(w,origin){
  string.frustumCulled=false
  function tension(v){const a=string.geometry.attributes.position;a.setXYZ(1,v.x,v.y,v.z);a.needsUpdate=true}
  const preview=model(w.scene,'arrow');preview.visible=false
- function fire(p,d,strength){
+ function fire(p,d,strength,isDart=false){
  const a=arrows.take()||arrows.items.filter(a=>a.stuck).sort((a,b)=>b.t-a.t)[0];if(!a)return
- w.scene.add(a);a.position.copy(p);a.v=d.clone().multiplyScalar(7+strength*19);a.t=0;a.stuck=false;a.embedded=false;w.sound(p,'pluck',2)
+ w.scene.add(a);a.scale.set(isDart?1.65:1,isDart?1.65:1,isDart?.48:1);a.position.copy(p);a.v=d.clone().multiplyScalar(7+strength*19);a.t=0;a.stuck=false;a.embedded=false;w.sound(p,'pluck',2)
  }
+ function equip(isDart){
+ w.kit.put(true)
+ let pull=0,drawing=false
+ const source=isDart?dart:bow
+ spare.visible=isDart
+ spare.userData.busy=!isDart
+ return w.kit.take(w,{source,home:g.position,limit:8,table:g.table,aim:true,label:isDart?'Dart':'Bow + arrow',button:'Hold to aim',
+ start(){drawing=true;pull=0},cancelCharge(){drawing=false;pull=0;show()},
+ move(ray,dt){if(!drawing)return
+ const prev=Math.floor(pull*10);pull=Math.min(1,pull+dt*1.33)
+ if(prev!==Math.floor(pull*10))w.kit.label.textContent=(isDart?'Dart ':'Bow ')+Math.round(100*pull)+'%'},
+ fire(ray){fire(ray.origin,ray.direction,Math.max(.43,pull),isDart);pull=0;drawing=false;show();w.kit.label.textContent=isDart?'Dart':'Bow + arrow'},
+ restore(){spare.visible=true;spare.userData.busy=false;show()}})
+ }
+ w.on(dart,c=>{
+ if(!c)return equip(true)
+ const held=w.carry(dart,c,()=>true,.13)
+ return {cancel:held.cancel,move(r){held.move(r);dart.position.addScaledVector(r.direction,.23)},
+ release(r){fire(dart.position,r.direction,.88,true);held.cancel()}}
+ },4,.127)
  w.on(bow,c=>{
+ if(!c)return equip(false)
+ 
  if(!c||hand)return false
  hand=c;const grip=w.carry(bow,c,()=>true,.1)
  const end=()=>{hand=null;draw?.cancel();grip.cancel()}
  return {move:grip.move,release:end,cancel:end}
  })
- w.on(quiver,c=>{
+ function drawArrow(c){
+ if(!c)return equip(false)
+ 
  if(!hand||!c||c===hand||draw)return false
  let pull=0,d=V()
- function cancel(){draw=null;preview.visible=false;tension(V(0,0,.42))}
+ spare.visible=false;spare.userData.busy=true;function cancel(){spare.visible=true;spare.userData.busy=false;draw=null;preview.visible=false;tension(V(0,0,.42))}
  draw={cancel,move(r){
  const point=r.origin.clone().addScaledVector(r.direction,.06),p=pos(bow)
  d.subVectors(p,point);pull=Math.min(1,d.length()/.75);d.normalize()
@@ -131,14 +106,15 @@ export async function range(w,origin){
  tension(bow.worldToLocal(point))
  },release(){if(draw&&pull>.24)fire(pos(bow),d,pull);cancel()}}
  return draw
- },6,.27)
+ }
+ w.on(quiver,drawArrow,5,.16);w.on(spare,drawArrow,5,.12)
  // The firing mark faces north. Stagger height and bearing to keep the far row visible.
  const railMat=new T.MeshBasicMaterial({color:0x995331}),beam=new T.BoxGeometry()
  function wood(x,y,z,a,b,c){const part=add(w.scene,new T.Mesh(beam,railMat),x,y,z);part.scale.set(a,b,c)}
  for(const x of [27.8,44.8])for(let z=-18;z<=0;z+=3){
  wood(x,.39,z,.12,.82,.12);wood(x,.57,z+1.5,.1,.12,3)
  }
- const mark=add(w.scene,new T.Mesh(new T.RingGeometry(1.31,1.42,36),new T.MeshBasicMaterial({color:0xffbd53,side:2})),36,.035,2)
+ const mark=add(w.scene,new T.Mesh(new T.RingGeometry(.61,.71,48),new T.MeshBasicMaterial({color:0xffbd53,side:2})),36,.035,2)
  mark.rotation.x=-Math.PI/2
  wood(36,.024,.54,3,.04,.11)
  const field=[[33,-3,1.4],[39,-4,1.74],[29.7,-6,2.7],[43,-6,1.36],[33,-9,2.92],[38,-10,1.27],[42,-13,3.43],[29.6,-15,1.15],[35.5,-18,1.93],[39,-19,4.15]]
@@ -186,7 +162,7 @@ export async function range(w,origin){
 }
 export async function bubbles(w){
  await preload(['dock','catcher','popper'])
- const g=w.station('Orbit Bubble Club',['Blue lifts   /   Pink pops   •   Aim at an alien or bubble','VR  •  Select a toy, then trigger to play','Select again at the dock to return it'],true)
+ const g=w.station('ORBIT BUBBLE CLUB',['1. Choose blue to lift an alien.','2. Use pink to pop bubbles or crystals.','3. Aim and click, tap Fire or use the trigger.','4. Return the toy here when done.'],true)
  let mode=null,owner=null,cooldown=0
  const shots=pool(9,()=>ball(w.scene,.14,0x66eeff)),shells=pool(4,()=>bubble(w.scene))
  const status=board(g,0,1.12,.34,1.04,.29)
@@ -232,7 +208,10 @@ export async function bubbles(w){
  const light=ball(g,.16,i?colors[0]:colors[1],i?.94:-.94,.94,.11);light.scale.y=.024
  w.on(tool,c=>{
  if(owner)return false
- if(!c){mode=mode===i?null:i;label();return}
+ if(!c){
+ w.kit.put();mode=i;label()
+ return w.kit.take(w,{source:tool,label:i?'Pop toy':'Bubble toy',aim:true,button:'Fire',table:g.table,fire:shoot,restore:unequip})
+ }
  mode=i;owner=c;label()
  const grip=w.carry(tool,c,()=>true,.035)
  const end=()=>{grip.cancel();unequip()}
@@ -254,6 +233,7 @@ export async function bubbles(w){
  cooldown-=dt
  for(const f of fizz.items)if(f.visible){f.age+=dt;f.position.addScaledVector(f.v,dt);f.v.y-=dt*2;f.material.opacity=Math.max(0,.67-f.age);if(f.age>.68)f.visible=false}
  for(const o of shots.items)if(o.visible){
+ if(o.kind&&w.crystalHit?.(o.position,o.v.clone().normalize(),dt*o.v.length(),w)){o.visible=false;continue}
  o.position.addScaledVector(o.v,dt);w.spark(o.position,o.material.color,V(),.09,.22,0)
  for(const a of w.aliens){
  if(!a.model||!!o.kind!==!!a.float||a.float?.fall)continue
