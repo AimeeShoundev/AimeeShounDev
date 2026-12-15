@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.js'
-import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=42'
-import {festival,range,bubbles,finds} from './activities.js?v=42'
+import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=503'
+import {festival,range,bubbles,finds} from './activities.js?v=503'
 const enabled={festival:true,range:true,bubbles:true,finds:true}
 export function createPlay({renderer,camera,world,blocked,protectedHit}){
  const worlds={},canvas=renderer.domElement,ray=new T.Raycaster(),hands=new Map(),cursor=new T.Vector2()
