@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.js'
-import {V,pos} from './play-kit.js?v=4'
-export function equipment(renderer,camera,turn){
+import {V,pos} from './play-kit.js?v=6'
+export function equipment(renderer,camera,turn,restoreView=()=>{}){
  const canvas=renderer.domElement
  let item=null,touch=false,drag=null,swallow=false,last=null
  const bar=document.createElement('div'),cross=document.createElement('div')
@@ -23,11 +23,12 @@ export function equipment(renderer,camera,turn){
  if(!item)return
  const old=item;item=null;drag=last=null;cross.hidden=bar.hidden=true
  old.restore?.();if(old.source){old.source.visible=true;old.source.userData.busy=false}
+ if(!silent&&!renderer.xr.isPresenting)restoreView(old.view)
  if(!silent)old.w.sound(pos(camera),'grab',.72)
  }
  function take(w,spec){
  if(spec.source?.userData.busy)return false
- put(true);item={w,...spec};if(item.source){item.source.visible=false;item.source.userData.busy=true}
+ put(true);restoreView(null);item={w,view:Math.max(-.12,Math.min(.06,camera.rotation.x)),...spec};if(item.source){item.source.visible=false;item.source.userData.busy=true}
  label.textContent=item.label;action.textContent=item.button||'Launch'
  action.hidden=!touch&&!item.alwaysButton;cross.hidden=!item.aim;bar.hidden=false
  item.move?.(ray(),0);return true
@@ -48,6 +49,7 @@ export function equipment(renderer,camera,turn){
  if(!item)return false
  if(h&&h.o===item.table){put();swallow=true;return true}
  if(h?.o.userData.equipment&&!item.aim)return false
+ if(h?.o?.name?.startsWith('RackArrow')&&item.label==='Bow + arrow'){put(true);return false}
  if(!item.aim)return false
  drag={id:e.pointerId,x:e.clientX,y:e.clientY};last=drag
  if(!touch)item.start?.()

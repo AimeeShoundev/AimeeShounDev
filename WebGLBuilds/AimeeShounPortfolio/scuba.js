@@ -1,9 +1,9 @@
 import * as T from './vendor/three.module.js'
-import {V,add,board,preload,ball,up} from './play-kit.js?v=4'
+import {V,add,board,preload,ball,up} from './play-kit.js?v=6'
 export async function scuba(w){
  await preload(['table'])
  const s=w.dive,scene=w.scene,level=11.5
- const dock=w.station('SCUBA STATION',['1. Select Dive to enter the reef.','2. Swim with the movement controls.','3. Rise / sink: Space / Shift or left stick.','4. Surface, choose Exit or press X to return.'],false,[0,-4])
+ const dock=w.station('SCUBA STATION',['1. Select Dive to enter the reef.','2. Swim with the movement controls.','3. Rise / sink: Space / Shift or left stick.','4. Surface, choose Exit or press X to return.'],false,[-16,0])
  const box=new T.BoxGeometry(),cylinder=new T.CylinderGeometry(1,1,1,12)
  function piece(shape,color,x,y,z,a,b,c){
  const o=add(dock,new T.Mesh(shape,new T.MeshStandardMaterial({color,roughness:.55})),x,y,z);o.scale.set(a,b,c);return o
@@ -47,14 +47,14 @@ export async function scuba(w){
  clear();s.active=false;keys.hidden=true;surface.visible=rays.visible=false;button.write('DIVE')
  scene.background.copy(base);scene.fog.color.copy(fog);scene.fog.density=density
  if(ambient){const {ctx,osc,gain}=ambient;gain.gain.setTargetAtTime(0,ctx.currentTime,.03);osc.stop(ctx.currentTime+.18);osc.onended=()=>{osc.disconnect();gain.disconnect()};ambient=null}
- s.relocate(0,w.floor(0,-2),-2,0)
+ s.relocate(-13.6,w.floor(-13.6,0),0,Math.PI/2)
  }
  s.exit=exit
  function begin(){
  if(s.active){exit();return}
  w.kit.put();s.active=true;s.exitHeld=false;elapsed=immersion=v=0;clear();button.write('RETURN')
  surface.visible=rays.visible=true;keys.hidden=w.renderer.xr.isPresenting
- s.relocate(0,level-1.48,-6.2,0);hum()
+ s.relocate(-18.3,level-1.48,0,Math.PI/2);hum()
  }
  w.on(button,begin,5,.32)
  w.stop(exit)
