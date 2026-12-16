@@ -1,5 +1,9 @@
 CLUBHOUSE VR | SPHINX TABLE TENNIS
 
+Head attachment update v2
+The face, eyes and crown use independent rigid geometry attached to the head joint.
+Upload the complete contents, including the new sphinx-head-v2.glb asset.
+
 Deployment
 Extract the entire ZIP and put its contents together in a GitHub Pages folder.
 Open index.html over HTTPS. Do not double-click the HTML file. Three.js 0.168

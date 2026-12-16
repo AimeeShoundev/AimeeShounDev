@@ -11,7 +11,7 @@ export function rival(scene,avatar,blade,c){
  const idle=avatar.animations.find(a=>a.name==='Idle_Breathing');
  // The idle includes her open-eye pose. Layer world-space aiming over that pose.
  mixer.clipAction(idle).play();mixer.update(0);
- model.traverse(m=>{if(m.isSkinnedMesh)m.frustumCulled=false});
+ model.traverse(m=>{if(m.isMesh){m.visible=true;m.frustumCulled=false}});
  const inv=Q(),world=Q(),delta=Q(),axis=V(),temp=V(),shoulder=V(),dir=V(),bend=V(),joint=V();
  function rotate(node,q){
   node.getWorldQuaternion(world);node.parent.getWorldQuaternion(inv).invert();
@@ -86,8 +86,8 @@ export function rival(scene,avatar,blade,c){
   head.getWorldPosition(temp);
   if(c.visible)look.copy(c.b.p);else look.set(X,1.48,Z+L);
   look.sub(temp);const smooth=1-Math.exp(-12*h);
-  yaw+=(clamp(Math.atan2(look.x,Math.max(.25,look.z)),-.65,.65)-yaw)*smooth;
-  pitch+=(clamp(Math.atan2(.22-look.y,Math.max(.35,look.z)),-.25,.48)-pitch)*smooth;
+  yaw+=(clamp(Math.atan2(look.x,Math.max(.25,look.z)),-.50,.50)-yaw)*smooth;
+  pitch+=(clamp(Math.atan2(.22-look.y,Math.max(.35,look.z)),-.18,.32)-pitch)*smooth;
   rotate(head,delta.setFromAxisAngle(up,yaw));
   rotate(head,delta.setFromAxisAngle(side,pitch+.11*reaction*Math.sin(c.age*10)));
   const flap=.035*Math.sin(c.clock*2.5)+win*(.14+.09*Math.sin(c.age*14));
