@@ -1,50 +1,51 @@
-CLUBHOUSE VR — WebXR + Rapier physics
-====================================
+CLUBHOUSE VR | TABLE TENNIS
 
-DEPLOY
-Extract the ZIP. Upload index.html, main.js, props.js, style.css and assets/
-into your existing GitHub Pages clubhouse folder, replacing old files.
-Keep the folder URL unchanged. Open index.html over HTTPS in Meta Quest
-Browser, allow immersive VR, and select Enter VR. Use a secure web server,
-not file://. The pinned Three.js and Rapier CDN imports require internet.
+Deployment
+Extract the entire ZIP and put its contents together in a GitHub Pages folder.
+Open index.html over HTTPS. Do not double-click the HTML file. Three.js 0.168
+and Rapier 0.14 load from jsDelivr, so internet access is required.
+Keep both GLBs in assets/. Open verify.html on the same server to run the
+physics and rules checks without a headset.
 
-QUEST 3 / TOUCH CONTROLLERS
-- Hold grip OR trigger to pick up a nearby item; aim the controller ray
-  at an item to pick it up from farther away. Release the same button to drop.
-- Swing a grabbed paddle to hit a ball. Move your hand and release to throw.
-- Left thumbstick: movement. Right thumbstick: 30-degree snap turning.
-- B or Y: reset all props to their starting positions.
-- Use the headset's normal exit-VR control to leave immersive mode.
-- Both controllers can hold separate objects simultaneously.
+Quest
+Enter VR. Aim at Start Match or Practice Mode on the scoreboard and press
+the trigger. Starting or restarting places you at the near end. Use the
+grip to pick up the paddle on the table or point and hold grip to grab it.
+Keep holding grip. The rival waits until a paddle is held. Turn your wrist
+to square the rubber face to the ball. Return after one bounce.
+On your serve, press trigger when prompted. The ball tosses automatically
+above your end line near your paddle's horizontal position. Strike as it
+descends so it bounces once on each half. Keep the paddle clear of the toss.
+Use the free controller to point at the board. Restart resets the current
+mode. Leave restores the loose balls and room play. Left stick walks, right
+stick turns, B/Y resets loose props. Stay inside your physical play boundary.
 
-DESKTOP / MOBILE FALLBACK
-- WASD / arrows or onscreen buttons: movement. Drag to look.
-- E or click: grab/drop. F or onscreen Throw: throw. R: reset props.
+Desktop
+Start Match or Practice Mode places you at the table and equips a paddle.
+Move the pointer across the game view for lateral position and height.
+Click to swing just before contact. Click once when prompted to serve.
+WASD / arrows move, E grabs or releases, F throws, R resets. After leaving,
+drag to look around and use the original object interactions.
 
-PHYSICS
-- Original clubhouse GLB is preserved byte-for-byte; no texture changes.
-- 45 tapes/cases, 6 paddles, 2 cups, 2 cans, 5 balls = 60 objects.
-- The original visible ball was exported outside the room; it is moved to
-  the table. Four duplicates of its original visible mesh restore the balls
-  at the four original rack collision-proxy positions, slightly raised to
-  rest on the shelf. Collision proxy meshes are hidden.
-- Individual convex hulls, compound paddle blade/handle hulls, sphere balls;
-  different masses, friction, damping, and restitution by object type.
-- 120 Hz fixed physics timestep, continuous collision detection, capped
-  held-object/throw velocity, and solid floor, table, net and shelf slabs.
-- Solid room perimeter (including window/door openings for containment),
-  ceiling, original interior wall mesh and furniture collider details.
-- Grabbed bodies stay dynamic and retain collision response; they are not
-  teleported through surfaces. An out-of-bounds safety reset is included.
-- Character capsule collision supports joystick walking; physically moving
-  beyond your real-world play boundary is not safe. Use Quest boundary.
-- The instruction board is a visual guide only.
+Rules and controls
+The rival serves first. Service switches after two points, then every point
+at 10-all. First to 11 with a two-point lead wins. A net serve that otherwise
+lands correctly is replayed. The rally number counts strikes including
+service. Practice has no points and the rival always starts the next rally.
+One reusable ball runs at 240 Hz with adaptive spatial subdivisions. The
+opponent plans a moving paddle contact, not a forced ball trajectory.
 
-VALIDATION / LIMITATIONS
-- Original GLB geometry and prop node names were inspected programmatically.
-- JS module syntax checked with Node; archive integrity checked.
-- CDN assets could not be fetched from the build environment. No live browser
-  physics simulation or physical headset test was possible. Test immersive
-  entry, both controller grips, paddle strikes, throws at each wall, and
-  dropped props on each table and shelf on your Quest before publishing.
-- Single-player sandbox; no multiplayer or score tracking.
+Validation and scope
+The local Clubhouse_VR project and Black_Hair_Rigged_Walk model were used
+because the submitted archives could not be downloaded. The local ZIP has a
+different compressed size. Verify the scene against your latest revision.
+The simulation checks cover game scoring, lets, repeated calls, fast impacts,
+400 serves, and 1,200 sample incoming trajectories. They do not exercise
+WebXR, the Rapier runtime or rendering. Local model checks used Three.js
+r160 without textures. No physical headset or GPU frame rate was tested.
+Very short, wide or fast balls can beat the rival. Rubber and net responses
+are approximations. The match ball uses simplified court contacts and ray
+checks against static scenery. Loose props are separate from the match
+simulation. Tracked paddles can overlap scenery. The rules cover normal
+singles rallies and automatic tosses, without full tournament officiating
+such as free-hand, concealment or service posture faults.
