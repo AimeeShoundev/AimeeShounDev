@@ -1,0 +1,1 @@
+Open index.html in Chrome or Edge. No installation or internet required. For GitHub Pages upload all three files to the same folder. Progress is stored locally when browser storage is available. Native WebGL background with CSS 3D cards; no Three.js dependency.
