@@ -1,4 +1,4 @@
-import {setup} from './match-v4.js';
+import {setup} from './match-v5.js';
 let match;const excluded=new Set();
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -17,7 +17,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-per
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(.9);
 document.body.prepend(renderer.domElement);
-const rig=new THREE.Group();scene.add(rig);rig.position.set(1.4546,.015,-.834);
+const rig=new THREE.Group();scene.add(rig);rig.position.set(-.24385,.015,.885);
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.045,100);camera.position.set(0,1.6,0);camera.rotation.order='YXZ';rig.add(camera);
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);const Q=()=>new THREE.Quaternion();
 const clamp=(v,max)=>{if(v.length()>max)v.setLength(max);return v;};

@@ -1,7 +1,8 @@
+import {spectator} from './spectator.js';
 import * as T from 'three';
 import {V,Q,X,Y,Z,L,R,dt,clamp,impact} from './flight.js';
-import {Court,move} from './court.js';
-import {rival} from './rival.js?v=2';
+import {Court,move} from './court-v4.js';
+import {rival} from './rival-v4.js';
 
 export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIER,seat,take,release,excluded}){
  const status=document.querySelector('#status'),buttons=document.querySelector('#modes');
@@ -39,6 +40,7 @@ export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIE
  const props=entities.filter(e=>e.kind==='paddle'),balls=entities.filter(e=>e.kind==='ball');
  const blade=new T.Group(),original=props[0].wrapper.children[0].clone(true);
  original.position.y-=.039;blade.add(original);
+ const watch=spectator(scene,model,c);
  const animate=rival(scene,model,blade,c);
  // Convert each existing prop's authored local axes into a common blade frame.
  for(const e of props){
@@ -49,7 +51,7 @@ export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIE
  const panel=document.createElement('canvas');panel.width=1024;panel.height=544;
  const ctx=panel.getContext('2d'),tex=new T.CanvasTexture(panel);tex.colorSpace=T.SRGBColorSpace;
  const board=new T.Mesh(new T.PlaneGeometry(1.32,.70125),new T.MeshBasicMaterial({map:tex,toneMapped:false}));
- board.position.set(1.16,1.55,-1.94);board.rotation.y=-.32;scene.add(board);
+ board.position.set(-1.60,1.41,-1.64);board.rotation.y=.48;scene.add(board);
  const labels=['Start Match','Restart Match','Practice Mode','Leave'];
  const widths=[235,266,273,145],xs=[30,280,561,849];
  function draw(){
@@ -58,7 +60,7 @@ export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIE
   last=info;draw.a=c.score[0];draw.b=c.score[1];draw.count=c.rally;draw.mode=c.practice;draw.server=c.server;
   ctx.fillStyle='#0b2035';ctx.fillRect(0,0,1024,544);
   const print=(s,x,y,size,col='#ffffff')=>{ctx.fillStyle=col;ctx.font='bold '+size+'px system-ui';ctx.fillText(s,x,y)};
-  ctx.textAlign='left';print(c.practice?'PRACTICE':'CLUBHOUSE   /   SINGLES',36,61,33,'#8edfff');
+  ctx.textAlign='left';print(c.practice?'PRACTICE':'SPHINX V5   /   SINGLES',36,61,33,'#8edfff');
   ctx.textAlign='right';print(info,988,61,34,'#ffbc76');
   ctx.textAlign='center';
   for(let i=0;i<2;i++){
@@ -172,7 +174,7 @@ export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIE
   matchBall.visible=c.visible;matchBall.position.copy(c.b.p);
   shadow.visible=c.visible&&Math.abs(c.b.p.x-X)<.76&&Math.abs(c.b.p.z-Z)<L&&c.b.p.y>Y;
   shadow.position.set(c.b.p.x,Y+.002,c.b.p.z);
-  animate(seconds)
+  animate(seconds);watch(seconds)
  }
  draw();return {select,update,held,click,cursor,get playing(){return playing}}
 }

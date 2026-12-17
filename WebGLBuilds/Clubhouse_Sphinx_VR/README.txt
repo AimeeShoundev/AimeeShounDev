@@ -1,8 +1,9 @@
 CLUBHOUSE VR | SPHINX TABLE TENNIS
 
-V4 includes the crown, eyes, face and wings in the base body geometry.
+V5 adds a second Sphinx watching from the right. The scoreboard is now on the left.
+The shared V4 model includes the crown, eyes, face and wings in the base body geometry.
 Turn, nod and wing movement are additive. The default pose remains complete.
-Upload all files together. The scoreboard shows SPHINX V4 before a match.
+Upload all files together. The scoreboard shows SPHINX V5 before a match.
 
 Deployment
 Extract the entire ZIP and put its contents together in a GitHub Pages folder.
