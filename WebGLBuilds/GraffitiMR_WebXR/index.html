@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#14121c">
-  <title>GRAFFITI MR — Quest 3 • Room scan</title>
+  <title>GRAFFITI MR — Quest 3 • Paint studio</title>
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="data:,">
   <script type="importmap">
@@ -21,21 +21,24 @@
       <button id="demo">DESKTOP PRACTICE</button>
       <button id="undo">↶ UNDO</button><button id="redo">↷ REDO</button>
       <button id="clear">CLEAR PAINT</button><button id="recenter">MOVE RACK</button>
-      <label><input type="checkbox" checked id="sound"> Scan sounds</label>
+      </div>
+    <div id="options">
+      <label><input type="checkbox" id="dots" checked> Show quiet dots</label>
+      <label><input type="checkbox" id="sound"> End chime</label>
+      <label><input type="checkbox" id="setup"> Request Quest Space Setup first</label>
     </div>
     <div id="help">
-      <strong>Quest 3</strong> • Confirm only after a new room scan. If Quest skips it, exit and rescan in Space Setup first.
-      After setup, grip to pick up or return a can and use the trigger to spray.<br>
-      <strong>Desktop</strong> • Click a can, drag to paint and scroll to resize the brush.
+      <strong>Quest 3</strong> · 10 seconds, no turning required. Trigger skips the scan. Grip to pick up or return a can. Hold the trigger to spray. B or Y brings the rack to you.<br>
+      Quest can reuse its room map. Choose Space Setup only if you need to update it.
     </div>
-    <div id="readout">Paint: —</div>
+    <div id="readout">Choose a can</div>
   </div>
   <div id="previewBar">
     <div class="brand">GRAFFITI <b>MR</b></div>
-    <span>Sample room &nbsp; / &nbsp; Drag or use the arrow keys to look around</span>
+    <span>Sample room &nbsp; / &nbsp; 10 seconds · Drag to look around if you like</span>
     <div>
       <button id="restart">Restart</button>
-      <button id="finish" disabled>Finish</button>
+      <button id="finish">Skip</button>
       <button id="stopPreview">Exit preview</button>
     </div>
   </div>

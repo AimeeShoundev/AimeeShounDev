@@ -1,38 +1,36 @@
-# Graffiti MR | Quest 3 room scan test
+# Graffiti MR · Quest 3
+## Ten-second start
 
-Use this build to check whether the glowing dots match your walls, floor and furniture. The original rack, 60 paint cans, eraser and grab behaviour are included. This build focuses on scanning. The earlier issues with grabbing, can orientation and spray timing may still be present.
+Extract the ZIP. Upload the contents of GraffitiMR_WebXR to a new GitHub Pages folder. Keep the JavaScript files, assets and vendor directories beside index.html. Open the HTTPS page in Meta Quest Browser with both controllers awake. The launch screen should say **10 seconds**.
 
-## Put the build on GitHub Pages
+1. Leave **Request Quest Space Setup first** unchecked for the short start. Uncheck **Show quiet dots** if you prefer an unobstructed view. The end chime is off by default.
+2. Select **Enter Mixed Reality** and grant spatial access. The countdown starts with the first tracked view. You can look at one spot, look around gently, or pull the trigger to skip. There is no coverage target. The dots stay fixed to detected surfaces and fade during the final second.
+3. The rack appears in front of you. Point at any color or hold the controller near a can. When cyan rings appear, squeeze the side grip once. The can snaps to your controller and stays there when you release the grip. The rack hides so the wall is clear.
+4. Point the nozzle at a surface. The colored ring shows where the spray will land. Hold the index trigger to draw and release to stop. Squeeze grip again to return the can. The eraser sits on the right of the rack and uses the same controls.
 
-1. Unzip the project. Copy everything **inside** GraffitiMR_WebXR into a new test folder in your Pages site. Include the assets and vendor folders. Keep the relative paths intact.
-2. Open the new HTTPS URL in Meta Quest Browser. If the launch menu lacks **Preview Scan**, check the folder or refresh the page.
-3. Leave **Scan sounds** checked for gentle progress tones. Turn it off before entering for a quiet scan.
+## Controller shortcuts
 
-## Test on Quest 3
+| Control | Action |
+| --- | --- |
+| Trigger during the countdown | Skip directly to the rack |
+| Grip | Pick up or return the selected can |
+| Trigger with a can | Spray paint or erase at the ring |
+| B or Y | Hide the rack, or show it where you are looking |
+| A or X | Toggle the optional room geometry check |
 
-1. Choose **Enter Mixed Reality** and allow the requested spatial data access. Complete a fresh room scan in the Quest system window if it opens.
-2. The game asks whether you just rescanned. **Only hold the trigger for one second if you actually completed a new scan of this room.** Release the trigger after confirming.
-3. If Quest skipped the scan, squeeze the grip to exit. Run a new scan in the headset's **Space Setup**, finish saving it, then re-enter the game and confirm. If the headset cannot start capture from the browser, use this same manual route. A canceled or failed request keeps the room hidden.
-4. Look slowly to both sides, up and down. The dots appear within your head's viewing direction on tracked surfaces. Follow the direction prompt to find areas you missed. The progress number measures the share of eligible surface samples you have viewed. Quest does not expose a percentage for the hardware scan.
-5. At **85%**, you can keep looking or pull the trigger once if the dots line up. They fade out and the rack appears in front of you. If the dots are misplaced, exit MR and repeat Space Setup.
-6. After the rack appears, press **A or X** to toggle the surface check. Blue shows walls and unlabeled vertical planes. Green shows identified floors, orange shows identified furniture, and purple shows other surfaces. A mesh can include several physical objects. Counts describe geometry reported by the headset.
+If you feel dizzy, remove the headset and wait until you have fully recovered. If symptoms are severe or persist, seek medical advice before using it again. See [Meta Quest 3 health and safety](https://www.meta.com/pk/legal/quest/health-and-safety-warnings/quest-3/).
 
-## Try it on a computer
+## Room data
 
-Open the same hosted page and choose **Preview Scan**. Drag or use the arrow keys to look around the sample room. Restart clears the dots. Finish becomes available at 85%. Exit preview or Escape restores desktop practice. This sample is separate from mixed reality and cannot replace missing Quest geometry.
+The ten seconds control the game's visual introduction. Quest controls its own room map. The game clears its local scene at the end of each session and reads the planes and optional meshes Quest supplies. Quest may reuse a previously mapped space. Tracking updates continue after the rack appears without restarting the timer.
 
-For a local desktop test, serve the extracted folder on localhost. With Python installed on Windows, open a terminal in the folder and run `py -m http.server 8000`, then visit http://localhost:8000/. Opening index.html directly from File Explorer will block browser modules. Use HTTPS for the headset.
+- If the room is incorrect, exit MR and run Quest Space Setup when comfortable. The optional launch checkbox asks Quest to open that flow first. If prompted, confirm with the trigger only if you actually updated the room, or squeeze grip to leave.
+- If Quest reports no usable geometry, the rack is still available. A missing aim ring means there is no paint target under the nozzle. Check the site's spatial permissions and use A or X to inspect what Quest is reporting. Walls are blue, floors green, furniture orange and other surfaces purple.
+- Paint lasts for the current MR session. Closing the session or resetting the tracking origin clears MR paint. Tracking loss suspends spraying.
+- For desktop testing, open the hosted page and click **Preview Scan** for a sample room. Click a can on the practice rack and drag on the wall to paint. Use the mouse wheel for brush size. Undo, redo and clear are desktop tools.
 
-## What the game can verify
+## Build notes
 
-- A new immersive session starts with empty app geometry, coverage and MR paint. The game requests room capture once per supported session and waits for your confirmation before displaying room data. WebXR can resolve the request without creating a new layout. Only Quest controls the system scan.
-- The game reads tracked planes and optional triangle meshes as WebXR updates them. It does not reconstruct hidden surfaces, guarantee updates when furniture moves, or store a copy of your room. If every surface disappears, the rack locks again.
-- If surfaces stay at zero, check spatial data access for the site and browser, complete Space Setup, then re-enter. The session requires local-floor and plane-detection. The game can run without mesh detection.
-- The dot effect and sounds run inside the game after Quest's own setup window closes. The system window has its own visuals.
-- Three.js 0.170.0 and the JavaScript loaders are included. The controller model loader may fetch device profiles and models from jsDelivr.
+The original GLB is unchanged. The loader centers each can around its cylinder, reads its vertex color and orients its label. Each controller holds its own can in WebXR grip space and uses its pointing direction to aim from the nozzle. Batched spray marks follow the reported surface pose. The game includes Three.js 0.170.0 and three-mesh-bvh 0.8.3 with their licenses. Controller models may load from jsDelivr.
 
-## Developer references
-
-- [Meta Quest Browser and room capture](https://developers.meta.com/vr/documentation/web/webxr-mixed-reality/)
-- [WebXR plane detection and capture semantics](https://immersive-web.github.io/plane-detection/)
-- [WebXR mesh detection](https://immersive-web.github.io/real-world-meshing/)
+Tested using desktop Chromium and simulated WebXR input. Physical Quest 3 alignment and performance still need headset testing.

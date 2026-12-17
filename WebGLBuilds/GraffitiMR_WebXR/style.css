@@ -20,3 +20,19 @@ body.previewing #previewBar{display:flex;position:fixed;z-index:4;top:0;left:0;r
   #previewBar span{text-align:center;font-size:13px}
 }
 #reticle{pointer-events:none}
+#options{pointer-events:auto;display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 0;color:#e3ebff}
+#options label{font-size:12px;display:flex;align-items:center;gap:3px;cursor:pointer}
+#options input{accent-color:#42dbf9}
+#tools button{padding:8px 10px;font-size:12px}
+body:not(.previewing) canvas{touch-action:none}
+#hud{max-width:min(555px,calc(100vw - 24px));backdrop-filter:blur(8px);background:#11101bee}
+#reticle{display:none}
+@media(max-width:600px),(max-height:690px){
+ #hud{top:7px;left:7px;padding:8px 10px;max-width:min(545px,calc(100vw - 14px))}
+ #options{margin:6px 0;gap:5px}
+ #options label{font-size:11px}
+ #help{display:none}
+ #tools button{padding:6px;font-size:11px}
+ #status,#readout{font-size:12px}
+ .brand{font-size:17px}
+}

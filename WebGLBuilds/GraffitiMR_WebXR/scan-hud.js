@@ -16,7 +16,7 @@ export class ScanHUD {
     scene.add(this.panel);
   }
   place(head,rot,preview,aspect) {
-    const scale=preview ? Math.min(1.09,aspect*1.74) : 1;
+    const scale=preview ? Math.min(1.09,aspect*1.74) : .87;
     this.panel.scale.setScalar(scale);
     this.location.set(0,preview?-.56:-.39,-1.30).applyQuaternion(rot).add(head);
     this.panel.position.copy(this.location);
@@ -26,9 +26,9 @@ export class ScanHUD {
     if(!state) { this.panel.visible=false; return; }
     this.panel.visible=true;
     const key=JSON.stringify(state);
-    if(key===this.signature || t-this.last<.084) return;
+    if(key===this.signature) return;
     this.last=t; this.signature=key;
-    const {label,title,detail,ratio=-1,metric='',alert=false,counts}=state;
+    const {label,title,detail,timer,alert=false,counts}=state;
     const c=this.ctx;
     const grad=c.createLinearGradient(0,0,1024,0);
     grad.addColorStop(0,'#50faff');grad.addColorStop(.48,'#68a8ff');grad.addColorStop(1,'#cb89ff');
@@ -40,6 +40,16 @@ export class ScanHUD {
       c.fillText(str,x,y,width);
     }
     c.clearRect(0,0,1024,266);
+    if(timer!==undefined) {
+      box(88,39,848,188,36,'rgba(9,16,33,.87)');
+      box(117,70,116,126,28,'#18354c');
+      line(String(timer),175,147,72,750,'#92fdff',108,'center');
+      line('SEC',175,181,23,700,'#ace9ff',96,'center');
+      line(title,262,122,42,700,'#f8fcff',647);
+      line(detail,262,172,33,500,'#d1dff6',646);
+      this.tex.needsUpdate=true;
+      return;
+    }
     box(3,3,1018,260,36,'rgba(8,13,30,.94)');
     c.strokeStyle=alert?'#ffc077':grad; c.lineWidth=3; c.stroke();
     const accent=alert?'#ffca8d':'#75f7ff';
@@ -48,19 +58,14 @@ export class ScanHUD {
       c.fillStyle=['#4feffa','#83a9ff','#d598ff'][i]; c.fill();
     }
     line(label,88,57,31,800,accent,655);
-    line(metric,988,62,44,800,'#f5fbff',246,'right');
+
     line(title,35,122,49,750,'white',954);
-    if(ratio>=0) {
-      box(36,145,950,12,6,'#35405c');
-      if(ratio>0) box(36,145,Math.max(12,950*Math.min(1,ratio)),12,6,grad);
-    }
     if(counts) {
       const names=['Walls','Floors','Furniture','Other','Meshes'];
       const fills=['#75bfff','#77ffb8','#ffb867','#d59dff','#b5cbff'];
       counts.forEach((n,i)=>line(names[i]+' '+n,36+193*i,232,30,700,fills[i],182));
       line(detail,36,197,31,600,'#e3ebff',956);
-    } else if(ratio>=0) {
-      line(detail,36,218,34,600,'#e3ebff',956);
+
     } else {
       const lines=detail.split('\n');
       lines.forEach((s,i)=>line(s,36,lines.length===1?201:179+47*i,35,600,'#e3ebff',958));
@@ -75,7 +80,7 @@ export class ScanHUD {
 // Start audio only from an explicit page gesture. Lack of audio never blocks capture.
 export class ScanSound {
   arm(on) {
-    this.on=on; this.last=-Infinity; this.next=0;
+    this.on=on;
     if(!on) return;
     try {
       this.ctx ||= new AudioContext();
@@ -93,10 +98,5 @@ export class ScanSound {
     gain.gain.exponentialRampToValueAtTime(.0001,start+.48);
     wave.connect(gain).connect(c.destination); wave.start(start); wave.stop(start+.5);
   }
-  progress(n,t) {
-    if(n<this.next || t-this.last<.7) return;
-    this.ping([440,554.37,659.25,739.99,880][Math.floor(n*10)%5]);
-    this.last=t; this.next=n+.09;
-  }
-  complete() { [554.37,659.25,880].forEach((v,i)=>this.ping(v,i*.105,.028)); }
+  complete() { this.ping(554.37,0,.014); this.ping(659.25,.12,.011); }
 }

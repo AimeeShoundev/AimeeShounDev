@@ -1,9 +1,10 @@
 // Samples live XRPlane and XRMesh triangles. No room models or scene data are cached.
 import * as THREE from 'three';
+import {MeshBVH, acceleratedRaycast} from './vendor/three-mesh-bvh/index.module.js';
 
 const COLOURS = [0x54aaff, 0x54ef87, 0xffac44, 0xc78aff];
-const MAX_DOTS = 27000;
-const SIZE = 0.077; // approximate distance between dots, metres
+const MAX_DOTS = 10000;
+const SIZE = 0.145; // approximate distance between dots, metres
 const CELL_COLS = 144, CELL_ROWS = 72;
 const tmp = new THREE.Vector3();
 const inv = new THREE.Matrix4();
@@ -109,17 +110,15 @@ function pointMaterial() {
         gl_Position=projectionMatrix*nearEye;
         float noise=fract(sin(dot(position,vec3(12.7,33.1,91.4)))*4154.83);
         float wave=dot(world.xyz,vec3(1.8,-2.3,.88));
-        float gradient=.5+.5*sin(wave*.78+uTime*.48+noise*.35);
+        float gradient=.5+.5*sin(wave*.78+noise*.35);
         vec3 cyan=vec3(.024,.9,1.);
         vec3 blue=vec3(.075,.21,1.);
         vec3 purple=vec3(.62,.07,1.);
         tint=mix(mix(cyan,blue,smoothstep(.04,.55,gradient)),purple,smoothstep(.53,.98,gradient));
-        float spark=exp(-age*3.1);
-        float pulse=.5+.5*sin(uTime*3.8+wave+noise*.85);
-        power=.65+.20*pulse+.46*spark;
-        reveal=uFade*smoothstep(0.,.105,age);
-        float diameter=.068*(.8+noise*.25+.23*pulse+.48*spark);
-        gl_PointSize=clamp(uPixels*diameter/max(.15,-eye.z),5.,54.)*(.25+.75*reveal);
+        power=.56;
+        reveal=uFade*smoothstep(0.,.50,age);
+        float diameter=.064;
+        gl_PointSize=clamp(uPixels*diameter/max(.15,-eye.z),5.,34.);
       }
     `,
     fragmentShader: `
@@ -168,7 +167,7 @@ export class SurfaceField {
     const r=this.items.get(key);
     if(!r) return;
     this.group.remove(r.obj);
-    r.obj.geometry.dispose(); r.debug.dispose();
+    r.obj.geometry.boundsTree=null; r.obj.geometry.dispose(); r.debug.dispose();
     if(r.dots) { r.dots.geometry.dispose(); this.allocated-=r.dots.geometry.attributes.born.count; }
     if(r.outline) { r.outline.geometry.dispose(); r.outline.material.dispose(); }
     this.items.delete(key);
@@ -181,7 +180,7 @@ export class SurfaceField {
     this.counts=[0,0,0,0]; this.planes=0; this.meshes=0; this.reported=0;
     this.dirty=true; this.lastSample=-Infinity; this.lastChange=0;
     this.accessError=false;
-    this.stats={seen:0,total:0,ratio:0,hint:'Look around slowly',newDots:0};
+
   }
   dispose() {
     this.reset();
@@ -204,7 +203,13 @@ export class SurfaceField {
     const debug=new THREE.MeshBasicMaterial({side:THREE.DoubleSide,color:COLOURS[kind],
       transparent:true,opacity:isMesh ? .14 : .28,depthWrite:false});
     const obj=new THREE.Mesh(g,this.mask);
-    obj.userData={paintable:true,kind};
+    obj.userData={paintable:true,kind,isMesh,source};
+    if(isMesh && g.index.count>1500) {
+      try {
+        g.boundsTree=new MeshBVH(g,{indirect:true,maxLeafTris:12});
+        obj.raycast=acceleratedRaycast;
+      } catch { g.boundsTree=null; }
+    }
     const r={obj,debug,kind,isMesh,changed:source.lastChangedTime,
       baseline:new THREE.Matrix4(), active:false, dots:null};
     if(!isMesh) {
@@ -250,7 +255,7 @@ export class SurfaceField {
     if(isMesh) this.meshes++; else this.planes++;
     if(!isMesh || s.semanticLabel) this.counts[kind]++;
   }
-  // Called only after a fresh-room confirmation. A disappearing pose must never be paintable.
+  // Disappearing poses must never be paintable.
   sync(frame,ref) {
     this.counts.fill(0); this.planes=this.meshes=this.reported=0; this.accessError=false;
     let planes,meshes;
@@ -268,9 +273,9 @@ export class SurfaceField {
     return this.planes+this.meshes;
   }
   targets() {
-    // Preserve the original flat painting targets. Use triangles only on a mesh-only frame.
+    // Let a nearer table or other mesh win when a wall is behind it.
     const active=[];
-    for(const r of this.items.values()) if(r.active && (!this.planes || !r.isMesh)) active.push(r.obj);
+    for(const r of this.items.values()) if(r.active) active.push(r.obj);
     return active;
   }
   allocate(r,budget) {
@@ -292,8 +297,7 @@ export class SurfaceField {
     r.cell=new Int32Array(p.length/3);
     r.usable=new Uint8Array(p.length/3);
   }
-  // Exclude obscured samples and coincident plane/mesh points from the progress
-  // calculation. The per-eye depth pass also hides dots behind foreground surfaces.
+  // Avoid double brightness where the mesh overlaps a detected plane.
   rebuild(head) {
     this.centre.copy(head); this.depth.fill(Infinity);
     this.dirty=false;
@@ -346,12 +350,11 @@ export class SurfaceField {
   tick(head,orientation,seconds,pxPerRad) {
     const u=this.material.uniforms;
     u.uTime.value=seconds; u.uPixels.value=pxPerRad;
-    this.stats.newDots=0;
-    if(!this.dirty && seconds-this.lastSample<.05) return this.stats;
+
+    if(!this.dirty && seconds-this.lastSample<.05) return;
     this.lastSample=seconds;
     if(this.dirty || this.centre.distanceToSquared(head)>.04) this.rebuild(head);
-    let total=0,seen=0,added=0;
-    const remaining=new Uint32Array(48);
+
     // A forward head cone fits inside both eye views. Only points looked at in
     // this session get a birth time. The shader animates those points in place.
     inv.makeRotationFromQuaternion(orientation).setPosition(head).invert();
@@ -362,30 +365,17 @@ export class SurfaceField {
       let changed=false;
       for(let i=0;i<r.usable.length;i++) {
         if(!r.usable[i]) continue;
-        total++;
-        if(birth.array[i]>=0) { if(birth.array[i]<=seconds) seen++; continue; }
+        if(birth.array[i]>=0) continue;
         const a=p[3*i],b=p[3*i+1],c=p[3*i+2];
         const x=m[0]*a+m[4]*b+m[8]*c+m[12], y=m[1]*a+m[5]*b+m[9]*c+m[13];
         const z=m[2]*a+m[6]*b+m[10]*c+m[14];
         const radial=x*x+y*y;
         if(z<-.12 && radial<.39*z*z) {
-          birth.array[i]=seconds+.32*radial/(z*z)+.065*((i*13)%17)/17;
-          changed=true; added++;
-        } else {
-          const col=Math.min(11,Math.floor((Math.atan2(x,-z)/(Math.PI*2)+.5)*12));
-          const row=Math.min(3,Math.floor((Math.atan2(y,Math.hypot(x,z))/Math.PI+.5)*4));
-          remaining[12*row+col]++;
+          birth.array[i]=seconds;
+          changed=true;
         }
       }
       if(changed) birth.needsUpdate=true;
     }
-    const maxCell=remaining.indexOf(Math.max(...remaining));
-    const col=maxCell%12,row=Math.floor(maxCell/12);
-    const pitchHint=row===1?'Tilt down and turn ':'Tilt up and turn ';
-    const hint=row===0?'Look down toward the floor':row===3?'Look higher':
-            seen>total*.58 && (col<5 || col>6) ? pitchHint+(col<5?'left':'right'):
-      col<5?'Turn slowly to the left':col>6?'Turn slowly to the right':row===1?'Look a little lower':'Look a little higher';
-    this.stats={total,seen,ratio:total?seen/total:0,newDots:added,hint};
-    return this.stats;
   }
 }
