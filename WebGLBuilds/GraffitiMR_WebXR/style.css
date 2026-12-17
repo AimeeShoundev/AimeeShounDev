@@ -1,1 +1,22 @@
 *{box-sizing:border-box}body{margin:0;overflow:hidden;background:#121018;color:#fff;font:14px system-ui,Arial}canvas{display:block}#hud{position:fixed;z-index:10;top:12px;left:12px;max-width:min(530px,calc(100vw - 24px));padding:13px 15px;background:#14121cdb;border:2px solid #f43cb5;border-radius:14px;box-shadow:0 0 18px #ff29a466;pointer-events:none}.brand{font-size:24px;font-weight:1000;font-style:italic;text-shadow:3px 3px #fd278b;letter-spacing:1px}.brand b{color:#ffb92c}#status{color:#76eaff;margin:7px 0;font-weight:700}#tools{display:flex;flex-wrap:wrap;gap:7px;pointer-events:auto}button{background:#252431;color:#fff;border:2px solid #00c5f7;border-radius:9px;font-weight:900;padding:9px;cursor:pointer}button:hover,button:focus{background:#a8267d}#enter{background:#ff8b16;color:#171014;border-color:#ffcd37}#help{font-size:12px;color:#d5d5e4;line-height:1.4;margin-top:9px}#readout{font-weight:800;margin-top:7px;color:#ffcc4b}#reticle{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff7;font-size:22px;pointer-events:none}body.xr #hud{top:4px;left:4px;max-width:360px;opacity:.9}body.xr #reticle{display:none}@media(max-width:600px){#hud{font-size:12px}.brand{font-size:18px}button{padding:7px;font-size:11px}}
+
+#hud{max-width:min(550px,calc(100vw - 24px))}
+#tools label{display:inline-flex;align-items:center;gap:5px;color:#eee;cursor:pointer;font-size:13px}
+#tools input{accent-color:#00c5f7}
+#preview{color:#89fbff}
+button:disabled{opacity:.42;cursor:default}
+#previewBar,body.xr #hud,body.previewing #hud,body.previewing #reticle{display:none}
+body.previewing canvas{cursor:grab;touch-action:none}
+body.previewing canvas:active{cursor:grabbing}
+body.previewing #previewBar{display:flex;position:fixed;z-index:4;top:0;left:0;right:0;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(#03091de8,transparent);padding:18px 26px 34px;pointer-events:none}
+#previewBar .brand{font-size:22px}
+#previewBar span{color:#e3edff;font-size:15px;font-weight:550;text-shadow:0 1px 3px #03091d}
+#previewBar button{pointer-events:auto;font-size:14px;border:1px solid #c0deff60;background:#0e142ac9;border-radius:22px;padding:9px 17px;font-weight:600}
+#previewBar button:enabled:hover,#previewBar button:focus-visible{border-color:#82efff;background:#26345b}
+#previewBar #finish:enabled{color:#0e1633;background:#74f7f6}
+@media(max-width: 910px){
+  body.previewing #previewBar{justify-content:center;flex-wrap:wrap;padding:12px}
+  #previewBar .brand{display:none}
+  #previewBar span{text-align:center;font-size:13px}
+}
+#reticle{pointer-events:none}
