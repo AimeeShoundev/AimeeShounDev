@@ -1,1 +1,1 @@
-Extract all files into the existing Clubhouse_Sphinx folder, replacing existing files when prompted. Keep the assets folder with clubhouse.glb and sphinx-v4.glb. Upload all updated files to GitHub Pages. Open sphinx-v8.html (or index.html). The VR panel should say V8.
+Extract all files into the existing Clubhouse_Sphinx game folder, replacing existing files when prompted. Keep the assets folder with clubhouse.glb and sphinx-v4.glb. Upload all updated files to GitHub Pages. Open sphinx-v9.html directly; there is intentionally no version number on the menu.

@@ -1,6 +1,6 @@
 CLUBHOUSE VR | SPHINX TABLE TENNIS
 
-V8 adds a controller menu laser with a small glowing endpoint sphere. It
+The controller menu laser has a small glowing endpoint sphere. It
 appears only while a connected controller is aimed at the actual scoreboard.
 Gold hover, turquoise confirmation, subtle menu tones (when audio is unlocked)
 and optional controller vibration give live feedback. The desktop controls
@@ -11,12 +11,16 @@ subtle turquoise accent create a relaxed lounge atmosphere with no shadow
 maps or post-processing. Both independently animated Sphinx characters and
 all existing gameplay remain.
 
-IMPORTANT: Upload EVERY extracted file, including main-v8.js, match-v8.js,
-menu-pointer-v8.js, sphinx-panel-v8.js, lighting-v8.js and spectator-v7.js.
-Open sphinx-v8.html directly to bypass an older cached index page.
-The board and desktop HUD show V8.
+IMPORTANT: Upload EVERY extracted file, including main-v9.js, match-v9.js,
+menu-pointer-v9.js, sphinx-panel-v9.js, calm-idle-v9.js, rival-v9.js,
+lighting-v8.js and spectator-v9.js. Open sphinx-v9.html directly to bypass
+an older cached index page. The board and HUD no longer show a version number.
+Start Match and Practice Mode stay turquoise while active; Restart preserves
+the current mode, and Leave clears the selection.
 The shared V4 model includes the crown, eyes, face and wings in the base body geometry.
-Turn, nod and wing movement are additive. The default pose remains complete.
+Both characters use a calm pose with authored neck and wing movement locked.
+Nod and wing-spread morphs remain zero. The opponent still reaches to serve
+and return with its paddle; both can track the ball horizontally in play.
 Upload all files together. The scoreboard shows SPHINX / TABLE TENNIS before a match.
 
 Deployment
@@ -75,3 +79,9 @@ leave transitions passed with the original Sphinx model in a local Three.js
 test. The original rules/physics verification still passed all 400 serves and
 424/429 legal returns. Physical headset feedback and Quest frame rate have
 not been tested; haptic availability and audio unlock depend on the device.
+
+Latest local checks: Start Match and Practice remain turquoise after the
+hover and pressed feedback expire; Restart preserves either mode; Leave
+clears selection. Both characters passed 360 idle/rally/point frames with
+fixed head/wing rotations and zero nod/spread morph weights. All prior
+scoring and physics tests continue to pass. Not headset-tested.

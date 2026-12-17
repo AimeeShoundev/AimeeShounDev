@@ -23,3 +23,8 @@ button:hover:not(:disabled),button:focus-visible{background:#dcb66d;color:#192d2
 button:active:not(:disabled),#modes button:first-child:active:not(:disabled){transform:translateY(2px);background:#a8e9cc;color:#163b33;box-shadow:inset 0 2px 4px #0004;outline-color:#c9ffe9}
 #modes button:first-child:hover:not(:disabled),#modes button:first-child:focus-visible{background:linear-gradient(#fff0ba,#e3b86d);color:#192d29;outline-color:#ffedbf}
 #modes button:first-child:active:not(:disabled){background:#a8e9cc;color:#163b33;outline-color:#c9ffe9}
+
+/* Keep the current mode apparent even after the controller/mouse moves away. */
+body.playing #modes button:first-child[aria-pressed="false"]:not(:hover):not(:focus-visible):not(:active){background:linear-gradient(#386962,#20423d);color:#fff4da;border-color:#c49a57}
+#modes button[aria-pressed="true"],#modes button[aria-pressed="true"]:hover,#modes button[aria-pressed="true"]:focus-visible,#modes button:first-child[aria-pressed="true"],#modes button:first-child[aria-pressed="true"]:hover,#modes button:first-child[aria-pressed="true"]:focus-visible{background:linear-gradient(#b9fae2,#65cabb);color:#173b32;border-color:#ddfff0;box-shadow:0 0 7px #82ffe050,inset 0 0 0 1px #3b8272}
+#modes button[aria-pressed="true"]:active,#modes button:first-child[aria-pressed="true"]:active{background:#b9fae2;transform:translateY(2px)}
