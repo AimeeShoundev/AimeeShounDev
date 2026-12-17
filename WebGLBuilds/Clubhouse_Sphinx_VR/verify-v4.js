@@ -1,7 +1,10 @@
-import {Court,move} from './court.js';
+import {Court,move} from './court-v4.js';
 import {Rules,V,Q,X,Y,Z,L,dt} from './flight.js';
 function check(condition,message){if(!condition)throw Error(message)}
 export function verify(){
+ const idle=new Court();
+ idle.swing();
+ check(Number.isFinite(idle.age)&&idle.age===0,'Lobby animation timer');
  const r=new Rules();
  for(let i=0;i<20;i++){
   check(r.server===1-Math.floor(i/2)%2,'Service order');

@@ -43,7 +43,7 @@ export class Court extends Rules{
  constructor(sound=()=>{},room=()=>false){
   super();this.sound=sound;this.room=room;this.b=ball();this.goal=plan();this.ai=paddle();this.hands=[paddle(),paddle()];
   this.ai.p.set(X-.25,1.09,Z-L-.08);this.ai.active=true;
-  this.from=V();this.initial=Q();this.rest=V();this.target=V();this.orientation=Q();this.neutral=Q();this.clock=0;this.shots=0;this.pending=false;this.follow=0;this.visible=false;this.delay=0
+  this.from=V();this.initial=Q();this.rest=V();this.target=V();this.orientation=Q();this.neutral=Q();this.clock=0;this.age=0;this.winner=null;this.shots=0;this.pending=false;this.follow=0;this.visible=false;this.delay=0
  }
  start(practice){this.reset(practice);this.pending=this.visible=false;this.follow=this.shots=0;this.delay=1.4;this.winner=null;this.age=0}
  toss(x=X+.14){

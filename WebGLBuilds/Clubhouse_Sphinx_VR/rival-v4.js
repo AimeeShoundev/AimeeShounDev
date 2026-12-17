@@ -5,13 +5,13 @@ import {X,Y,Z,L,V,Q,clamp} from './flight.js';
 export function rival(scene,avatar,blade,c){
  const model=avatar.scene, bone=name=>model.getObjectByName(name);
  scene.add(model,blade);
- const head=bone('Head'),body=bone('Body'),left=bone('Wing_L'),right=bone('Wing_R');
- const up=V(0,1,0),side=V(1,0,0),forward=V(0,0,1);
+ const body=bone('Body'),details=[];
+ const side=V(1,0,0);
  const mixer=new AnimationMixer(model);
  const idle=avatar.animations.find(a=>a.name==='Idle_Breathing');
  // The idle includes her open-eye pose. Layer world-space aiming over that pose.
  mixer.clipAction(idle).play();mixer.update(0);
- model.traverse(m=>{if(m.isMesh){m.visible=true;m.frustumCulled=false}});
+ model.traverse(m=>{if(m.isMesh){m.visible=true;m.frustumCulled=false;if(m.morphTargetInfluences)details.push(m.morphTargetInfluences)}});
  const inv=Q(),world=Q(),delta=Q(),axis=V(),temp=V(),shoulder=V(),dir=V(),bend=V(),joint=V();
  function rotate(node,q){
   node.getWorldQuaternion(world);node.parent.getWorldQuaternion(inv).invert();
@@ -47,7 +47,7 @@ export function rival(scene,avatar,blade,c){
   align(paw,localTip,temp.subVectors(point,joint));
   if(weight<1){leg.quaternion.slerp(arm.legRest,1-weight);paw.quaternion.slerp(arm.pawRest,1-weight)}
  }
- const animated=[head,body,left,right];
+ const animated=[body];
  const base=animated.map(o=>o.quaternion.clone());
  let yaw=0,pitch=0,lift=0;
  return function update(seconds){
@@ -57,9 +57,11 @@ export function rival(scene,avatar,blade,c){
   for(let i=0;i<animated.length;i++)base[i].copy(animated[i].quaternion);
   blade.position.copy(bat.p);blade.quaternion.copy(bat.q);
   target.set(0,-.122,-.025).applyQuaternion(bat.q).add(bat.p);
-  const reaction=!c.live&&c.winner!=null?Math.sin(Math.PI*clamp(c.age/1.15,0,1)):0;
+  // Idle frames run before the first serve. Never feed an unset point timer into a rotation.
+  const age=Number.isFinite(c.age)?c.age:0;
+  const reaction=!c.live&&c.winner!=null?Math.sin(Math.PI*clamp(age/1.15,0,1)):0;
   const win=c.winner===1?reaction:0;
-  const prep=c.server&&!c.done&&((!c.live&&c.delay>0&&c.delay<.65)||(c.live&&c.phase==='toss'&&c.age<.095));
+  const prep=c.server&&!c.done&&((!c.live&&c.delay>0&&c.delay<.65)||(c.live&&c.phase==='toss'&&age<.095));
   lift+=((prep?1:0)-lift)*(1-Math.exp(-18*h));
   home.copy(target);
   if(c.pending)home.lerp(c.goal.p,.24);
@@ -81,19 +83,22 @@ export function rival(scene,avatar,blade,c){
    }
   }
   reach(grip,target,1);
-  palm.set(X+.14,Y+.21+(c.live?Math.min(.105,c.age*1.7):0),Z-L-.18);
+  palm.set(X+.14,Y+.21+(c.live?Math.min(.105,age*1.7):0),Z-L-.18);
   reach(serve,palm,lift);
-  head.getWorldPosition(temp);
+  temp.set(0,2.25,.615);model.localToWorld(temp);
   if(c.visible)look.copy(c.b.p);else look.set(X,1.48,Z+L);
   look.sub(temp);const smooth=1-Math.exp(-12*h);
   yaw+=(clamp(Math.atan2(look.x,Math.max(.25,look.z)),-.50,.50)-yaw)*smooth;
   pitch+=(clamp(Math.atan2(.22-look.y,Math.max(.35,look.z)),-.18,.32)-pitch)*smooth;
-  rotate(head,delta.setFromAxisAngle(up,yaw));
-  rotate(head,delta.setFromAxisAngle(side,pitch+.11*reaction*Math.sin(c.age*10)));
-  const flap=.035*Math.sin(c.clock*2.5)+win*(.14+.09*Math.sin(c.age*14));
-  rotate(left,delta.setFromAxisAngle(up,-.37));
-  rotate(right,delta.setFromAxisAngle(up,.37));
-  rotate(left,delta.setFromAxisAngle(forward,flap));
-  rotate(right,delta.setFromAxisAngle(forward,-flap));
+  // The default mesh already includes the entire face, crown and wings.
+  // Motion is additive. Invalid inputs return to the complete neutral pose.
+  const turn=Number.isFinite(yaw)?clamp(yaw/.42,-.86,1):0;
+  const nod=pitch+.11*reaction*Math.sin(age*10);
+  const flap=.035*Math.sin(c.clock*2.5)+win*(.14+.09*Math.sin(age*14));
+  for(const weights of details){
+   weights[0]=turn;
+   weights[1]=Number.isFinite(nod)?clamp(nod/.32,-.55,1):0;
+   weights[2]=Number.isFinite(flap)?clamp(flap/.20,-.4,1):0;
+  }
  }
 }

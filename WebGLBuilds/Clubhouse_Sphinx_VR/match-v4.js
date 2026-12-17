@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {V,Q,X,Y,Z,L,R,dt,clamp,impact} from './flight.js';
-import {Court,move} from './court.js';
-import {rival} from './rival.js?v=2';
+import {Court,move} from './court-v4.js';
+import {rival} from './rival-v4.js';
 
 export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIER,seat,take,release,excluded}){
  const status=document.querySelector('#status'),buttons=document.querySelector('#modes');
@@ -58,7 +58,7 @@ export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIE
   last=info;draw.a=c.score[0];draw.b=c.score[1];draw.count=c.rally;draw.mode=c.practice;draw.server=c.server;
   ctx.fillStyle='#0b2035';ctx.fillRect(0,0,1024,544);
   const print=(s,x,y,size,col='#ffffff')=>{ctx.fillStyle=col;ctx.font='bold '+size+'px system-ui';ctx.fillText(s,x,y)};
-  ctx.textAlign='left';print(c.practice?'PRACTICE':'CLUBHOUSE   /   SINGLES',36,61,33,'#8edfff');
+  ctx.textAlign='left';print(c.practice?'PRACTICE':'SPHINX V4   /   SINGLES',36,61,33,'#8edfff');
   ctx.textAlign='right';print(info,988,61,34,'#ffbc76');
   ctx.textAlign='center';
   for(let i=0;i<2;i++){
