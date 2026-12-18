@@ -204,7 +204,7 @@ export class SurfaceField {
       transparent:true,opacity:isMesh ? .14 : .28,depthWrite:false});
     const obj=new THREE.Mesh(g,this.mask);
     obj.userData={paintable:true,kind,isMesh,source};
-    if(isMesh && g.index.count>1500) {
+    if(isMesh || g.index.count>1500) {
       try {
         g.boundsTree=new MeshBVH(g,{indirect:true,maxLeafTris:12});
         obj.raycast=acceleratedRaycast;
