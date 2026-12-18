@@ -18,7 +18,7 @@ renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(deviceP
 renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(.9);
 document.body.prepend(renderer.domElement);
 const rig=new THREE.Group();scene.add(rig);rig.position.set(1.4546,.015,-.834);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.045,100);camera.position.set(0,1.6,0);camera.rotation.order='YXZ';rig.add(camera);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.045,100);camera.position.set(0,1.6,0);camera.rotation.order='YXZ';rig.add(camera);scene.userData.clubhouseCamera=camera;
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);const Q=()=>new THREE.Quaternion();
 const clamp=(v,max)=>{if(v.length()>max)v.setLength(max);return v;};
 const finite=p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z);

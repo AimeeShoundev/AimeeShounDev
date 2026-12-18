@@ -5,11 +5,11 @@ export function rival(scene,model,blade,c){
  const hips=bone('Hips'),spine=bone('Spine'),head=bone('Head'),base=hips.position.y;
  const upper=bone('UpperArm_R'),lower=bone('Forearm_R'),hand=bone('Hand_R');
  const free=bone('UpperArm_L'),elbow=bone('Forearm_L');
- const shinL=bone('Shin_L'),shinR=bone('Shin_R'),plus=V(1,0,0),palm=V(),freePose=Q(),elbowPose=Q();
+ const shinL=bone('Shin_L'),shinR=bone('Shin_R');
  const left=bone('Thigh_L'),right=bone('Thigh_R');
  const a=V(),d=V(),pole=V(),joint=V(),end=V(),axis=V(-1,0,0),q=Q(),parent=Q(),target=V(),look=V();
  const eyes=[];model.traverse(o=>{if(o.isSkinnedMesh&&/_(iris|pupil|highlight)$/.test(o.material.name))eyes.push(o)});
- let walk=0,side=X+.16,twist=0,tossBlend=0;
+ let walk=0,side=X+.16,twist=0;
  model.position.set(side,0,Z-L-.41);
  model.traverse(m=>{if(m.isSkinnedMesh)m.frustumCulled=false});
  function aim(b,dir,pivot=axis){
@@ -39,22 +39,14 @@ export function rival(scene,model,blade,c){
   target.set(0,-.118,0).applyQuaternion(bat.q).add(bat.p);
   const reach=clamp((target.x-side)*.5,-.36,.36);
   spine.rotation.set(.22+clamp((target.z-model.position.z-.42)*.85,-.18,.75),twist+=((back?.32:-.14)-twist)*(1-Math.exp(-16*dt)),-reach);
-  free.rotation.set(0,-.6,-1.12+win*2.25+(c.phase==='toss'&&c.server&&c.live?.6*Math.sin(c.age*7):0));
-  elbow.rotation.set(0,-.84,.2+cheer*.55);
-  // Place the free palm under the toss, then withdraw before the stroke.
-  const preparing=c.server&&!c.done&&((!c.live&&c.delay>0&&c.delay<.57)||(c.live&&c.phase==='toss'&&c.age<.13));
-  tossBlend+=((preparing?1:0)-tossBlend)*(1-Math.exp(-20*dt));
-  if(tossBlend>.001){
-   freePose.copy(free.quaternion);elbowPose.copy(elbow.quaternion);
-   const rise=c.live?Math.min(.12,c.age*1.75):-.09*clamp(c.delay/.35,0,1);
-   palm.set(X+.14,Y+.22+rise,Z-L-.18);
-   free.getWorldPosition(a);d.subVectors(palm,a);const span=clamp(d.length(),.04,.569);d.normalize();
-   const projection=(span*span+.0057)/(2*span);
-   pole.set(.86,-1,-.33).projectOnPlane(d).normalize();
-   joint.copy(a).addScaledVector(d,projection).addScaledVector(pole,Math.sqrt(Math.max(0,.0841-projection*projection)));
-   aim(free,end.subVectors(joint,a),plus);aim(elbow,end.subVectors(palm,joint),plus);
-   free.quaternion.slerp(freePose,1-tossBlend);elbow.quaternion.slerp(elbowPose,1-tossBlend)
-  }
+  // Keep the non-paddle arm comfortably down at the rival's side.  The old
+  // repeated toss/reach IK raised this hand beside the head on nearly every
+  // serve, which looked like an incessant head-rubbing animation.  Serving
+  // and paddle strokes are still driven by the game controller and bat IK.
+  // Only a small walking sway is applied here, never an upward head reach.
+  const idleSway=.055*stride*Math.sin(walk);
+  free.rotation.set(.025*stride*Math.sin(walk),-.16,-1.40+idleSway);
+  elbow.rotation.set(0,-.18,.12);
   look.copy(c.visible?c.b.p:look.set(X,1.5,Z+L)).sub(model.position);
   head.rotation.set(clamp(Math.atan2(1.47-look.y,Math.max(.4,look.z)),-.45,.55)-spine.rotation.x+cheer*.19*Math.sin(time*13),clamp(Math.atan2(look.x,Math.max(.2,look.z)),-.95,.95)-spine.rotation.y,reach*.6);
   for(const eye of eyes){
