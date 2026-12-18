@@ -1,4 +1,4 @@
-import {setup} from './match.js?v=menu-update-2';
+import {setup} from './match.js?v=menu-update-3';
 let match;const excluded=new Set();
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';

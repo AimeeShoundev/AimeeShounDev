@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {V,Q,X,Y,Z,L,R,dt,clamp,impact} from './flight.js';
 import {Court,move} from './court.js';
-import {rival} from './rival.js?v=no-head-rub-2';
+import {rival} from './rival.js?v=no-head-nod-3';
 
 export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIER,seat,take,release,excluded}){
  const status=document.querySelector('#status'),buttons=document.querySelector('#modes');

@@ -46,7 +46,12 @@ export function rival(scene,model,blade,c){
   aim(free,V(.10,-1.0,.08),V(1,0,0));
   elbow.rotation.set(0,0,0);
   look.copy(c.visible?c.b.p:look.set(X,1.5,Z+L)).sub(model.position);
-  head.rotation.set(clamp(Math.atan2(1.47-look.y,Math.max(.4,look.z)),-.45,.55)-spine.rotation.x+cheer*.19*Math.sin(time*13),clamp(Math.atan2(look.x,Math.max(.2,look.z)),-.95,.95)-spine.rotation.y,0);
+  // Keep the head focused on the ball without any extra nodding animation.
+  head.rotation.set(
+   clamp(Math.atan2(1.47-look.y,Math.max(.4,look.z)),-.45,.55)-spine.rotation.x,
+   clamp(Math.atan2(look.x,Math.max(.2,look.z)),-.95,.95)-spine.rotation.y,
+   0
+  );
   for(const eye of eyes){
    eye.position.x=.012*clamp(head.rotation.y+spine.rotation.y,-1,1);
    eye.position.y=-.014*clamp(head.rotation.x+spine.rotation.x,-.5,.6)
