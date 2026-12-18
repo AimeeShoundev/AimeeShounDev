@@ -5,14 +5,37 @@ export class Paddle extends T.Group{
   const part=(geo,color,y,z=0)=>{
     const m=new T.Mesh(geo,new T.MeshStandardMaterial({color}));m.position.set(0,y,z);this.add(m);return m;
   };
-  part(new T.CylinderGeometry(.017,.014,.127,16),0x263643,-.148);
-  part(new T.CylinderGeometry(.018,.018,.012,16),0xff9242,-.21);
-  part(new T.CylinderGeometry(.095,.095,.012,48),0xffce88,0).rotation.x=Math.PI/2;
-  for(const side of [-1,1])part(new T.CylinderGeometry(.093,.093,.004,48),side===1?0x087b78:0xe54438,0,side*.008).rotation.x=Math.PI/2;
+  // The head origin is 43 cm above the center of the wrapped grip.
+  part(new T.CylinderGeometry(.018,.019,.17,8),0x233248,-.43);
+  part(new T.CylinderGeometry(.022,.022,.014,8),0xff9242,-.515);
+  const rim=part(new T.TorusGeometry(.135,.009,10,72),0x00bcb2,0);
+  rim.scale.y=1.23;
+  for(const side of [-1,1]){
+    const arm=part(new T.CylinderGeometry(.009,.011,.225,8),0x153456,-.242);
+    arm.position.x=side*.042;arm.rotation.z=-side*.39;
+  }
+  part(new T.CylinderGeometry(.019,.019,.014,8),0xfc8431,-.348);
+  const strings=[];
+  for(let i=-7;i<=7;i++){
+    const x=(i+.5)*.016,y=.165*Math.sqrt(1-(x/.135)**2);
+    strings.push(x,-y,0,x,y,0);
+  }
+  for(let i=-9;i<=9;i++){
+    const y=i*.017,x=.135*Math.sqrt(1-(y/.165)**2);
+    strings.push(-x,y,0,x,y,0);
+  }
+  const grid=new T.BufferGeometry();
+  grid.setAttribute('position',new T.Float32BufferAttribute(strings,3));
+  this.add(new T.LineSegments(grid,new T.LineBasicMaterial({color:0xfff5ce})));
+  this.holder=new T.Group();scene.add(this.holder);this.holder.visible=false;
+  const cup=new T.Mesh(new T.CylinderGeometry(.053,.043,.073,32),new T.MeshStandardMaterial({color:0x19364b}));
+  const band=new T.Mesh(new T.TorusGeometry(.052,.005,8,40),new T.MeshBasicMaterial({color:0x42ffe3}));
+  band.rotation.x=Math.PI/2;band.position.y=.037;
+  this.holder.add(cup,band);
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;
   this.ctx=canvas.getContext('2d');this.tex=new T.CanvasTexture(canvas);this.tex.colorSpace=T.SRGBColorSpace;
   this.label=new T.Sprite(new T.SpriteMaterial({map:this.tex,transparent:true}));
-  this.label.scale.set(.24,.045,1);this.label.position.set(0,.18,0);this.add(this.label);this.label.visible=false;
+  this.label.scale.set(.24,.045,1);this.label.position.set(0,.218,0);this.add(this.label);this.label.visible=false;
   this.visible=false;
  }
  move(pos,q){
@@ -20,9 +43,13 @@ export class Paddle extends T.Group{
   if(!this.visible||this.prev.distanceTo(pos)>.45){this.prev.copy(pos);this.oldQ.copy(q);}
   this.normal.set(0,0,1).applyQuaternion(q);this.visible=true;
  }
- pause(){this.visible=false}
+ pause(){this.visible=false;this.holder.visible=false;this.source=null;this.request=null}
  clear(){this.label.visible=false;this.source=null;this.pause();this.dock=null;this.request=null;this.back=false}
- input(event,src){if(event==='squeezestart')this.request=src}
+ input(event,src){if(event==='squeezestart'&&!this.source)this.request=src;
+  if(event==='squeezeend'){
+    if(this.request===src)this.request=null;
+    if(this.source===src){this.source=null;this.visible=false;}
+  }}
  text(line){
   this.label.visible=true;
   if(line!==this.line){
@@ -40,17 +67,19 @@ export class Paddle extends T.Group{
     else {this.source=null;this.dock=null;}
   }
   this.back=back;
-  if(this.source&&!sources.includes(this.source)){this.source=null;this.dock=null}
+  if(this.source&&!sources.includes(this.source)){this.source=null;this.visible=false}
+  this.holder.visible=true;
   if(!this.source){
     if(!this.dock){
       const dir=new T.Vector3(0,0,-1).applyQuaternion(scan.rot);dir.y=0;
       if(dir.lengthSq()<.01)dir.set(0,0,-1);
-      this.dock=dir.normalize().multiplyScalar(.39).add(scan.head);this.dock.y-=.32;
+      this.dock=dir.normalize().multiplyScalar(.39).add(scan.head);this.dock.y-=.015;
       this.rest=new T.Quaternion();
       this.rest.setFromAxisAngle(new T.Vector3(0,1,0),Math.atan2(scan.head.x-this.dock.x,scan.head.z-this.dock.z));
     }
+    this.holder.position.copy(this.dock);this.holder.position.y-=.548;
     this.move(this.dock,this.rest);
-    const handle=this.dock.clone();handle.y-=.148;
+    const handle=this.dock.clone();handle.y-=.43;
     let near=false;
     for(const src of sources){
       const pose=frame.getPose(src.gripSpace,scan.ref);
@@ -59,7 +88,7 @@ export class Paddle extends T.Group{
       if(request===src){this.source=src;this.visible=false;this.pulse();break}
     }
     this.children[1].material.color.set(near?0x48ffcf:0xff9242);
-    this.text(near?'SQUEEZE GRIP':'REACH FOR HANDLE');
+    this.text(near?'HOLD GRIP':'REACH FOR HANDLE');
     if(!this.source)return false;
   }
   const src=this.source,pose=frame.getPose(src.gripSpace,scan.ref);
@@ -68,11 +97,11 @@ export class Paddle extends T.Group{
   const axes=src.gamepad.axes||[];
   const axis=i=>Math.abs(axes[i]||0)>.35?axes[i]:0;
   const time=performance.now(),dt=Math.min(.04,(time-(this.last||time))/1000);this.last=time;
-  this.pitch=T.MathUtils.clamp((this.pitch??-.35)-axis(3)*dt,-1.45,.65);
+  this.pitch=T.MathUtils.clamp((this.pitch??-.55)-axis(3)*dt,-1.45,.65);
   this.twist=(this.twist??0)+axis(2)*dt*1.6;
   const q=new T.Quaternion().copy(pose.transform.orientation)
     .multiply(new T.Quaternion().setFromEuler(new T.Euler(this.pitch,this.twist,0,'XYZ')));
-  this.move(new T.Vector3(0,.148,0).applyQuaternion(q).add(pose.transform.position),q);
+  this.move(new T.Vector3(0,.43,0).applyQuaternion(q).add(pose.transform.position),q);
   this.text('WAVE '+game.round+'    /    '+game.kills+' KILLS    /    '+game.health+' HP');
   return true;
  }

@@ -1,4 +1,4 @@
-# Spider Survival • Ping Pong Defense
+# Spider Survival • Tennis Defense
 Separate Quest 3 AR prototype based on Spider Survival v11.
 
 ## Launch
@@ -6,13 +6,13 @@ Extract this folder into a new GitHub Pages directory such as WebGLBuilds/Spider
 
 Choose Enter mixed reality. Look around during the ten-second scan. Use A or X to inspect tracked surfaces. If walls are missing, exit and try Request Quest Space Setup first. Only detected geometry can reflect balls. This build has no simulated fallback room in AR.
 
-## Play
-Reach toward the handle with either controller until the cap turns mint. Squeeze the side grip once to snap the handle into your palm. Release the button to keep playing. B or Y pauses and recalls the paddle so you can change hands. After a loss it restarts the game. Move the holding hand's thumbstick vertically for pitch or horizontally for blade rotation.
+## Quest 3 controls
+After scanning, reach for the dark handle above the glowing cup with either controller. Hold the side grip when the end cap turns mint. The midpoint of the grip snaps to your controller. Use the holding thumbstick up/down to tune pitch and left/right to rotate the strings. Release the side grip to dock the racket and pause. Pick it up again to resume. B or Y moves the holder in front of you or restarts after a loss.
 
-Return orange balls into spiders. Mint returns can bounce off walls. There is no targeting correction or minimum exit speed. Tilt up to lift, drive forward for pace, and aim with the blade face. Edge hits lose power. Gravity is tuned to 6.5 m/s² for room-scale play. Survival ends after ten body hits. Endless replenishes health.
+Yellow tennis balls turn mint when returned. Aim with the strings and use a controlled swing. The oval head tracks both rotation and movement. Edge hits lose power. Bank shots count. No aim assist. Allow clearance for the longer racket and keep swings small.
 
 ## Desktop
-Play on desktop starts with the paddle equipped. Move the mouse to block, click to drive forward, use WASD for blade angle and R to level it. Right-drag or use arrow keys to look. Escape returns to the menu.
+Choose Play on desktop. Mouse moves the equipped racket, click drives forward, WASD tilts the strings, R levels them and right-drag looks around. Escape returns to the menu.
 
 ## Verification
-Simulated grip pickup, alignment, recall, angle, speed and misses passed. Quest controller feel, passthrough and rendering still need headset testing.
+Simulated both controllers, pickup, grip alignment, release to a fixed holder, serve and impact direction. Actual controller comfort, room tracking and visuals still need Quest testing.

@@ -180,6 +180,7 @@ function immersive(ms,frame){
     obj.material=scan.field.mask;obj.renderOrder=-50;
   }
   const held=hands.update(frame,scan,game,restart);
+  for(const b of game.balls)b.mesh.visible=held;
   if(!held){game.warn.visible=false;batch.draw([],scan.head);return;}
   game.tick(dt,scan.head,surfaces,look.copy(front).applyQuaternion(scan.rot),hands);
   const playable=game.room.pools.length>0;

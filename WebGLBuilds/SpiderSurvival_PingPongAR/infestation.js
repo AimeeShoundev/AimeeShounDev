@@ -87,10 +87,10 @@ export class Infestation{
     return false;
   }
   launch(s,head,view){
-    const mesh=new T.Mesh(sphere,orange),p=mesh.position;
+    const mesh=new T.Mesh(sphere,lemon),p=mesh.position;mesh.add(seam.clone());
     p.copy(s.pos).addScaledVector(s.normal,.13);
     const target=head.clone().addScaledVector(up,-.32).addScaledVector(v().crossVectors(view,up).normalize(),rand(-.17,.17));
-    const t=T.MathUtils.clamp(p.distanceTo(target)/(3.9+.19*Math.min(9,this.round)),.42,.93);
+    const t=T.MathUtils.clamp(p.distanceTo(target)/(4.7+.19*Math.min(9,this.round)),.37,.79);
     const vel=target.sub(p).divideScalar(t);vel.y+=gravity*t/2;
     this.balls.push({mesh,p,vel,age:0,bank:0,lock:0});this.scene.add(mesh);this.sound.ping(385);
   }
@@ -98,29 +98,29 @@ export class Infestation{
     const {p,vel}=b;
     b.age+=h;b.lock-=h;vel.y-=gravity*h;
     const step=vel.clone().multiplyScalar(h),dist=step.length();
-    ray.set(p,step.clone().normalize());ray.near=.001;ray.far=dist+.03;
+    ray.set(p,step.clone().normalize());ray.near=.001;ray.far=dist+.034;
     const wall=findSurface(ray,this.room.list);
     if(wall){
-      p.copy(wall.point).addScaledVector(wall.normal,.031);
-      vel.reflect(wall.normal).multiplyScalar(.84);b.bank++;this.sound.ping(570,0,.012);
+      p.copy(wall.point).addScaledVector(wall.normal,.0345);
+      vel.reflect(wall.normal).multiplyScalar(.77);b.bank++;this.sound.ping(570,0,.012);
     }else p.add(step);
     if(pad.visible&&b.lock<=0){
       // Transform the ball into the moving blade frame. Contact is with the
-      // closest point on a finite cylinder, including its rounded ball offset.
+      // closest point on a finite elliptical string bed, including its rounded ball offset.
       const local=p.clone().sub(end).applyQuaternion(q1.clone().invert());
-      const r=Math.hypot(local.x,local.y),scale=Math.min(1,.095/(r||1));
-      const point=v(local.x*scale,local.y*scale,T.MathUtils.clamp(local.z,-.01,.01));
+      const r=Math.hypot(local.x/.143,local.y/.175),scale=1/Math.max(1,r);
+      const point=v(local.x*scale,local.y*scale,T.MathUtils.clamp(local.z,-.006,.006));
       const sep=local.clone().sub(point),gap=sep.length();
-      if(gap<.029){
+      if(gap<.0335){
         const before=point.clone().applyQuaternion(q0).add(start);
         const after=point.clone().applyQuaternion(q1).add(end);
         const swing=after.sub(before).divideScalar(h).clampLength(0,10);
         const side=(gap>1e-6?sep.normalize():v(0,0,local.z<0?-1:1)).applyQuaternion(q1);
         const relative=vel.clone().sub(swing),closing=relative.dot(side);
-        p.addScaledVector(side,.0295-gap);
+        p.addScaledVector(side,.034-gap);
         if(closing<0){
           const tangent=relative.addScaledVector(side,-closing);
-          const rebound=.88-.19*Math.min(1,r/.095)**2;
+          const rebound=r>.9?.48:.86-.14*r*r;
           vel.copy(swing).addScaledVector(tangent,.82).addScaledVector(side,-closing*rebound);
         b.lock=.16;b.returned=true;b.mesh.material=mint;b.bank=0;b.age=0;
         this.sound.ping(960);pad.pulse();
@@ -182,6 +182,11 @@ export class Infestation{
     }
   }
 }
-const gravity=6.5,ray=new T.Raycaster(),sphere=new T.SphereGeometry(.029,18,12);
-const orange=new T.MeshStandardMaterial({color:0xff9321,emissive:0xff5100,emissiveIntensity:.62});
+const gravity=9.81,ray=new T.Raycaster(),sphere=new T.SphereGeometry(.0335,24,16);
+const lemon=new T.MeshStandardMaterial({color:0xdfff24,emissive:0xb7e000,emissiveIntensity:.45});
+const curve=new T.CatmullRomCurve3(Array.from({length:80},(_,i)=>{
+  const t=i*Math.PI/40,lat=.76*Math.cos(2*t);
+  return v(Math.cos(t)*Math.cos(lat),Math.sin(lat),Math.sin(t)*Math.cos(lat)).multiplyScalar(.0335);
+}),true);
+const seam=new T.Mesh(new T.TubeGeometry(curve,80,.00155,5,true),new T.MeshBasicMaterial({color:0xffffff}));
 const mint=new T.MeshStandardMaterial({color:0x45ffdd,emissive:0x00efbe,emissiveIntensity:.6});
