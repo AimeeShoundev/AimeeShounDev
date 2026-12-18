@@ -6,8 +6,15 @@ export class Paddle extends T.Group{
     const m=new T.Mesh(geo,new T.MeshStandardMaterial({color}));m.position.set(0,y,z);this.add(m);return m;
   };
   // The head origin is 43 cm above the center of the wrapped grip.
-  part(new T.CylinderGeometry(.018,.019,.17,8),0x233248,-.43);
+  part(new T.CylinderGeometry(.018,.019,.17,8),0xf9f6eb,-.43);
   part(new T.CylinderGeometry(.022,.022,.014,8),0xff9242,-.515);
+  this.fits={};
+  const wrap=[];
+  for(let i=0;i<=240;i++){
+    const a=i*Math.PI/10,r=.0195;
+    wrap.push(new T.Vector3(Math.cos(a)*r,-.505+i*.00063,Math.sin(a)*r));
+  }
+  part(new T.TubeGeometry(new T.CatmullRomCurve3(wrap),240,.00085,5,false),0xb8c5c8,0);
   const rim=part(new T.TorusGeometry(.135,.009,10,72),0x00bcb2,0);
   rim.scale.y=1.23;
   for(const side of [-1,1]){
@@ -44,11 +51,11 @@ export class Paddle extends T.Group{
   this.normal.set(0,0,1).applyQuaternion(q);this.visible=true;
  }
  pause(){this.visible=false;this.holder.visible=false;this.source=null;this.request=null}
- clear(){this.label.visible=false;this.source=null;this.pause();this.dock=null;this.request=null;this.back=false}
- input(event,src){if(event==='squeezestart'&&!this.source)this.request=src;
+ clear(){this.label.visible=false;this.source=null;this.pause();this.calibrate=null;this.dock=null;this.request=null;this.back=false}
+ input(event,src){if(event==='selectstart'&&this.source===src)this.calibrate=src;if(event==='squeezestart'&&!this.source)this.request=src;
   if(event==='squeezeend'){
     if(this.request===src)this.request=null;
-    if(this.source===src){this.source=null;this.visible=false;}
+    if(this.source===src){this.calibrate=null;this.source=null;this.visible=false;}
   }}
  text(line){
   this.label.visible=true;
@@ -79,7 +86,7 @@ export class Paddle extends T.Group{
     }
     this.holder.position.copy(this.dock);this.holder.position.y-=.548;
     this.move(this.dock,this.rest);
-    const handle=this.dock.clone();handle.y-=.43;
+    const handle=this.dock.clone();handle.y-=.448;
     let near=false;
     for(const src of sources){
       const pose=frame.getPose(src.gripSpace,scan.ref);
@@ -97,12 +104,28 @@ export class Paddle extends T.Group{
   const axes=src.gamepad.axes||[];
   const axis=i=>Math.abs(axes[i]||0)>.35?axes[i]:0;
   const time=performance.now(),dt=Math.min(.04,(time-(this.last||time))/1000);this.last=time;
-  this.pitch=T.MathUtils.clamp((this.pitch??-.55)-axis(3)*dt,-1.45,.65);
-  this.twist=(this.twist??0)+axis(2)*dt*1.6;
-  const q=new T.Quaternion().copy(pose.transform.orientation)
-    .multiply(new T.Quaternion().setFromEuler(new T.Euler(this.pitch,this.twist,0,'XYZ')));
-  this.move(new T.Vector3(0,.43,0).applyQuaternion(q).add(pose.transform.position),q);
-  this.text('WAVE '+game.round+'    /    '+game.kills+' KILLS    /    '+game.health+' HP');
+  const hand=src.handedness||'right',sign=hand==='left'?-1:1;
+  const fit=this.fits[hand]??={offset:new T.Quaternion().setFromEuler(
+    new T.Euler(-.24,sign*Math.PI/2,0,'XYZ')),pitch:0,roll:0};
+  const grip=new T.Quaternion().copy(pose.transform.orientation);
+  // Calibrate with the handle upright and the narrow rim facing the viewer.
+  if(this.calibrate===src){
+    const f=new T.Vector3(0,0,-1).applyQuaternion(scan.rot);
+    if(Math.hypot(f.x,f.z)>.05){
+      const yaw=Math.atan2(-f.x,-f.z);
+      fit.offset.copy(grip).invert().multiply(new T.Quaternion().setFromAxisAngle(
+        new T.Vector3(0,1,0),yaw+sign*Math.PI/2));
+      fit.pitch=fit.roll=0;this.pulse();this.confirm=time+1300;
+    }
+    this.calibrate=null;
+  }
+  fit.pitch=T.MathUtils.clamp(fit.pitch-axis(3)*dt,-1.3,1.3);
+  fit.roll+=axis(2)*dt*1.6;
+  const q=grip.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),fit.pitch))
+    .multiply(fit.offset).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),fit.roll));
+  this.move(new T.Vector3(0,.448,0).applyQuaternion(q).add(pose.transform.position),q);
+  if(time<this.confirm)this.text('GRIP ALIGNED');
+  else this.text('WAVE '+game.round+'    /    '+game.kills+' KILLS    /    '+game.health+' HP');
   return true;
  }
 }

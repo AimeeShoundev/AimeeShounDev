@@ -6,13 +6,16 @@ Extract this folder into a new GitHub Pages directory such as WebGLBuilds/Spider
 
 Choose Enter mixed reality. Look around during the ten-second scan. Use A or X to inspect tracked surfaces. If walls are missing, exit and try Request Quest Space Setup first. Only detected geometry can reflect balls. This build has no simulated fallback room in AR.
 
-## Quest 3 controls
-After scanning, reach for the dark handle above the glowing cup with either controller. Hold the side grip when the end cap turns mint. The midpoint of the grip snaps to your controller. Use the holding thumbstick up/down to tune pitch and left/right to rotate the strings. Release the side grip to dock the racket and pause. Pick it up again to resume. B or Y moves the holder in front of you or restarts after a loss.
+## Grip
+Reach for the white wrap just above the butt cap. Hold the side grip to play. Release to pause and return the racket to its cup. B or Y recalls the holder or restarts after a loss.
 
-Yellow tennis balls turn mint when returned. Aim with the strings and use a controlled swing. The oval head tracks both rotation and movement. Edge hits lose power. Bank shots count. No aim assist. Allow clearance for the longer racket and keep swings small.
+Hold the controller like an upright racket handle, thumb up in a relaxed handshake. Look ahead and tap the trigger while holding grip. The rim will face you edge-on, with the strings facing sideways. Rotate your forearm to present the strings. Use the thumbstick vertically to adjust tilt and horizontally to rotate the face. Trigger resets those adjustments. Calibration is separate for each hand during the session. This uses tracked controllers and does not measure individual finger positions.
+
+## Egg defense
+Adults crawl and pause to shoot. Return white eggs with the strings. Wall rebounds count. Floor contact stops an egg, including a returned one. After two seconds it hatches two spiderlings, up to 16 active at once. They chase your position, cost 5 HP on contact and disappear after 12 seconds. They cannot serve or block the next wave. A direct egg hit costs 10 HP. Keep swings small and clear space around you.
 
 ## Desktop
-Choose Play on desktop. Mouse moves the equipped racket, click drives forward, WASD tilts the strings, R levels them and right-drag looks around. Escape returns to the menu.
+Play on desktop starts equipped. Move the mouse to block, click to drive, WASD tilts the strings, R levels them, right-drag looks around and Escape returns to the menu.
 
-## Verification
-Simulated both controllers, pickup, grip alignment, release to a fixed holder, serve and impact direction. Actual controller comfort, room tracking and visuals still need Quest testing.
+## Checks
+Controller and room simulations passed. Real Quest grip comfort, tracking and browser rendering still need testing.
