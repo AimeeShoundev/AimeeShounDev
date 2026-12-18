@@ -1,50 +1,228 @@
-import * as THREE from 'three';
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomScan} from './room-scan.js';
 import {ScanSound} from './scan-hud.js';
-function cloneSkeleton(source){const clone=source.clone(true),map=new Map();function pair(a,b){map.set(a,b);a.children.forEach((c,i)=>pair(c,b.children[i]));}pair(source,clone);source.traverse(a=>{if(a.isSkinnedMesh){const b=map.get(a);b.skeleton=a.skeleton.clone();b.skeleton.bones=a.skeleton.bones.map(bone=>map.get(bone));b.bind(b.skeleton,a.bindMatrix);}});return clone;}
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {XRControllerModelFactory} from 'three/addons/webxr/XRControllerModelFactory.js';
+import {PreviewRoom} from './preview-room.js';
+import {SurfaceField} from './surface-field.js';
+import {SwarmRenderer,clips} from './swarm-renderer.js';
+import {Hands,makePistol,makeSpray} from './weapons.js';
+import {Infestation,RULES} from './infestation.js';
+
 const $=id=>document.getElementById(id), status=t=>$('status').textContent=t;
-const scene=new THREE.Scene();scene.background=new THREE.Color('#19242a');
-const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.01,60);camera.position.set(0,1.6,3.3);
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xffffff,0x777e88,2.4));const light=new THREE.DirectionalLight(0xffffff,2.5);light.position.set(2,4,2);scene.add(light);
-const surfaces=new THREE.Group();scene.add(surfaces);const planeMap=new Map();const ray=new THREE.Raycaster();ray.far=12;
-let roomScan=null; const sound=new ScanSound(); let scanStart=0,scanDone=false; let session=null,debug=false,desktop=false,kills=0,spawnClock=0,activeSpiders=[],falling=[],heldBy=null,triggerDown=false,mouseDown=false;
-let health=100, gunHolder=null, lastShot=0, now=0; const templates={};const gltfLoader=new GLTFLoader();
-await Promise.all(['Walking','Running','Idle','Attack','Killed','Dead'].map(async n=>{try{const g=await gltfLoader.loadAsync('assets/Spider_'+n+'.glb');templates[n]=g}catch(e){console.warn(n,e)}}));
-// Shared black materials across all six animation states, preserving normal maps and skinning.
-const blackMaterials=new Map();
-for(const t of Object.values(templates)) t.scene.traverse(o=>{if(!o.isMesh)return;const black=m=>{if(!blackMaterials.has(m)){const b=m.clone();b.color?.setHex(0x090909);if(b.emissive)b.emissive.setHex(0);b.map=null;b.vertexColors=false;b.roughness=.68;b.metalness=.05;b.needsUpdate=true;blackMaterials.set(m,b);}return blackMaterials.get(m);};o.material=Array.isArray(o.material)?o.material.map(black):black(o.material);});
-const fallbackMat=new THREE.MeshStandardMaterial({color:0x090909,roughness:.8});
-function spiderModel(anim){const t=templates[anim]||templates.Walking;if(t){const model=cloneSkeleton(t.scene);const mixer=new THREE.AnimationMixer(model);const clip=t.animations[0];if(clip){const action=mixer.clipAction(clip);if(anim==='Killed'){action.setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true}action.play()}return {model,mixer}}const model=new THREE.Mesh(new THREE.SphereGeometry(.08,8,8),fallbackMat);return {model,mixer:null}}
-const testSurfaces=[];
-function makeTestRoom(){const mat=new THREE.MeshBasicMaterial({color:0x52616a,transparent:true,opacity:.23,side:THREE.DoubleSide,depthWrite:false});for(const [p,r,w,h] of [[[0,0,0],[-Math.PI/2,0,0],4.5,4.6],[[0,1.45,-2.3],[0,0,0],4.5,2.9],[[-2.2,1.45,0],[0,Math.PI/2,0],4.6,2.9],[[2.2,1.45,0],[0,-Math.PI/2,0],4.6,2.9],[[0,2.9,0],[Math.PI/2,0,0],4.5,4.6]]){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat.clone());m.position.set(...p);m.rotation.set(...r);m.userData.surface=true;m.userData.fallback=true;surfaces.add(m);testSurfaces.push(m)}}makeTestRoom();
-function activeSurfaces(){return session?(roomScan?.field.targets().filter(m=>!m.userData.isMesh || m.userData.kind===2 || !roomScan.field.targets().some(t=>!t.userData.isMesh))||[]):testSurfaces}
-function sample(surface){const a=surface.geometry.attributes.position,idx=surface.geometry.index;const n=(idx?idx.count:a.count)/3;let tri=Math.floor(Math.random()*n)*3;const v=i=>new THREE.Vector3().fromBufferAttribute(a,idx?idx.getX(tri+i):tri+i);let u=Math.random(),w=Math.random();if(u+w>1){u=1-u;w=1-w}return v(0).multiplyScalar(1-u-w).addScaledVector(v(1),u).addScaledVector(v(2),w)}
-function project(surface,point){const g=surface.geometry;if(g.boundsTree){const h=g.boundsTree.closestPointToPoint(point,{});if(h)return h.point.clone();}const a=g.attributes.position,idx=g.index;let best=Infinity,out=point.clone();const tri=new THREE.Triangle(),v=new THREE.Vector3();for(let i=0;i<(idx?idx.count:a.count);i+=3){for(const [j,k] of [[0,'a'],[1,'b'],[2,'c']])tri[k].fromBufferAttribute(a,idx?idx.getX(i+j):i+j);tri.closestPointToPoint(point,v);const d=v.distanceToSquared(point);if(d<best){best=d;out.copy(v);}}return out;}
-function surfaceNormal(surface,local,previous){if(!surface.userData.isMesh)return new THREE.Vector3(0,session?1:0,session?0:1).transformDirection(surface.matrixWorld);const g=surface.geometry,h=g.boundsTree?.closestPointToPoint(local,{});if(h&&h.faceIndex!=null){const a=g.attributes.position,i=g.index,k=h.faceIndex*3;const tri=new THREE.Triangle(...[0,1,2].map(j=>new THREE.Vector3().fromBufferAttribute(a,i?i.getX(k+j):k+j)));return tri.getNormal(new THREE.Vector3()).transformDirection(surface.matrixWorld);}return previous?.clone()||new THREE.Vector3(0,1,0);}
-function spawn(surface){surface.updateMatrixWorld(true);const local=sample(surface);const world=surface.localToWorld(local.clone());const normal=surfaceNormal(surface,local);const eye=renderer.xr.isPresenting?renderer.xr.getCamera().position:camera.position;if(normal.dot(eye.clone().sub(world))<0)normal.negate();const {model,mixer}=spiderModel('Walking');scene.add(model);const box=new THREE.Box3().setFromObject(model);const size=box.getSize(new THREE.Vector3());model.scale.setScalar(.22/Math.max(size.x,size.y,size.z,.001));const s={model,mixer,surface,local,target:sample(surface),normal,speed:.12+Math.random()*.18,alive:true,kind:Math.floor(Math.random()*4),anim:"Walking",hp:1,attackAt:0,idleUntil:0};model.position.copy(world).addScaledVector(normal,.018);activeSpiders.push(s)}
-let wave=0,waveClock=0,spawnDebt=0,spawned=0,surfaceCursor=0;
-const waveCounts=[20,40,65,90,125,160,190,220];
-function targetCount(){return waveCounts[Math.min(wave-1,waveCounts.length-1)]||0}
-function startWave(){wave++;waveClock=0;spawnDebt=0;spawned=0;status("Infestation growing")}
-function spawnBatch(){health=100;kills=0;for(const s of activeSpiders){s.mixer?.stopAllAction();scene.remove(s.model)}activeSpiders=[];falling=[];wave=0;surfaceCursor=0;startWave();}
-function tickWaves(dt){if(!wave||health<=0||!(session?scanDone:desktop))return;const available=activeSurfaces();if(!available.length)return;waveClock+=dt;spawnDebt+=dt*2.5;let alive=activeSpiders.filter(s=>s.alive).length;while(spawnDebt>=1&&spawned<targetCount()&&alive<220){spawnDebt--;const surf=available[surfaceCursor++%available.length];spawn(surf);const s=activeSpiders.at(-1);s.kind=Math.random()<Math.min(.75,.12+wave*.07)?(Math.random()<.35?3:2):(Math.random()<.5?0:1);s.speed*=Math.min(1.65,1+wave*.04);spawned++;alive++;}if((spawned>=targetCount()&&alive===0&&waveClock>=25)||waveClock>=90)startWave();const corpses=activeSpiders.filter(s=>s.landed);for(const s of corpses.slice(0,Math.max(0,corpses.length-45))){s.mixer?.stopAllAction();scene.remove(s.model);activeSpiders.splice(activeSpiders.indexOf(s),1)}$('score').textContent=`Alive ${alive} · Kills ${kills} · HP ${health}`;}
-function replaceAnimation(s,anim){if(s.anim===anim)return;s.anim=anim;const {model,mixer}=spiderModel(anim);model.position.copy(s.model.position);model.quaternion.copy(s.model.quaternion);model.scale.copy(s.model.scale);s.mixer?.stopAllAction();s.mixer?.uncacheRoot(s.model);scene.remove(s.model);scene.add(model);s.model=model;s.mixer=mixer}
-const can=new THREE.Group();const canBody=new THREE.Mesh(new THREE.CylinderGeometry(.045,.047,.21,16),new THREE.MeshStandardMaterial({color:0x31d988,metalness:.05,roughness:.32}));can.add(canBody);const top=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.025,12),new THREE.MeshStandardMaterial({color:0x161616}));top.position.y=.12;can.add(top);const nozzle=new THREE.Mesh(new THREE.BoxGeometry(.018,.014,.02),new THREE.MeshStandardMaterial({color:0xffffff}));nozzle.position.set(0,.14,-.01);can.add(nozzle);const band=new THREE.Mesh(new THREE.CylinderGeometry(.0475,.0475,.065,16),new THREE.MeshStandardMaterial({color:0x101515}));band.position.y=-.03;can.add(band);can.position.set(.35,1.15,-.8);scene.add(can);
-const gun=new THREE.Group();const gunAsset=await gltfLoader.loadAsync('assets/gun.glb');const gm=gunAsset.scene;const gb=new THREE.Box3().setFromObject(gm);const gs=gb.getSize(new THREE.Vector3());gm.position.sub(gb.getCenter(new THREE.Vector3()));gun.add(gm);gun.scale.setScalar(.25/Math.max(gs.x,gs.y,gs.z,.001));gun.position.set(-.35,1.15,-.8);scene.add(gun);
-const gunVelocity=new THREE.Vector3(),gunLast=new THREE.Vector3();let gunDropped=false;
-function gunPhysics(dt){if(gunHolder){const pos=gun.getWorldPosition(new THREE.Vector3());gunVelocity.lerp(pos.clone().sub(gunLast).divideScalar(Math.max(dt,.001)),.4);gunVelocity.clampLength(0,5);gunLast.copy(pos);return;}if(!gunDropped)return;const prev=gun.position.clone();gunVelocity.y-=9.81*dt;const move=gunVelocity.clone().multiplyScalar(dt);const len=move.length();if(len<1e-6)return;const hit=new THREE.Raycaster(prev,move.clone().normalize(),0,len+.065).intersectObjects(activeSurfaces(),false)[0];if(hit){const n=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);if(n.dot(move)>0)n.negate();gun.position.copy(hit.point).addScaledVector(n,.065);gunVelocity.reflect(n).multiplyScalar(.28);if(n.y>.6&&gunVelocity.length()<.45){gunVelocity.set(0,0,0);gunDropped=false;}}else gun.position.add(move);if(gun.position.y<-.5){gun.position.y=.09;gunVelocity.set(0,0,0);gunDropped=false;}}
-const beamMat=new THREE.MeshBasicMaterial({color:0x86ffbb,transparent:true,opacity:.7});const sprayBeam=new THREE.Mesh(new THREE.CylinderGeometry(.004,.023,1,8,1,true),beamMat);sprayBeam.visible=false;scene.add(sprayBeam);
-const controllers=[];for(let i=0;i<2;i++){const c=renderer.xr.getController(i);scene.add(c);const grip=renderer.xr.getControllerGrip(i);const controllerVisual=new XRControllerModelFactory().createControllerModel(grip);grip.add(controllerVisual);scene.add(grip);const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-3)]),new THREE.LineBasicMaterial({color:0xaaffbb}));c.add(line);const state={c,grip,controllerVisual,holding:false,trigger:false};controllers.push(state);c.addEventListener('squeezestart',()=>{if(session&&!scanDone){roomScan?.grip();return;}if(state.holding||gunHolder===state)return;const p=new THREE.Vector3();grip.getWorldPosition(p);const q=new THREE.Vector3();can.getWorldPosition(q);const g=gun.getWorldPosition(new THREE.Vector3());const aim=new THREE.Raycaster(p,new THREE.Vector3(0,0,-1).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion())),0,3);if(!gunHolder&&(p.distanceTo(g)<.24)){gunHolder=state;grip.attach(gun);gunVelocity.set(0,0,0);gunLast.copy(gun.getWorldPosition(new THREE.Vector3()));gun.updateMatrixWorld(true);state.controllerVisual.visible=false;return;}if(heldBy)return;if(p.distanceTo(q)<.45 || new THREE.Raycaster(p,new THREE.Vector3(0,0,-1).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion())),0,3).intersectObject(can,true).length){state.holding=true;heldBy=state;grip.add(can);can.position.set(0,0,-.035);can.rotation.set(0,0,0)}});c.addEventListener('squeezeend',()=>{if(gunHolder===state){gunHolder=null;state.controllerVisual.visible=true;scene.attach(gun);gunDropped=true;}if(state.holding){state.holding=false;heldBy=null;scene.attach(can);can.position.set(.35,1.15,-.8);can.rotation.set(0,0,0)}});c.addEventListener('selectstart',()=>{if(session&&!scanDone){roomScan?.press();return;}state.trigger=true;});c.addEventListener('selectend',()=>state.trigger=false)}
-const sprayOrigin=new THREE.Vector3(),sprayDir=new THREE.Vector3(),tmp=new THREE.Vector3(),tmp2=new THREE.Vector3();
-function spray(origin,dir,shot=false){if(health<=0)return;let closest=null,best=Infinity;for(const s of activeSpiders){if(!s.alive)continue;const to=tmp.copy(s.model.position).sub(origin);const depth=to.dot(dir);if(depth<0||depth>(shot?12:3))continue;const dist=tmp2.copy(to).addScaledVector(dir,-depth).length();const threshold=shot?.10:.13+depth*.035;if(dist<threshold&&depth<best){best=depth;closest=s}}if(closest){closest.hp-=shot?1:.075;if(closest.hp>0){closest.idleUntil=0;closest.target=sample(closest.surface);replaceAnimation(closest,"Running");return;}closest.alive=false;kills++;$('score').textContent='Spiders sprayed: '+kills;replaceAnimation(closest,'Killed');closest.fallVelocity=closest.normal.clone().multiplyScalar(.22);closest.fallVelocity.y=Math.min(0,closest.fallVelocity.y);closest.fallTime=0;closest.landed=false;falling.push(closest);if(heldBy?.c.gamepad?.hapticActuators?.[0])heldBy.c.gamepad.hapticActuators[0].pulse(.25,35).catch(()=>{})}}
-function updatePlanes(frame){if(!session||!frame)return;const ref=renderer.xr.getReferenceSpace();if(!ref)return;const detected=frame.detectedPlanes;if(!detected)return;for(const [plane,obj] of planeMap){if(!detected.has(plane)){surfaces.remove(obj);obj.geometry.dispose();planeMap.delete(plane)}}for(const plane of detected){const pose=frame.getPose(plane.planeSpace,ref);if(!pose||!plane.polygon||plane.polygon.length<3)continue;let mesh=planeMap.get(plane);if(!mesh){const shape=new THREE.Shape();plane.polygon.forEach((p,i)=>i?shape.lineTo(p.x,-p.z):shape.moveTo(p.x,-p.z));const geometry=new THREE.ShapeGeometry(shape);mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:0x41fa91,transparent:true,opacity:.14,side:THREE.DoubleSide,depthWrite:false}));mesh.userData.surface=true;surfaces.add(mesh);planeMap.set(plane,mesh)}const p=pose.transform.position,q=pose.transform.orientation;mesh.position.set(p.x,p.y,p.z);mesh.quaternion.set(q.x,q.y,q.z,q.w);mesh.rotateX(-Math.PI/2)}for(const t of testSurfaces)t.visible=false;for(const m of planeMap.values())m.visible=debug}
-const panelCanvas=document.createElement('canvas');panelCanvas.width=1024;panelCanvas.height=128;const ctx=panelCanvas.getContext('2d');const panelTex=new THREE.CanvasTexture(panelCanvas);const panel=new THREE.Mesh(new THREE.PlaneGeometry(.85,.106),new THREE.MeshBasicMaterial({map:panelTex,transparent:true,depthTest:false}));scene.add(panel);panel.visible=false;let panelText='';function showPanel(text){panel.visible=true;if(text!==panelText){panelText=text;ctx.clearRect(0,0,1024,128);ctx.fillStyle='#142b25';ctx.fillRect(0,0,1024,128);ctx.fillStyle='#aaffcc';ctx.font='bold 39px sans-serif';ctx.textAlign='center';ctx.fillText(text,512,78);panelTex.needsUpdate=true}const head=renderer.xr.getCamera();panel.position.copy(head.position).add(new THREE.Vector3(0,.22,-1.4).applyQuaternion(head.quaternion));panel.quaternion.copy(head.quaternion)}
-const mistGeo=new THREE.BufferGeometry();const mistPos=new Float32Array(180*3);mistGeo.setAttribute('position',new THREE.BufferAttribute(mistPos,3));const cloud=new THREE.Points(mistGeo,new THREE.PointsMaterial({color:0xcaffad,size:.025,transparent:true,opacity:.45,depthWrite:false}));cloud.frustumCulled=false;scene.add(cloud);cloud.visible=false;function mist(o,d,t){cloud.visible=true;for(let i=0;i<180;i++){const l=((i/180+t*.0018)%1)*3;const r=.04*l;mistPos[i*3]=o.x+d.x*l+(Math.random()-.5)*r;mistPos[i*3+1]=o.y+d.y*l+(Math.random()-.5)*r;mistPos[i*3+2]=o.z+d.z*l+(Math.random()-.5)*r}mistGeo.attributes.position.needsUpdate=true}
-let last=0;renderer.setAnimationLoop((time,frame)=>{const dt=Math.min(.05,(time-last)/1000||.016);last=time;now=time;if(session&&frame&&roomScan){let pose=null;try{pose=frame.getViewerPose(roomScan.ref)}catch{};const eye=renderer.xr.getCamera().cameras[0];roomScan.tick(time,frame,pose,eye?.viewport?.w&&pose?.views[0]?eye.viewport.w*pose.views[0].projectionMatrix[5]*.5:900);if(roomScan.ready&&!scanDone&&activeSurfaces().length){scanDone=true;spawnBatch();}if(!roomScan.ready){renderer.render(scene,camera);return;}}gunPhysics(dt);spawnClock+=dt;tickWaves(dt);for(const s of activeSpiders){if(!s.alive)continue;s.mixer?.update(dt);if(!s.surface.parent || (session&&!activeSurfaces().includes(s.surface))){s.alive=false;scene.remove(s.model);continue}const eye=(session?renderer.xr.getCamera():camera).getWorldPosition(new THREE.Vector3());const distance=s.model.position.distanceTo(eye);if(health>0&&s.kind>=2&&distance<3){const localEye=s.surface.worldToLocal(eye.clone());if(session&&!s.surface.userData.isMesh)localEye.y=0;else if(!session)localEye.z=0;const probe=s.local.clone().lerp(localEye,.15);const wp=s.surface.localToWorld(probe.clone());const normal=new THREE.Vector3(0,session?1:0,session?0:1).transformDirection(s.surface.matrixWorld);const hit=new THREE.Raycaster(wp.clone().addScaledVector(normal,.1),normal.clone().negate(),0,.2).intersectObject(s.surface,false);if(hit.length)s.target=probe;if(distance<.65){replaceAnimation(s,'Attack');if(time>s.attackAt){health=Math.max(0,health-(s.kind===3?15:8));s.attackAt=time+1200;}continue;}replaceAnimation(s,'Running');}else if(s.kind===1&&distance<1.2){replaceAnimation(s,'Running');}else if(time>s.idleUntil&&Math.random()<dt*.12){s.idleUntil=time+1200;replaceAnimation(s,'Idle');}else if(time<s.idleUntil)continue;else replaceAnimation(s,'Walking');const delta=s.target.clone().sub(s.local);if(delta.length()<.035)s.target=sample(s.surface);else {const step=Math.min(s.speed*(s.anim==='Running'?2.8:1)*dt,delta.length());s.local.addScaledVector(delta.normalize(),step);}s.local.copy(project(s.surface,s.local));const n=surfaceNormal(s.surface,s.local,s.normal);if(n.dot(s.normal)<0)n.negate();s.normal.copy(n);const pos=s.surface.localToWorld(s.local.clone());const forward=delta.transformDirection(s.surface.matrixWorld);const right=new THREE.Vector3().crossVectors(s.normal,forward).normalize();if(right.lengthSq()>.1)s.model.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right.negate(),s.normal,forward.clone().negate()));s.model.position.copy(pos).addScaledVector(s.normal,.025)}for(let i=falling.length-1;i>=0;i--){const s=falling[i];s.mixer?.update(dt);s.fallTime+=dt;if(!s.landed){s.fallVelocity.y-=9.8*dt;s.model.position.addScaledVector(s.fallVelocity,dt);s.model.rotateX(dt*4);const previousY=s.model.position.y-s.fallVelocity.y*dt;const floorRay=new THREE.Raycaster(new THREE.Vector3(s.model.position.x,Math.max(previousY,s.model.position.y)+.08,s.model.position.z),new THREE.Vector3(0,-1,0),0,Math.abs(previousY-s.model.position.y)+.2);const floors=activeSurfaces().filter(m=>{const n=new THREE.Vector3(0,session?1:0,session?0:1).transformDirection(m.matrixWorld);return Math.abs(n.y)>.85&&(session?m.userData.kind===1||(!m.userData.source?.semanticLabel&&m.position.y<.25):m.position.y<.1)});const hit=floorRay.intersectObjects(floors,false)[0];const floorY=hit?.point.y??0;if(s.fallVelocity.y<=0&&s.model.position.y<=floorY+.055){s.model.position.y=floorY+.055;replaceAnimation(s,'Dead');s.model.quaternion.setFromAxisAngle(new THREE.Vector3(0,0,1),Math.PI-.65);s.landed=true;falling.splice(i,1)}}}sprayBeam.visible=false;cloud.visible=false;if(session&&scanDone){if(!health)showPanel(`GAME OVER · KILLS ${kills}`);else panel.visible=false;for(const st of controllers)if(st.holding&&st.trigger){can.localToWorld(sprayOrigin.set(0,.14,-.025));sprayDir.set(0,0,-1).applyQuaternion(can.getWorldQuaternion(new THREE.Quaternion()));spray(sprayOrigin,sprayDir);mist(sprayOrigin,sprayDir,time)} if(gunHolder?.trigger&&time-lastShot>260){lastShot=time;gun.getWorldPosition(sprayOrigin);sprayDir.set(0,0,-1).applyQuaternion(gun.getWorldQuaternion(new THREE.Quaternion()));spray(sprayOrigin,sprayDir,true);const end=sprayOrigin.clone().addScaledVector(sprayDir,5);const tracer=new THREE.Line(new THREE.BufferGeometry().setFromPoints([sprayOrigin.clone(),end]),new THREE.LineBasicMaterial({color:0xffdd66}));scene.add(tracer);setTimeout(()=>{scene.remove(tracer);tracer.geometry.dispose();tracer.material.dispose()},65);} }else if(desktop&&mouseDown){camera.getWorldPosition(sprayOrigin);ray.setFromCamera(pointer,camera);spray(sprayOrigin,ray.ray.direction)}renderer.render(scene,camera)});
-const pointer=new THREE.Vector2(0,0);window.addEventListener('pointermove',e=>{pointer.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight*2-1))});renderer.domElement.addEventListener('pointerdown',()=>{mouseDown=true});window.addEventListener('pointerup',()=>mouseDown=false);
-$('demo').onclick=()=>{desktop=true;status('Desktop test mode · virtual walls and ceiling · click/drag to spray');spawnBatch()};$('reset').onclick=()=>{spawnBatch()};$('debug').onclick=()=>{debug=!debug;for(const s of surfaces.children)s.visible=debug};
-$('enter').onclick=async()=>{if(!navigator.xr){status('WebXR unavailable. Use Quest Browser on HTTPS.');return}try{const supported=await navigator.xr.isSessionSupported('immersive-ar');if(!supported){status('Immersive AR not supported in this browser.');return}sound.arm(true);session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local-floor','plane-detection'],optionalFeatures:['mesh-detection']});await renderer.xr.setSession(session);scene.background=null;document.body.classList.add('xr');session.addEventListener('end',()=>{for(const st of controllers){st.controllerVisual.visible=true;st.holding=false;st.trigger=false;}gunHolder=null;heldBy=null;gunDropped=false;gunVelocity.set(0,0,0);scene.add(gun,can);gun.position.set(-.35,1.15,-.8);gun.rotation.set(0,0,0);can.position.set(.35,1.15,-.8);can.rotation.set(0,0,0);roomScan?.dispose();roomScan=null;session=null;desktop=false;wave=0;scanDone=false;panel.visible=false;can.visible=gun.visible=true;for(const s of activeSpiders)scene.remove(s.model);activeSpiders=[];falling=[];scene.background=new THREE.Color('#19242a');document.body.classList.remove('xr')});for(const s of activeSpiders)scene.remove(s.model);activeSpiders=[];falling=[];scanStart=performance.now();scanDone=false;for(const t of testSurfaces)t.visible=false;can.visible=gun.visible=false;roomScan=new RoomScan({scene,session,ref:renderer.xr.getReferenceSpace(),sound,dots:true,notify:status,onLock:()=>{scanDone=false;panel.visible=false;},onReady:(head,rot)=>{can.visible=gun.visible=true;can.position.copy(head).add(new THREE.Vector3(.3,-.35,-.65).applyQuaternion(rot));gunDropped=false;gunVelocity.set(0,0,0);gun.position.copy(head).add(new THREE.Vector3(-.3,-.35,-.65).applyQuaternion(rot));gun.quaternion.copy(rot);},onReset:()=>{for(const s of activeSpiders)scene.remove(s.model);activeSpiders=[];falling=[];scanDone=false;},onLeave:()=>session.end()});}catch(e){status('Could not start passthrough: '+e.message)}};
-window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});status('Ready · animated spider assets loaded · enter passthrough or desktop test');
+const canvas=$('game'),scene=new T.Scene(),camera=new T.PerspectiveCamera(69,1,.018,60);
+const sound=new ScanSound(),load=new GLTFLoader(),models={};
+let batch,hands,game,session,scan,practice,field,renderer,shadow;
+let endless=true,soundOn=true,gun=true,debug=false,active=false,clicked=false,recenter=false;
+let last,now=0,dt=0,nextShot=0,nextHiss=0;
+const hero={alive:true,q:new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),2.27),
+  pos:new T.Vector3(),normal:new T.Vector3(0,1,0),anim:'Idle',elapsed:0,size:1};
+const pointer=new T.Vector2(),ray=new T.Raycaster(),heroView=[hero];
+const hemi=new T.HemisphereLight(0xf7ffff,0xb5c0cd,1.76),key=new T.DirectionalLight(0xfff6e6,1.62);
+key.position.set(2,4,2);scene.add(hemi,key);
+const narrow=matchMedia('(max-width:780px),(max-aspect-ratio:1/1)');
+function resize(){
+  if(!renderer||renderer.xr.isPresenting)return;
+  const ratio=innerWidth/innerHeight;
+  camera.aspect=ratio;camera.fov=practice?69:36;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  if(practice)return;
+  const small=narrow.matches;
+  camera.position.set(0,2.63,2.64);camera.lookAt(0,.35,0);
+  const height=2*camera.position.distanceTo(new T.Vector3(0,.35,0))*Math.tan(Math.PI/10);
+  hero.size=height*(small?Math.min(ratio*.238,.146):Math.min(ratio*.232,.335));
+  const dx=height*ratio*(small?.25:.19),dy=height*(small?.23:.01);
+  hero.pos.set(dx,dy*.752+.35-hero.size*.35,-dy*.654);
+  if(shadow){shadow.position.copy(hero.pos);shadow.scale.setScalar(hero.size*2.25);}
+}
+function hud(mode){
+  document.body.className=mode;
+  $('menu').hidden=$('art').hidden=!!mode;
+  $('practice').hidden=mode!=='play';
+  if(shadow)shadow.visible=!mode;
+}
+function menu(){
+  if(practice){practice.dispose();field.dispose();practice=field=null;}
+  if(scan){scan.dispose();scan=null;}
+  hands.clear();game.reset(endless);
+  active=clicked=recenter=false;mist.visible=false;
+  hud('');resize();last=undefined;status('');
+  $('enter').disabled=$('demo').disabled=false;
+}
+function mode(value){
+  endless=value;
+  $('endless').setAttribute('aria-pressed',value);
+  $('survival').setAttribute('aria-pressed',!value);
+  $('modeinfo').textContent=value?'No time limit. Health refills when it runs out.':'No time limit. Survive on one health bar.';
+}
+$('endless').onclick=()=>mode(true);$('survival').onclick=()=>mode(false);
+$('audio').onclick=()=>{
+  soundOn=!soundOn;sound.arm(soundOn);sound.ping(500);
+  $('audio').setAttribute('aria-pressed',soundOn);
+  $('audio').querySelector('span').textContent=soundOn?'Sound on':'Sound off';
+};
+$('level').onclick=()=>hands?.setPitch(0);
+
+// Short noise envelopes for shots and a softer, repeating spray hiss.
+function noise(duration,frequency,volume){
+  const c=sound.ctx;if(!sound.on||c?.state!=='running')return;
+  if(!sound.buffer){
+    sound.buffer=c.createBuffer(1,Math.ceil(c.sampleRate*.3),c.sampleRate);
+    const a=sound.buffer.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+  }
+  const src=c.createBufferSource(),filter=c.createBiquadFilter(),gain=c.createGain();
+  src.buffer=sound.buffer;filter.type='bandpass';filter.frequency.value=frequency;
+  const t=c.currentTime;gain.gain.setValueAtTime(volume,t);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+  src.connect(filter).connect(gain).connect(c.destination);src.start(t);src.stop(t+duration);
+}
+function bite(){
+  sound.ping(108,0,.06);
+  for(const input of session?.inputSources||[]){
+    try{input.gamepad?.hapticActuators?.[0]?.pulse(.43,75)?.catch(()=>{});}catch{}
+  }
+}
+const mist=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({
+  size:.022,color:0xa6ffcb,transparent:true,opacity:.54,depthWrite:false}));
+const motes=new T.BufferAttribute(new Float32Array(3*128),3);
+mist.geometry.setAttribute('position',motes);mist.frustumCulled=false;mist.visible=false;scene.add(mist);
+const front=new T.Vector3(0,0,-1),look=new T.Vector3();
+function fire(pos,dir,bullet,using){
+  const d=game.fire(pos,dir,bullet,using,dt);
+  if(!using)return d;
+  if(bullet)noise(.17,410,.62);
+  else{
+    if(now>nextHiss){nextHiss=now+.067;noise(.26,4500,.045);}
+    mist.position.copy(pos);mist.quaternion.setFromUnitVectors(front,dir);mist.visible=true;
+    for(let i=0;i<motes.count;i++){
+      const z=(now*4.9+i*.447)%Math.max(.03,d),angle=i*2.4;
+      const r=(.013+z*.133)*Math.sqrt((i*37%129)/129);
+      motes.setXYZ(i,r*Math.cos(angle),r*Math.sin(angle),-z);
+    }
+    motes.needsUpdate=true;
+  }
+  return d;
+}
+function weapon(isGun){
+  gun=isGun;
+  $('gun').setAttribute('aria-pressed',gun);$('spray').setAttribute('aria-pressed',!gun);
+}
+$('gun').onclick=()=>weapon(true);$('spray').onclick=()=>weapon(false);
+$('check').onclick=()=>{
+  debug=!debug;field.show(debug?'debug':'play');
+  $('check').setAttribute('aria-pressed',debug);
+};
+function restart(){game.reset(endless);nextShot=0;active=clicked=false;}
+$('reset').onclick=restart;$('exit').onclick=menu;
+$('demo').onclick=()=>{
+  if(session||practice)return;
+  sound.arm(soundOn);hud('play');restart();weapon(true);
+  practice=new PreviewRoom(scene,canvas);
+  field=new SurfaceField(scene);field.show('play');debug=false;$('check').setAttribute('aria-pressed',false);
+  resize();
+};
+function move(e){pointer.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);}
+canvas.addEventListener('pointermove',move);
+canvas.addEventListener('pointerdown',e=>{
+  if(!practice||e.button!==0)return;
+  move(e);active=clicked=true;canvas.setPointerCapture(e.pointerId);
+});
+canvas.oncontextmenu=e=>e.preventDefault();
+window.addEventListener('pointerup',e=>{if(e.button===0)active=false;});
+window.addEventListener('pointercancel',()=>{active=clicked=false;});
+window.addEventListener('blur',()=>{active=clicked=false;});
+window.addEventListener('keydown',e=>{
+  if(!practice||e.repeat)return;
+  if(e.code==='Escape')menu();
+  if(e.code==='Digit1'||e.code==='Digit2')weapon(e.code==='Digit1');
+});
+function desktop(ms){
+  practice.pose(camera,ms);camera.updateMatrixWorld(true);
+  field.sync(practice.frame,null,ms);
+  game.tick(dt,camera.position,field.targets());
+  if((active||clicked)&&!game.over&&(!gun||now>=nextShot)){
+    ray.setFromCamera(pointer,camera);
+    fire(ray.ray.origin,ray.ray.direction,gun,true);if(gun)nextShot=now+.17;
+  }
+  clicked=false;batch.draw(game.spiders,camera.position,camera.getWorldDirection(look));
+  const score='Alive '+game.live+'   ·   Kills '+game.kills+'   ·   HP '+game.health;
+  if($('score').textContent!==score)$('score').textContent=score;
+  $('over').hidden=!game.over;
+  if(game.over)$('over').textContent='Game over · '+game.kills+' kills';
+}
+$('enter').onclick=async()=>{
+  if(session||practice)return;
+  if(!window.isSecureContext){status('Use an HTTPS link in Quest Browser to enter mixed reality.');return;}
+  if(!navigator.xr){status('Open this link in Quest Browser for mixed reality.');return;}
+  $('enter').disabled=$('demo').disabled=true;sound.arm(soundOn);status('Waiting for room access…');
+  try{
+    const xr=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local-floor','plane-detection'],optionalFeatures:['mesh-detection']});
+    session=xr;
+    xr.addEventListener('end',()=>{if(session===xr){session=null;menu();}},{once:true});
+    hud('xr');restart();
+    await renderer.xr.setSession(xr);
+    if(session!==xr)return;
+    scan=new RoomScan({scene,session:xr,ref:renderer.xr.getReferenceSpace(),sound,dots:true,
+      notify:status,onLock:()=>hands.pause(),onLeave:()=>xr.end(),
+      onReady:(head,rot)=>hands.place(head,rot),
+      onReset:()=>{game.relocalize();recenter=true;hands.pause();}});
+    for(const event of ['selectstart','selectend','squeezestart','squeezeend']){
+      xr.addEventListener(event,e=>{
+        if(!scan || session!==xr)return;
+        if(!scan.ready){
+          if(event==='selectstart')scan.press();
+          if(event==='squeezestart')scan.grip();
+        }else hands.input(event,e.inputSource);
+      });
+    }
+  }catch(err){
+    if(session)await session.end().catch(()=>{});
+    session=null;menu();
+    status('Could not start AR. Check Quest room access and Space Setup. '+err.name);
+  }
+};
+function immersive(ms,frame){
+  if(!scan||!frame)return;
+  const pose=frame.getViewerPose(scan.ref);
+  const eye=renderer.xr.getCamera().cameras[0];
+  const pixels=(eye?.viewport?.w||1400)*(pose?.views[0]?.projectionMatrix[5]||1)*.5;
+  scan.tick(ms,frame,pose,pixels);
+  if(!scan.ready){
+    hands.pause();batch.draw([],scan.head);return;
+  }
+  if(recenter){hands.place(scan.head,scan.rot);recenter=false;}
+  const surfaces=scan.field.targets();
+  game.tick(dt,scan.head,surfaces);
+  if(!surfaces.length){hands.pause();batch.draw([],scan.head);return;}
+  hands.update(now,frame,scan,fire,()=>{if(game.over)restart();},game.over);
+  batch.draw(game.spiders,scan.head,look.copy(front).applyQuaternion(scan.rot));
+  if(game.over)scan.report({title:'Game over',label:'SURVIVAL',detail:game.kills+' kills   •   B or Y to restart'},now);
+}
+function loop(ms,frame){
+  dt=Math.max(0,Math.min(.075,(ms-(last??ms))/1000));last=ms;now+=dt;
+  mist.visible=false;
+  if(session)immersive(ms,frame);
+  else if(practice)desktop(ms);
+  else{
+    hero.elapsed=now;batch.draw(heroView,hero.pos);
+  }
+  renderer.render(scene,camera);
+}
+async function start(){
+  renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
+  renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');
+  renderer.outputColorSpace=T.SRGBColorSpace;
+  addEventListener('resize',resize);resize();
+  await Promise.all([...clips,'Distance','gun'].map(async k=>{
+    models[k]=await load.loadAsync('./assets/'+(k==='gun'?'':'Spider_')+k+'.glb?v=10');
+  }));
+  batch=new SwarmRenderer(scene,models,RULES.capacity);
+  hands=new Hands(scene,makePistol(models.gun),makeSpray(),$('pitch'),$('reading'));
+  game=new Infestation(batch,bite);
+  shadow=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying vec2 v;void main(){vec2 p=v-.5;gl_FragColor=vec4(.025,.066,.047,.49*exp(-dot(p,p)*24.));}'}));
+  shadow.rotation.x=-Math.PI/2;scene.add(shadow);
+  menu();renderer.setAnimationLoop(loop);
+}
+start().catch(e=>{console.error(e);status('Loading failed. Serve the complete folder over HTTPS. '+e.message);});

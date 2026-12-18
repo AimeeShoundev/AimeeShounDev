@@ -1,1 +1,50 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SPIDER SURVIVAL MR</title><style>body{margin:0;background:#111;color:white;font:15px system-ui}canvas{display:block}#ui{position:absolute;top:14px;left:14px;max-width:420px;background:#101820dd;border:1px solid #79ffbc;border-radius:16px;padding:16px;z-index:2}h1{margin:0;color:#80ffc3;letter-spacing:2px}button{background:#2c4e41;color:white;border:1px solid #8bffcd;border-radius:9px;padding:10px;margin:5px 4px 4px 0;font-weight:700}#status{color:#d2e4dd;margin:8px 0}#tip{font-size:12px;color:#d5d5d5}#aim{position:absolute;left:50%;top:50%;pointer-events:none;font-size:24px;color:#aaffcc}body.xr #ui{display:none}body.xr #aim{display:none}</style></head><body><div id="ui"><h1>SPIDER SURVIVAL MR</h1><div id="status">Loading spiders…</div><button id="enter">ENTER PASSTHROUGH AR</button><button id="demo">DESKTOP TEST</button><button id="debug">TOGGLE SURFACES</button><button id="reset">RESPAWN SPIDERS</button><p id="tip">Quest: hold GRIP to grab spray can or gun, hold TRIGGER to attack spiders. Desktop: click/drag to aim and spray. Detected room planes appear green in debug mode. AR waits for actual detected planes. Desktop test uses a separate virtual room.</p><div id="score">Spiders sprayed: 0</div></div><div id="aim">+</div><script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script><script type="module" src="main.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e5ede3">
+<title>Spider Survival • Mixed Reality</title>
+<link rel="stylesheet" href="./style.css?v=10">
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="art" aria-hidden="true"><i></i></div>
+<canvas id="game"></canvas>
+<main id="menu">
+  <header>
+    <div class="tag"><svg viewBox="0 0 36 36" width="35" height="35" aria-hidden="true">
+      <path d="M9 2H27L36 18 27 34H9L0 18Z" fill="currentColor"/>
+      <g fill="none" stroke="#ddf8e6" stroke-width="1.6" stroke-linejoin="round">
+        <path d="M18 20 11 12 12 8M18 20 8 16 7 11M18 19 9 20 8 25M18 19 13 24 14 29"/>
+        <path d="M18 20 25 12 24 8M18 20 28 16 29 11M18 19 27 20 28 25M18 19 23 24 22 29"/>
+      </g><ellipse cx="18" cy="15" rx="3.7" ry="5" fill="#ddf8e6"/><circle cx="18" cy="21" r="2.6" fill="#ddf8e6"/>
+    </svg>Quest 3 <b>/</b> Mixed reality</div>
+    <button id="audio" aria-pressed="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="waves" d="M16 9Q19 12 16 15M19 6Q25 12 19 18"/></svg><span>Sound on</span></button>
+  </header>
+  <section>
+    <h1>Spider<br>Survival<span>.</span></h1>
+    <div class="choices">
+      <div class="group" role="group" aria-label="Game mode">
+        <button id="endless" aria-pressed="true">Endless</button><button id="survival" aria-pressed="false">Survival</button>
+      </div>
+      <p id="modeinfo">No time limit. Health refills when it runs out.</p>
+      <button id="enter" class="primary" disabled><svg viewBox="0 0 28 22" width="25" height="20" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M6 4H22Q25 4 26 9V15Q26 20 21 19L17 16Q14 13 11 16L7 19Q2 20 2 15V9Q3 4 6 4Z"/><path d="M6 10H10M18 10H22"/></svg>Enter mixed reality</button>
+      <button id="demo" disabled>Play on desktop <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 15 15 3M4 3H15V14"/></svg></button>
+      <details id="tune">
+        <summary>Gun angle <output id="reading">Level</output></summary>
+        <div class="control"><span>Down</span><input aria-label="Gun angle in degrees" id="pitch" type="range" value="0" min="-25" max="25"><span>Up</span><button id="level">Reset</button></div>
+      </details>
+      <p id="status" role="status">Loading spiders…</p>
+    </div>
+  </section>
+  <footer><span><b>Grip</b> Hold a tool</span><span><b>Trigger</b> Fire or spray</span><span><b>B / Y</b> Recall stand</span></footer>
+</main>
+<div id="practice" hidden>
+  <div class="bar"><button id="exit">Menu</button><span id="score"></span><button id="reset">Restart</button></div>
+  <div id="over" hidden></div>
+  <div class="tools"><button id="gun" aria-pressed="true">1 &nbsp; Gun</button><button id="spray" aria-pressed="false">2 &nbsp; Spray</button><button id="check" aria-pressed="false">Planes</button></div>
+  <p>Click to fire · Right-drag or use arrow keys to look around</p>
+</div>
+<script type="module" src="./main.js?v=10"></script>
+</body></html>

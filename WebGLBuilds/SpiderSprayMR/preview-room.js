@@ -4,8 +4,8 @@ import * as THREE from 'three';
 function panelTexture(dark) {
   const c=document.createElement('canvas'); c.width=c.height=512;
   const x=c.getContext('2d');
-  x.fillStyle=dark?'#161b31':'#263047'; x.fillRect(0,0,512,512);
-  x.strokeStyle='#090e1c'; x.lineWidth=5; x.strokeRect(0,0,512,512);
+  x.fillStyle=dark?'#70888b':'#9bafa9'; x.fillRect(0,0,512,512);
+  x.strokeStyle='#415458'; x.lineWidth=5; x.strokeRect(0,0,512,512);
   x.strokeStyle='#ffffff13'; x.lineWidth=2; x.strokeRect(4,4,504,504);
   let seed=251;
   function rnd(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;}
@@ -27,12 +27,12 @@ const rectangle=(w,d)=>[{x:-w/2,z:-d/2},{x:w/2,z:-d/2},{x:w/2,z:d/2},{x:-w/2,z:d
 export class PreviewRoom {
   constructor(scene,canvas) {
     this.canvas=canvas; this.room=new THREE.Group();
-    this.yaw=.54; this.pitch=-.08; this.keys=new Set(); this.drag=null;
+    this.yaw=0; this.pitch=-.08; this.keys=new Set(); this.drag=null;
     this.frame={detectedPlanes:new Set(),detectedMeshes:new Set(),getPose:space=>space};
     const half=Math.PI/2;
     const addPanel=(label,w,h,x,y,z,rx,ry=0)=>{
       const obj=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({
-        map:panelTexture(label!=='wall'),side:THREE.DoubleSide,roughness:.87}));
+        map:panelTexture(label==='floor'),side:THREE.DoubleSide,roughness:.87}));
       obj.material.map.repeat.set(Math.max(1,Math.round(w/1.5)),Math.max(1,Math.round(h/1.5)));
       const rotation=new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,0,'YXZ'));
       obj.position.set(x,y,z); obj.quaternion.copy(rotation); obj.rotateX(-half);
@@ -74,13 +74,14 @@ export class PreviewRoom {
       box(.32,.079,.016,x,h*.65,z+d/2,trim);
       box(.22,.013,.018,x,h*.65,z+d/2+.006,strip(0x7bdafc));
     };
-    crate(1.35,.85,.75,-1.72,-1.84,0x34365e);
-    crate(.72,.51,.72,-.82,-1.15,0x65477e);
-    crate(.78,1.12,.88,2.22,.54,0x26506d);
+    crate(1.35,.85,.75,-1.72,-1.84,0x4c717c);
+    crate(.72,.51,.72,-.82,-1.15,0xa86a42);
+    crate(.78,1.12,.88,2.22,.54,0x356a61);
     scene.add(this.room);
     this.events=new AbortController();
     const bind=(o,event,fn)=>o.addEventListener(event,fn,{signal:this.events.signal});
     bind(canvas,'pointerdown',e=>{
+      if(e.button!==2)return;
       this.drag={x:e.clientX,y:e.clientY,id:e.pointerId};
       canvas.setPointerCapture(e.pointerId);
     });

@@ -8,6 +8,35 @@ const SIZE = 0.145; // approximate distance between dots, metres
 const CELL_COLS = 144, CELL_ROWS = 72;
 const tmp = new THREE.Vector3();
 const inv = new THREE.Matrix4();
+const observed = new THREE.Vector3(), orientation = new THREE.Quaternion(), axis = new THREE.Vector3();
+const grace=190; // milliseconds. Hide a stale surface when tracking stays lost.
+function inferredKind(source,mesh,position,q){
+  const kind=classify(source);
+  if(mesh || kind!==3 || source.semanticLabel && !/unknown|other/i.test(source.semanticLabel)) return kind;
+  const y=Math.abs(axis.set(0,1,0).applyQuaternion(q).y);
+  if(y<.18)return 0;
+  if(y>.96 && Math.abs(position.y)<.23)return 1;
+  if(y>.93 && position.y>.3 && position.y<1.4)return 2;
+  return 3;
+}
+function stablePose(r,ms){
+  const o=r.obj;
+  const dist=observed.distanceTo(o.position), turn=orientation.angleTo(o.quaternion);
+  const continuous=r.active && ms-r.seen<=grace;
+  const jumped=dist>.11 || turn>.15;
+  if(continuous && jumped && (!r.candidate || r.candidate.distanceTo(observed)>.038 ||
+      r.candidateQ.angleTo(orientation)>.05)){
+    r.candidate=observed.clone();r.candidateQ=orientation.clone();
+    return false; // require a matching second observation before a jump
+  }
+  const dt=THREE.MathUtils.clamp(ms-r.seen,1,75);
+  const tau=dist>.012 || turn>.014 ? 18 : 73;
+  const alpha=(!continuous||jumped)?1:1-Math.exp(-dt/tau);
+  if(!continuous||dist>.00065)o.position.lerp(observed,alpha);
+  if(!continuous||turn>.0008)o.quaternion.slerp(orientation,alpha);
+  r.candidate=null;r.candidateQ=null;r.seen=ms;
+  return true;
+}
 
 function classify(source) {
   const label = (source.semanticLabel || '').toLowerCase();
@@ -188,7 +217,7 @@ export class SurfaceField {
   }
   style(r) {
     const scanning=this.mode==='scan', debug=this.mode==='debug';
-    r.obj.material=scanning ? this.mask : r.debug;
+    r.obj.material=debug ? r.debug : this.mask;
     r.debug.visible=debug;
     if(r.outline) r.outline.visible=debug;
     if(r.dots) r.dots.visible=scanning;
@@ -203,7 +232,8 @@ export class SurfaceField {
     const debug=new THREE.MeshBasicMaterial({side:THREE.DoubleSide,color:COLOURS[kind],
       transparent:true,opacity:isMesh ? .14 : .28,depthWrite:false});
     const obj=new THREE.Mesh(g,this.mask);
-    obj.userData={paintable:true,kind,isMesh,source};
+    obj.userData={kind,isMesh,source,inverse:new THREE.Matrix4()};
+    obj.renderOrder=-50;
     if(isMesh || g.index.count>1500) {
       try {
         g.boundsTree=new MeshBVH(g,{indirect:true,maxLeafTris:12});
@@ -211,7 +241,7 @@ export class SurfaceField {
       } catch { g.boundsTree=null; }
     }
     const r={obj,debug,kind,isMesh,changed:source.lastChangedTime,
-      baseline:new THREE.Matrix4(), active:false, dots:null};
+      baseline:new THREE.Matrix4(), active:false, dots:null,seen:-Infinity};
     if(!isMesh) {
       const loop=Array.from(source.polygon,p=>new THREE.Vector3(p.x,.002,p.z));
       r.outline=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(loop),
@@ -222,24 +252,33 @@ export class SurfaceField {
     this.dirty=true;
     return r;
   }
-  updateOne(frame,ref,s,isMesh) {
-    const kind=classify(s);
+  updateOne(frame,ref,s,isMesh,ms) {
     let r=this.items.get(s);
-    if(r && (r.kind!==kind || r.changed!==s.lastChangedTime)) {
-      this.remove(s); r=null;
-    }
     const pose=frame.getPose(isMesh?s.meshSpace:s.planeSpace,ref);
-    if(!pose) {
-      if(r && r.active) { r.active=false; r.obj.visible=false; this.dirty=true; }
-      return;
-    }
+    if(!pose || pose.emulatedPosition)return;
+    observed.copy(pose.transform.position);
+    orientation.copy(pose.transform.orientation);
+    if(!Number.isFinite(observed.lengthSq()) || !(Math.abs(orientation.lengthSq()-1)<.05))return;
+    orientation.normalize();
+    const kind=inferredKind(s,isMesh,observed,orientation);
+    const changed=r && (r.kind!==kind || r.changed!==s.lastChangedTime);
     if(!r) r=this.create(s,isMesh,kind);
-    if(!r) return;
+    if(!r || !stablePose(r,ms))return;
+    if(changed){
+      // Build the replacement before retiring the old polygon. Keep its
+      // filtered transform. Crawlers can rebind by XR source identity.
+      const old=r;
+      const previous=old.seen;
+      const replacement=this.create(s,isMesh,kind);
+      if(replacement){
+        this.items.set(s,old);this.remove(s);
+        this.items.set(s,replacement);r=replacement;r.seen=previous;
+        r.obj.position.copy(old.obj.position);r.obj.quaternion.copy(old.obj.quaternion);
+      }else{old.seen=-Infinity;return;}
+    }
     const o=r.obj;
-    o.visible=true;
-    o.position.copy(pose.transform.position);
-    o.quaternion.copy(pose.transform.orientation);
-    o.updateMatrixWorld(true);
+    o.visible=true;o.updateMatrixWorld(true);
+    o.userData.inverse.copy(o.matrixWorld).invert();
     const x=o.matrixWorld.elements, y=r.baseline.elements;
     if(!r.active || Math.hypot(x[12]-y[12],x[13]-y[13],x[14]-y[14])>.035 ||
         Math.abs(x[0]-y[0])+Math.abs(x[1]-y[1])+Math.abs(x[5]-y[5])+Math.abs(x[6]-y[6])+Math.abs(x[8]-y[8])>.05) {
@@ -252,23 +291,41 @@ export class SurfaceField {
       r.baseline.copy(o.matrixWorld); this.dirty=true;
     }
     r.active=true;
-    if(isMesh) this.meshes++; else this.planes++;
-    if(!isMesh || s.semanticLabel) this.counts[kind]++;
   }
-  // Disappearing poses must never be paintable.
-  sync(frame,ref) {
-    this.counts.fill(0); this.planes=this.meshes=this.reported=0; this.accessError=false;
+  sync(frame,ref,ms=performance.now()) {
+    this.counts.fill(0);this.planes=this.meshes=this.reported=0;this.accessError=false;
     let planes,meshes;
-    try { planes=frame.detectedPlanes; } catch { this.accessError=true; }
-    try { meshes=frame.detectedMeshes; } catch { /* optional */ }
-    for(const [s,r] of this.items) if(!(r.isMesh?meshes:planes)?.has(s)) this.remove(s);
-    for(const set of [planes,meshes]) {
-      if(!set) continue;
-      for(const s of set) {
+    try{planes=frame.detectedPlanes;}catch{this.accessError=true;}
+    try{meshes=frame.detectedMeshes;}catch{}
+    for(const set of [planes,meshes]){
+      if(!set)continue;
+      for(const s of set){
         this.reported++;
-        try { this.updateOne(frame,ref,s,set===meshes); }
-        catch { this.remove(s); this.accessError=true; }
+        try{this.updateOne(frame,ref,s,set===meshes,ms);}
+        catch{this.accessError=true;}
       }
+    }
+    for(const [s,r] of this.items){
+      const set=r.isMesh?meshes:planes;
+      const missing=!set?.has(s);
+      // Keep a brief dropout even if other walls are still visible. If XR
+      // issued a new identity for the same wall, retire its duplicate now.
+      if(missing){
+        let replaced=false;
+        if(ms-r.seen<=grace && set?.size){
+          for(const source of set){
+            const next=this.items.get(source);
+            if(next?.active && next.kind===r.kind &&
+               r.obj.position.distanceToSquared(next.obj.position)<.0064 &&
+               r.obj.quaternion.angleTo(next.obj.quaternion)<.08){replaced=true;break;}
+          }
+        }
+        if(replaced || ms-r.seen>grace){this.remove(s);continue;}
+      }
+      if(ms-r.seen>grace && r.active){r.active=false;r.obj.visible=false;this.dirty=true;}
+      if(!r.active)continue;
+      if(r.isMesh)this.meshes++;else this.planes++;
+      if(!r.isMesh || s.semanticLabel)this.counts[r.kind]++;
     }
     return this.planes+this.meshes;
   }

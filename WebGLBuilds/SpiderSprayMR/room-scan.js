@@ -75,7 +75,7 @@ export class RoomScan {
   tick(ms,frame,pose,pixels,aspect=1) {
     if(this.closed) return;
     const now=ms*.001;
-    this.tracking=!!pose && (this.preview || !this.session.visibilityState || this.session.visibilityState==='visible');
+    this.tracking=!!pose && !pose.emulatedPosition && (this.preview || !this.session.visibilityState || this.session.visibilityState==='visible');
     if(!this.tracking) { this.visibility(); return; }
     this.head.copy(pose.transform.position); this.rot.copy(pose.transform.orientation);
     this.hud.place(this.head,this.rot,this.preview,aspect);
@@ -91,7 +91,7 @@ export class RoomScan {
       return;
     }
     this.field.group.visible=true;
-    const live=this.field.sync(frame,this.ref);
+    const live=this.field.sync(frame,this.ref,ms);
     if(this.phase==='sweep') {
       this.startTime ??= ms;
       const remaining=SCAN_MS-(ms-this.startTime);
@@ -111,13 +111,13 @@ export class RoomScan {
       this.onReady(this.head,this.rot);
       return;
     }
-    // Missing geometry disables painting only. Keep the rack available and
+    // Keep the rack available and
     // pick up any new planes or meshes immediately when tracking returns.
     if(this.debug) {
       this.report({label:'SURFACE CHECK',title:'Tracked surfaces',detail:'Press A or X to hide',
         counts:[...this.field.counts,this.field.meshes]},now);
     } else if(!live) {
-      this.report({label:'SURFACES',alert:true,title:'No paint surface yet',
+      this.report({label:'SURFACES',alert:true,title:'No room surfaces yet',
         detail:'Check room access or Quest Space Setup.'},now);
     } else this.report(null,now);
   }
