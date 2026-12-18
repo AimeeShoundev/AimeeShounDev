@@ -1,0 +1,4 @@
+# Spider Spray MR — Quest 3 WebXR prototype
+Upload the contents of this folder to an HTTPS site such as GitHub Pages. Open in Meta Quest Browser, click ENTER PASSTHROUGH AR and grant permission. The browser cannot silently enter passthrough. Optional plane detection may be unavailable or incomplete; a virtual test room is provided for testing. The four GLB spider assets are from the supplied Spider_Animated_GLBS(1).zip.
+
+Quest controls: approach the green spray can and hold grip to grab; hold trigger to spray toward spiders. Desktop: click DESKTOP TEST then click/drag to spray. Respawn resets spiders. This is a prototype, not physically tested on Quest 3. No guarantees of walls/ceiling detection, furniture recognition, or room scan persistence. Requires network for Three.js CDN. For production use, test on the headset and consider Meta's native Scene API for more reliable room understanding.
