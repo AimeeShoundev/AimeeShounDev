@@ -7,12 +7,12 @@ Extract this folder into a new GitHub Pages directory such as WebGLBuilds/Spider
 Choose Enter mixed reality. Look around during the ten-second scan. Use A or X to inspect tracked surfaces. If walls are missing, exit and try Request Quest Space Setup first. Only detected geometry can reflect balls. This build has no simulated fallback room in AR.
 
 ## Play
-The paddle starts on the right if available. Squeeze the other controller's grip to switch. An orange ring warns of a serve. Block or swing at the orange ball. A return turns mint and kills any spider it contacts, including after a bounce. Paddle angle and speed affect the return. Aim assist favors spiders near the reflected path. Physics uses reduced gravity and enlarged balls for readability.
+Reach toward the handle with either controller until the cap turns mint. Squeeze the side grip once to snap the handle into your palm. Release the button to keep playing. B or Y pauses and recalls the paddle so you can change hands. After a loss it restarts the game. Move the holding hand's thumbstick vertically for pitch or horizontally for blade rotation.
 
-Survival ends after ten body hits. B or Y restarts after a loss. Endless refills health. Check the paddle for wave, kills and health.
+Return orange balls into spiders. Mint returns can bounce off walls. There is no targeting correction or minimum exit speed. Tilt up to lift, drive forward for pace, and aim with the blade face. Edge hits lose power. Gravity is tuned to 6.5 m/s² for room-scale play. Survival ends after ten body hits. Endless replenishes health.
 
 ## Desktop
-Use Play on desktop at the hosted link, or run python -m http.server 8000 in the extracted directory and open http://localhost:8000. Move the mouse to block. Right-drag or use arrow keys to look around. Desktop has stronger aim assistance. Escape returns to the menu.
+Play on desktop starts with the paddle equipped. Move the mouse to block, click to drive forward, use WASD for blade angle and R to level it. Right-drag or use arrow keys to look. Escape returns to the menu.
 
-## Testing
-Simulated direct returns and wall rebounds passed. Browser visuals, controller alignment, passthrough and actual room tracking still need device testing.
+## Verification
+Simulated grip pickup, alignment, recall, angle, speed and misses passed. Quest controller feel, passthrough and rendering still need headset testing.

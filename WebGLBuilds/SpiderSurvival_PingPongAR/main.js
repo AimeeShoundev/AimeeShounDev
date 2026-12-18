@@ -85,11 +85,21 @@ function move(e){pointer.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)
 canvas.addEventListener('pointermove',move);
 canvas.oncontextmenu=e=>e.preventDefault();
 window.addEventListener('keydown',e=>{if(practice&&e.code==='Escape')menu()});
+let tilt=.15,yaw=0;
+canvas.addEventListener('pointerdown',e=>{if(practice&&e.button===0)active=true});
+window.addEventListener('pointerup',()=>active=false);
+window.addEventListener('keydown',e=>{
+ if(!practice)return;
+ if(e.code==='KeyA')yaw+=.045;if(e.code==='KeyD')yaw-=.045;
+ if(e.code==='KeyW')tilt+=.045;if(e.code==='KeyS')tilt-=.045;
+ if(e.code==='KeyR')tilt=yaw=0;
+});
 function desktop(ms){
   practice.pose(camera,ms);camera.updateMatrixWorld(true);
   field.sync(practice.frame,null);
   ray.setFromCamera(pointer,camera);
-  hands.move(ray.ray.at(.64,new T.Vector3()),camera.quaternion);hands.assist=.16;
+  const q=camera.quaternion.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(tilt,yaw,0)));
+  hands.move(ray.ray.at(active?.83:.64,new T.Vector3()),q);
   game.tick(dt,camera.position,field.targets(),camera.getWorldDirection(look),hands);
   batch.draw(game.spiders,camera.position,camera.getWorldDirection(look));
   const score='Wave '+game.round+'   ·   Kills '+game.kills+'   ·   HP '+game.health;
@@ -129,7 +139,7 @@ $('enter').onclick=async()=>{
       notify:status,onLock:()=>hands.pause(),
       onLeave:()=>xr.end().catch(()=>status('Exit MR from the Quest menu.')),
       onReady:()=>hands.pause(),
-      onReset:()=>{game.relocalize();recenter=true;hands.pause();}});
+      onReset:()=>{hands.clear();game.relocalize();recenter=true;hands.pause();}});
     for(const event of ['selectstart','selectend','squeezestart','squeezeend']){
       xr.addEventListener(event,e=>{
         if(!scan || session!==xr)return;
@@ -169,8 +179,9 @@ function immersive(ms,frame){
   if(!scan.debug)for(const obj of surfaces)if(obj.userData.kind===2){
     obj.material=scan.field.mask;obj.renderOrder=-50;
   }
-  hands.update(frame,scan,game,restart);
-  game.tick(hands.visible?dt:0,scan.head,surfaces,look.copy(front).applyQuaternion(scan.rot),hands);
+  const held=hands.update(frame,scan,game,restart);
+  if(!held){game.warn.visible=false;batch.draw([],scan.head);return;}
+  game.tick(dt,scan.head,surfaces,look.copy(front).applyQuaternion(scan.rot),hands);
   const playable=game.room.pools.length>0;
   if(!playable && surfaces.length && !scan.debug){
     scan.report({label:'ROOM',title:'Waiting for a larger surface',

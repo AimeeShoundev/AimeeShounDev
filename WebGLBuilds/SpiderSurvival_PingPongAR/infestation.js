@@ -90,45 +90,45 @@ export class Infestation{
     const mesh=new T.Mesh(sphere,orange),p=mesh.position;
     p.copy(s.pos).addScaledVector(s.normal,.13);
     const target=head.clone().addScaledVector(up,-.32).addScaledVector(v().crossVectors(view,up).normalize(),rand(-.17,.17));
-    const t=T.MathUtils.clamp(p.distanceTo(target)/(2.25+.19*Math.min(9,this.round)),.65,1.55);
+    const t=T.MathUtils.clamp(p.distanceTo(target)/(3.9+.19*Math.min(9,this.round)),.42,.93);
     const vel=target.sub(p).divideScalar(t);vel.y+=gravity*t/2;
     this.balls.push({mesh,p,vel,age:0,bank:0,lock:0});this.scene.add(mesh);this.sound.ping(385);
   }
-  step(b,h,pad,start,end,body){
+  step(b,h,pad,start,end,body,q0=pad.quaternion,q1=pad.quaternion){
     const {p,vel}=b;
     b.age+=h;b.lock-=h;vel.y-=gravity*h;
     const step=vel.clone().multiplyScalar(h),dist=step.length();
-    ray.set(p,step.clone().normalize());ray.near=.001;ray.far=dist+.045;
+    ray.set(p,step.clone().normalize());ray.near=.001;ray.far=dist+.03;
     const wall=findSurface(ray,this.room.list);
     if(wall){
-      p.copy(wall.point).addScaledVector(wall.normal,.046);
+      p.copy(wall.point).addScaledVector(wall.normal,.031);
       vel.reflect(wall.normal).multiplyScalar(.84);b.bank++;this.sound.ping(570,0,.012);
     }else p.add(step);
     if(pad.visible&&b.lock<=0){
-      const n=pad.normal,rel=p.clone().sub(end),z=rel.dot(n);
-      const old=p.clone().sub(step).sub(start).dot(n);
-      if((Math.abs(z)<.057||old*z<0)&&rel.projectOnPlane(n).length()<.172){
-        const swing=end.clone().sub(start).divideScalar(h).clampLength(0,6);
-        const side=n.clone().multiplyScalar(old>=0?1:-1);
-        vel.sub(swing);
-        if(vel.dot(side)<0)vel.reflect(side);
-        vel.add(swing).clampLength(3.6,8);
-        p.addScaledVector(side,.061-z*Math.sign(old||1));
-        // Assist only within a forward cone. Steeper angles remain available for bank shots.
-        let best=pad.assist,chosen;
-        for(const s of this.spiders)if(s.alive){
-          const delta=s.pos.clone().addScaledVector(s.normal,.09).sub(p);
-          const t=delta.length()/vel.length();delta.y+=gravity*t*t*.5;
-          const score=delta.normalize().dot(vel.clone().normalize());
-          if(score>best){best=score;chosen=delta;}
-        }
-        if(chosen)vel.copy(chosen.multiplyScalar(vel.length()));
+      // Transform the ball into the moving blade frame. Contact is with the
+      // closest point on a finite cylinder, including its rounded ball offset.
+      const local=p.clone().sub(end).applyQuaternion(q1.clone().invert());
+      const r=Math.hypot(local.x,local.y),scale=Math.min(1,.095/(r||1));
+      const point=v(local.x*scale,local.y*scale,T.MathUtils.clamp(local.z,-.01,.01));
+      const sep=local.clone().sub(point),gap=sep.length();
+      if(gap<.029){
+        const before=point.clone().applyQuaternion(q0).add(start);
+        const after=point.clone().applyQuaternion(q1).add(end);
+        const swing=after.sub(before).divideScalar(h).clampLength(0,10);
+        const side=(gap>1e-6?sep.normalize():v(0,0,local.z<0?-1:1)).applyQuaternion(q1);
+        const relative=vel.clone().sub(swing),closing=relative.dot(side);
+        p.addScaledVector(side,.0295-gap);
+        if(closing<0){
+          const tangent=relative.addScaledVector(side,-closing);
+          const rebound=.88-.19*Math.min(1,r/.095)**2;
+          vel.copy(swing).addScaledVector(tangent,.82).addScaledVector(side,-closing*rebound);
         b.lock=.16;b.returned=true;b.mesh.material=mint;b.bank=0;b.age=0;
         this.sound.ping(960);pad.pulse();
+        }
       }
     }
     if(b.returned){
-      for(const s of this.spiders)if(s.alive&&p.distanceTo(s.pos.clone().addScaledVector(s.normal,.09))<.205){
+      for(const s of this.spiders)if(s.alive&&p.distanceTo(s.pos.clone().addScaledVector(s.normal,.09))<.137){
         this.kill(s);this.sound.ping(730);this.sound.ping(1250,.07);return true;
       }
     }else if(p.distanceTo(body)<.235){
@@ -169,16 +169,19 @@ export class Infestation{
       s.anim='Attack';s.elapsed=0;this.wait=.54;this.sound.ping(260);
     }
     const body=head.clone().addScaledVector(up,-.32);
-    const count=Math.max(1,Math.ceil(dt*150)),a=v(),z=v();
+    const count=Math.max(1,Math.ceil(dt*400),Math.ceil(pad.prev.distanceTo(pad.position)/.012)),a=v(),z=v();
+    const q0=new T.Quaternion(),q1=new T.Quaternion();
     for(let i=0;i<count&&dt>0;i++){
+      q0.slerpQuaternions(pad.oldQ,pad.quaternion,i/count);
+      q1.slerpQuaternions(pad.oldQ,pad.quaternion,(i+1)/count);
       a.lerpVectors(pad.prev,pad.position,i/count);z.lerpVectors(pad.prev,pad.position,(i+1)/count);
       for(let j=this.balls.length-1;j>=0;j--){
         const b=this.balls[j];
-        if(this.step(b,dt/count,pad,a,z,body)){this.scene.remove(b.mesh);this.balls.splice(j,1);}
+        if(this.step(b,dt/count,pad,a,z,body,q0,q1)){this.scene.remove(b.mesh);this.balls.splice(j,1);}
       }
     }
   }
 }
-const gravity=1.45,ray=new T.Raycaster(),sphere=new T.SphereGeometry(.044,18,12);
+const gravity=6.5,ray=new T.Raycaster(),sphere=new T.SphereGeometry(.029,18,12);
 const orange=new T.MeshStandardMaterial({color:0xff9321,emissive:0xff5100,emissiveIntensity:.62});
 const mint=new T.MeshStandardMaterial({color:0x45ffdd,emissive:0x00efbe,emissiveIntensity:.6});
