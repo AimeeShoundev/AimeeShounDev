@@ -1,0 +1,184 @@
+import * as T from 'three';
+import {Room,project,sample,rebind} from './surfaces.js';
+import {findSurface} from './find-surface.js';
+
+export const RULES={interval:18,clearBreak:2.2,limit:320,capacity:448,remains:45,first:36};
+const v=(...a)=>new T.Vector3(...a),rand=(lo,hi)=>lo+(hi-lo)*Math.random();
+const aim=v(),next=v(),foot=v(),n=v(),across=v(),back=v(),delta=v(),axis=v(),focus=v();
+const rollAxis=v(1,0,0);
+const up=v(0,1,0),down=v(0,-1,0),basis=new T.Matrix4();
+const flip=new T.Quaternion().setFromAxisAngle(v(0,0,1),Math.PI),spin=new T.Quaternion();
+
+function pose(s){
+  const m=s.surface.matrixWorld;
+  s.pos.copy(s.local).applyMatrix4(m);
+  s.normal.copy(s.n).transformDirection(m);
+  back.copy(s.forward).negate().transformDirection(m);
+  across.crossVectors(s.normal,back).normalize();
+  s.q.setFromRotationMatrix(basis.makeBasis(across,s.normal,back)).normalize();
+}
+function fresh(){
+  return {pos:v(),normal:v(),local:v(),n:v(),forward:v(),q:new T.Quaternion(),
+    alive:true,landed:false,hidden:false,elapsed:0,anim:'Walking',phase:Math.random(),
+    size:rand(.099,.145),attack:0,delay:rand(.6,3),idle:0,turn:rand(.3,1.4),
+    avoid:0,steer:0,missing:0,dose:0,run:0,rate:rand(.79,1.15)};
+}
+export class Infestation{
+  constructor(renderer,onBite,scene,sound){this.sound=sound;this.scene=scene;this.balls=[];this.warn=new T.Mesh(new T.TorusGeometry(.21,.012,6,40),new T.MeshBasicMaterial({color:0xff7624}));scene.add(this.warn);
+    this.batch=renderer;this.onBite=onBite;
+    this.room=new Room();this.reset();
+  }
+  reset(endless=true){
+    this.clear();this.wait=1;this.serving=null;this.warn.visible=false;this.endless=endless;this.over=false;this.health=100;this.kills=0;
+    this.spiders=[];this.round=0;this.clock=0;this.empty=0;
+    this.remaining=0;this.credit=0;this.immune=0;this.time=0;this.live=0;
+  }
+  kill(s){
+    if(!s.alive)return;
+    this.live--;this.kills++;s.alive=false;s.elapsed=0;s.age=0;s.anim='Killed';
+    s.pos.addScaledVector(s.normal,s.size*.34+.004);
+    s.previous=s.renderPose;
+    s.from=s.q.clone();s.tumble=s.normal.y<-.8?1.02:.26;s.velocity=s.normal.clone().multiplyScalar(.23);
+    s.velocity.y=Math.max(.15,s.normal.y*.84);
+    s.final=new T.Quaternion().setFromAxisAngle(up,rand(-Math.PI,Math.PI)).multiply(flip);
+    s.floor=this.room.floor(s.pos);
+    s.timeToLand=(s.velocity.y+Math.sqrt(s.velocity.y**2+19.62*Math.max(0,s.pos.y-s.floor)))/9.81;
+    s.duration=Math.max(.30,s.timeToLand);
+    s.spin=rand(-.53,.53);
+    s.surface=null;
+  }
+  fall(s,dt){
+    s.age+=dt;
+    if(s.landed){
+      if(s.age>=s.check){s.pos.y=this.room.floor(s.pos);s.check=s.age+.42;}
+      return;
+    }
+    const t=Math.min(1,s.age/s.duration);
+    s.elapsed=Math.min(1,s.age/.30)*this.batch.timeline.Killed.duration;
+    const curl=Math.min(1,s.age/.30);
+    s.pos.addScaledVector(s.velocity,dt);
+    s.pos.y-=4.905*dt*dt;s.velocity.y-=9.81*dt;
+    s.q.copy(s.from).slerp(s.final,T.MathUtils.smoothstep(t,0,.96));
+    s.q.multiply(spin.setFromAxisAngle(up,s.spin*Math.sin(t*Math.PI)));
+    s.q.multiply(spin.setFromAxisAngle(rollAxis,s.tumble*Math.sin(t*Math.PI)));
+    const clearance=s.size*T.MathUtils.lerp(.34,this.batch.deadLift,curl)+.002;
+    if(s.pos.y<=s.floor+clearance+.04)s.floor=this.room.floor(s.pos);
+    s.pos.y=Math.max(s.pos.y,s.floor+clearance);
+    if(t>=1 && s.pos.y<=s.floor+clearance+.001){
+      s.landed=true;s.check=s.age+.42;s.q.copy(s.final);s.anim='Dead';s.elapsed=0;
+      s.pos.y=s.floor;s.normal.copy(down);
+    }
+  }
+  clear(){for(const b of this.balls)this.scene.remove(b.mesh);this.balls=[];}
+  relocalize(){this.reset(this.endless)}
+  add(head,view){
+    const s=fresh();s.size=.27;s.anim='Idle';
+    for(let i=0;i<65;i++){
+      const o=this.room.pick();
+      if(!o||!sample(o,s,head))continue;
+      const d=s.pos.clone().sub(head),len=d.length();
+      if(len<1.15||d.normalize().dot(view)<(i<45?.77:.15))continue;
+      if(this.room.range(head,d,len)<len-.08)continue;
+      if(this.spiders.some(a=>a.alive&&a.pos.distanceTo(s.pos)<.55))continue;
+      s.forward.copy(d).negate().transformDirection(o.userData.inverse).projectOnPlane(s.n).normalize();
+      if(s.forward.lengthSq()<.5)continue;
+      pose(s);this.spiders.push(s);this.live++;return true;
+    }
+    return false;
+  }
+  launch(s,head,view){
+    const mesh=new T.Mesh(sphere,orange),p=mesh.position;
+    p.copy(s.pos).addScaledVector(s.normal,.13);
+    const target=head.clone().addScaledVector(up,-.32).addScaledVector(v().crossVectors(view,up).normalize(),rand(-.17,.17));
+    const t=T.MathUtils.clamp(p.distanceTo(target)/(2.25+.19*Math.min(9,this.round)),.65,1.55);
+    const vel=target.sub(p).divideScalar(t);vel.y+=gravity*t/2;
+    this.balls.push({mesh,p,vel,age:0,bank:0,lock:0});this.scene.add(mesh);this.sound.ping(385);
+  }
+  step(b,h,pad,start,end,body){
+    const {p,vel}=b;
+    b.age+=h;b.lock-=h;vel.y-=gravity*h;
+    const step=vel.clone().multiplyScalar(h),dist=step.length();
+    ray.set(p,step.clone().normalize());ray.near=.001;ray.far=dist+.045;
+    const wall=findSurface(ray,this.room.list);
+    if(wall){
+      p.copy(wall.point).addScaledVector(wall.normal,.046);
+      vel.reflect(wall.normal).multiplyScalar(.84);b.bank++;this.sound.ping(570,0,.012);
+    }else p.add(step);
+    if(pad.visible&&b.lock<=0){
+      const n=pad.normal,rel=p.clone().sub(end),z=rel.dot(n);
+      const old=p.clone().sub(step).sub(start).dot(n);
+      if((Math.abs(z)<.057||old*z<0)&&rel.projectOnPlane(n).length()<.172){
+        const swing=end.clone().sub(start).divideScalar(h).clampLength(0,6);
+        const side=n.clone().multiplyScalar(old>=0?1:-1);
+        vel.sub(swing);
+        if(vel.dot(side)<0)vel.reflect(side);
+        vel.add(swing).clampLength(3.6,8);
+        p.addScaledVector(side,.061-z*Math.sign(old||1));
+        // Assist only within a forward cone. Steeper angles remain available for bank shots.
+        let best=pad.assist,chosen;
+        for(const s of this.spiders)if(s.alive){
+          const delta=s.pos.clone().addScaledVector(s.normal,.09).sub(p);
+          const t=delta.length()/vel.length();delta.y+=gravity*t*t*.5;
+          const score=delta.normalize().dot(vel.clone().normalize());
+          if(score>best){best=score;chosen=delta;}
+        }
+        if(chosen)vel.copy(chosen.multiplyScalar(vel.length()));
+        b.lock=.16;b.returned=true;b.mesh.material=mint;b.bank=0;b.age=0;
+        this.sound.ping(960);pad.pulse();
+      }
+    }
+    if(b.returned){
+      for(const s of this.spiders)if(s.alive&&p.distanceTo(s.pos.clone().addScaledVector(s.normal,.09))<.205){
+        this.kill(s);this.sound.ping(730);this.sound.ping(1250,.07);return true;
+      }
+    }else if(p.distanceTo(body)<.235){
+      if(this.immune<=0){this.immune=.45;this.health-=10;this.onBite();
+        if(this.health<=0){if(this.endless)this.health=100;else this.over=true;}}
+      return true;
+    }
+    return b.age>5||b.bank>7||vel.length()<.45;
+  }
+  tick(dt,head,surfaces,view,pad){
+    this.room.sync(surfaces);
+    if(!this.room.pools.length||this.over){this.clear();this.warn.visible=false;return;}
+    this.immune-=dt;
+    this.spiders=this.spiders.filter(s=>{
+      if(!s.alive){this.fall(s,dt);return s.age<4;}
+      if(!this.room.active.has(s.surface)){this.live--;s.alive=false;return false;}
+      pose(s);s.elapsed+=dt;return true;
+    });
+    if(!this.live&&!this.remaining){
+      this.round++;this.remaining=Math.min(8,this.round+1);this.wait=1.25;
+    }
+    if(this.remaining&&this.add(head,view))this.remaining--;
+    else if(this.live)this.remaining=0;
+    this.wait-=dt;
+    if(this.serving&&!this.serving.alive)this.serving=null;
+    this.warn.visible=false;
+    if(this.serving){
+      const s=this.serving;
+      this.warn.visible=true;this.warn.position.copy(s.pos).addScaledVector(s.normal,.09);
+      this.warn.lookAt(head);this.warn.scale.setScalar(.7+this.wait);
+      if(this.wait<=0){
+        this.launch(s,head,view);s.anim='Idle';this.serving=null;
+        this.wait=Math.max(.44,1.65-this.round*.14)*rand(.85,1.15);
+      }
+    }else if(this.wait<=0&&this.live){
+      const pool=this.spiders.filter(s=>s.alive);
+      const s=this.serving=pool[Math.floor(Math.random()*pool.length)];
+      s.anim='Attack';s.elapsed=0;this.wait=.54;this.sound.ping(260);
+    }
+    const body=head.clone().addScaledVector(up,-.32);
+    const count=Math.max(1,Math.ceil(dt*150)),a=v(),z=v();
+    for(let i=0;i<count&&dt>0;i++){
+      a.lerpVectors(pad.prev,pad.position,i/count);z.lerpVectors(pad.prev,pad.position,(i+1)/count);
+      for(let j=this.balls.length-1;j>=0;j--){
+        const b=this.balls[j];
+        if(this.step(b,dt/count,pad,a,z,body)){this.scene.remove(b.mesh);this.balls.splice(j,1);}
+      }
+    }
+  }
+}
+const gravity=1.45,ray=new T.Raycaster(),sphere=new T.SphereGeometry(.044,18,12);
+const orange=new T.MeshStandardMaterial({color:0xff9321,emissive:0xff5100,emissiveIntensity:.62});
+const mint=new T.MeshStandardMaterial({color:0x45ffdd,emissive:0x00efbe,emissiveIntensity:.6});
