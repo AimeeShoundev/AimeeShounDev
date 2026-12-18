@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {V,Q,X,Y,Z,L,R,dt,clamp,impact} from './flight.js';
 import {Court,move} from './court.js';
-import {rival} from './rival.js';
+import {rival} from './rival.js?v=no-head-rub-2';
 
 export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIER,seat,take,release,excluded}){
  const status=document.querySelector('#status'),buttons=document.querySelector('#modes');
@@ -61,7 +61,7 @@ export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIE
   {id:'practice_mode',text:'Practice Mode',x:682,y:620,w:294,h:104,mode:2}
  ];
  for(const id of ['practice','rally','match','start_match','restart','practice_mode'])for(const state of ['default','hover','pressed','selected'])names.push(id+'_'+state);
- let readyImages=0,hoverId='',pressedId='',activeTab='practice';
+ let readyImages=0,hoverId='',pressedId='',pressedUntil=0,activeTab='practice';
  for(const id of names){const img=new Image();sprites[id]=img;img.onload=()=>{readyImages++;draw(true)};img.onerror=()=>{readyImages++;draw(true)};img.src='./menu_assets/'+id+'.png'}
  function sprite(id,x,y,w,h){const img=sprites[id];if(img?.complete&&img.naturalWidth)ctx.drawImage(img,x,y,w,h)}
  function pickButton(x,y){return buttonsDef.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)||null}
@@ -90,6 +90,7 @@ export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIE
    const state=pressedId===b.id?'pressed':hoverId===b.id?'hover':selected?'selected':'default';
    sprite(b.id+'_'+state,b.x,b.y,b.w,b.h);
   }
+  ctx.textAlign='right';ctx.fillStyle='#7dd9ff';ctx.font='700 16px system-ui';ctx.fillText('MENU UPDATE 2',965,742);
   // Gameplay and interaction instruction line.
   ctx.font='600 23px system-ui';ctx.fillStyle='#9deaff';ctx.textAlign='center';ctx.fillText(info,512,351,870);
   tex.needsUpdate=true;
@@ -100,7 +101,7 @@ export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIE
   if(['practice','rally','match'].includes(b.id))activeTab=b.id;
   else if(b.id==='practice_mode')activeTab='practice';
   else if(b.id==='start_match')activeTab='match';
-  mode(b.mode);pressedId=b.id;draw(true);return true;
+  mode(b.mode);pressedId=b.id;pressedUntil=performance.now()+140;draw(true);return true;
  }
  const pointRay=new T.Raycaster();
  function boardHit(origin,direction){pointRay.set(origin,direction);const hit=pointRay.intersectObject(board)[0];if(!hit||hit.distance>=5)return null;return pickButton(hit.uv.x*1024,(1-hit.uv.y)*768)}
@@ -179,6 +180,7 @@ export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIE
   else if(!autoServe&&stroke>.33)stroke=0;return true
  }
  function update(seconds){
+  if(pressedId&&performance.now()>=pressedUntil){pressedId='';draw(true)}
   if(playing){
    stroke+=seconds;
    if(autoServe&&c.live&&c.phase==='toss')stroke=Math.max(0,c.age-.23);

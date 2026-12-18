@@ -39,16 +39,14 @@ export function rival(scene,model,blade,c){
   target.set(0,-.118,0).applyQuaternion(bat.q).add(bat.p);
   const reach=clamp((target.x-side)*.5,-.36,.36);
   spine.rotation.set(.22+clamp((target.z-model.position.z-.42)*.85,-.18,.75),twist+=((back?.32:-.14)-twist)*(1-Math.exp(-16*dt)),-reach);
-  // Keep the non-paddle arm comfortably down at the rival's side.  The old
-  // repeated toss/reach IK raised this hand beside the head on nearly every
-  // serve, which looked like an incessant head-rubbing animation.  Serving
-  // and paddle strokes are still driven by the game controller and bat IK.
-  // Only a small walking sway is applied here, never an upward head reach.
-  const idleSway=.055*stride*Math.sin(walk);
-  free.rotation.set(.025*stride*Math.sin(walk),-.16,-1.40+idleSway);
-  elbow.rotation.set(0,-.18,.12);
+  // Non-paddle arm is parked below shoulder level at ALL times.  The older
+  // toss/reach arm IK was reaching up alongside the face every serve.
+  // Aim this arm downward in world space, not with a local Euler rotation
+  // (the bone's local axes can make a negative Z rotation point upward).
+  aim(free,V(.10,-1.0,.08),V(1,0,0));
+  elbow.rotation.set(0,0,0);
   look.copy(c.visible?c.b.p:look.set(X,1.5,Z+L)).sub(model.position);
-  head.rotation.set(clamp(Math.atan2(1.47-look.y,Math.max(.4,look.z)),-.45,.55)-spine.rotation.x+cheer*.19*Math.sin(time*13),clamp(Math.atan2(look.x,Math.max(.2,look.z)),-.95,.95)-spine.rotation.y,reach*.6);
+  head.rotation.set(clamp(Math.atan2(1.47-look.y,Math.max(.4,look.z)),-.45,.55)-spine.rotation.x+cheer*.19*Math.sin(time*13),clamp(Math.atan2(look.x,Math.max(.2,look.z)),-.95,.95)-spine.rotation.y,0);
   for(const eye of eyes){
    eye.position.x=.012*clamp(head.rotation.y+spine.rotation.y,-1,1);
    eye.position.y=-.014*clamp(head.rotation.x+spine.rotation.x,-.5,.6)
