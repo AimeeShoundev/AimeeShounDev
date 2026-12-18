@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {RoomScan} from './room-scan.js';
+import {SpiderScan as RoomScan} from './spider-scan.js';
 import {ScanSound} from './scan-hud.js';
 import {PreviewRoom} from './preview-room.js';
 import {SurfaceField} from './surface-field.js';
@@ -21,7 +21,7 @@ const hemi=new T.HemisphereLight(0xf7ffff,0xb5c0cd,1.76),key=new T.DirectionalLi
 key.position.set(2,4,2);scene.add(hemi,key);
 const narrow=matchMedia('(max-width:780px),(max-aspect-ratio:1/1)');
 function resize(){
-  if(!renderer||renderer.xr.isPresenting)return;
+  if(!renderer||session||renderer.xr.isPresenting)return;
   const ratio=innerWidth/innerHeight;
   camera.aspect=ratio;camera.fov=practice?69:36;
   camera.updateProjectionMatrix();
@@ -137,7 +137,7 @@ window.addEventListener('keydown',e=>{
 });
 function desktop(ms){
   practice.pose(camera,ms);camera.updateMatrixWorld(true);
-  field.sync(practice.frame,null,ms);
+  field.sync(practice.frame,null);
   game.tick(dt,camera.position,field.targets());
   if((active||clicked)&&!game.over&&(!gun||now>=nextShot)){
     ray.setFromCamera(pointer,camera);
@@ -152,17 +152,34 @@ function desktop(ms){
 $('enter').onclick=async()=>{
   if(session||practice)return;
   if(!window.isSecureContext){status('Use an HTTPS link in Quest Browser to enter mixed reality.');return;}
-  if(!navigator.xr){status('Open this link in Quest Browser for mixed reality.');return;}
+  if(!navigator.xr?.requestSession){status('Open this link in Quest Browser for mixed reality.');return;}
   $('enter').disabled=$('demo').disabled=true;sound.arm(soundOn);status('Waiting for room access…');
+  let xr=null;
   try{
-    const xr=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local-floor','plane-detection'],optionalFeatures:['mesh-detection']});
+    // Keep the same required features, reference space and frame order as GraffitiMR.
+    xr=await navigator.xr.requestSession('immersive-ar',{
+      requiredFeatures:['local-floor','plane-detection'],
+      optionalFeatures:['mesh-detection']
+    });
     session=xr;
-    xr.addEventListener('end',()=>{if(session===xr){session=null;menu();}},{once:true});
-    hud('xr');restart();
+    hud('xr');restart();batch.draw([],camera.position);
+    scene.background=null;renderer.setClearColor(0,0);
+    xr.addEventListener('end',()=>queueMicrotask(()=>{
+      if(session!==xr)return;
+      const noRoom=scan?.phase==='ready' && !scan.field.planes && !scan.field.meshes;
+      const setupFailed=scan?.phase==='failed';
+      session=null;menu();
+      if(noRoom)status('No room surfaces were available at exit. Check spatial access or try Quest Space Setup.');
+      if(setupFailed)status('Open Space Setup on your Quest, then retry with the setup box unchecked.');
+    }),{once:true});
+    renderer.xr.setReferenceSpaceType('local-floor');
     await renderer.xr.setSession(xr);
     if(session!==xr)return;
-    scan=new RoomScan({scene,session:xr,ref:renderer.xr.getReferenceSpace(),sound,dots:true,
-      notify:status,onLock:()=>hands.pause(),onLeave:()=>xr.end(),
+    const ref=renderer.xr.getReferenceSpace();
+    if(!ref)throw new Error('No local floor reference space');
+    scan=new RoomScan({scene,session:xr,ref,sound,dots:true,
+      notify:status,onLock:()=>hands.pause(),
+      onLeave:()=>xr.end().catch(()=>status('Exit MR from the Quest menu.')),
       onReady:(head,rot)=>hands.place(head,rot),
       onReset:()=>{game.relocalize();recenter=true;hands.pause();}});
     for(const event of ['selectstart','selectend','squeezestart','squeezeend']){
@@ -174,28 +191,46 @@ $('enter').onclick=async()=>{
         }else hands.input(event,e.inputSource);
       });
     }
+    if($('setup').checked)void scan.requestFreshRoom();
   }catch(err){
-    if(session)await session.end().catch(()=>{});
-    session=null;menu();
-    status('Could not start AR. Check Quest room access and Space Setup. '+err.name);
+    if(xr)try{await xr.end();}catch{}
+    if(session===xr || !session){session=null;menu();}
+    const how=err.name==='NotSupportedError'?'Use Quest Browser with plane detection on HTTPS.':
+      'Allow spatial access and check Quest Space Setup.';
+    status('Could not start MR ('+err.name+'). '+how);
   }
 };
 function immersive(ms,frame){
   if(!scan||!frame)return;
-  const pose=frame.getViewerPose(scan.ref);
+  let pose=null;
+  try{pose=frame.getViewerPose(scan.ref);}catch{}
   const eye=renderer.xr.getCamera().cameras[0];
-  const pixels=(eye?.viewport?.w||1400)*(pose?.views[0]?.projectionMatrix[5]||1)*.5;
+  const pixels=eye?.viewport?.w && pose?.views[0] ?
+    eye.viewport.w*pose.views[0].projectionMatrix[5]*.5 : 900;
   scan.tick(ms,frame,pose,pixels);
   if(!scan.ready){
     hands.pause();batch.draw([],scan.head);return;
   }
   if(recenter){hands.place(scan.head,scan.rot);recenter=false;}
+  // Query the same active meshes and planes used by the scan and diagnostics.
+  // Keep the stand available during a delay in room access. Never substitute
+  // the desktop room or allow a shot against an old pose.
   const surfaces=scan.field.targets();
+  // During play, use labelled furniture as a depth mask. A duplicate
+  // whole-room mesh should never hide the entire swarm or the tool stand.
+  if(!scan.debug)for(const obj of surfaces)if(obj.userData.kind===2){
+    obj.material=scan.field.mask;obj.renderOrder=-50;
+  }
   game.tick(dt,scan.head,surfaces);
-  if(!surfaces.length){hands.pause();batch.draw([],scan.head);return;}
-  hands.update(now,frame,scan,fire,()=>{if(game.over)restart();},game.over);
-  batch.draw(game.spiders,scan.head,look.copy(front).applyQuaternion(scan.rot));
-  if(game.over)scan.report({title:'Game over',label:'SURVIVAL',detail:game.kills+' kills   •   B or Y to restart'},now);
+  const playable=game.room.pools.length>0;
+  if(!playable && surfaces.length && !scan.debug){
+    scan.report({label:'ROOM',title:'Waiting for a larger surface',
+      detail:'A / X to inspect the room boundaries.'},now);
+  }
+  hands.update(now,frame,scan,fire,()=>{if(game.over)restart();},game.over,playable);
+  batch.draw(playable?game.spiders:[],scan.head,look.copy(front).applyQuaternion(scan.rot));
+  if(game.over && playable && !scan.debug)
+    scan.report({title:'Game over',label:'SURVIVAL',detail:game.kills+' kills   •   B or Y to restart'},now);
 }
 function loop(ms,frame){
   dt=Math.max(0,Math.min(.075,(ms-(last??ms))/1000));last=ms;now+=dt;
@@ -214,7 +249,7 @@ async function start(){
   renderer.outputColorSpace=T.SRGBColorSpace;
   addEventListener('resize',resize);resize();
   await Promise.all([...clips,'Distance','gun'].map(async k=>{
-    models[k]=await load.loadAsync('./assets/'+(k==='gun'?'':'Spider_')+k+'.glb?v=10');
+    models[k]=await load.loadAsync('./assets/'+(k==='gun'?'':'Spider_')+k+'.glb?v=11');
   }));
   batch=new SwarmRenderer(scene,models,RULES.capacity);
   hands=new Hands(scene,makePistol(models.gun),makeSpray(),$('pitch'),$('reading'));

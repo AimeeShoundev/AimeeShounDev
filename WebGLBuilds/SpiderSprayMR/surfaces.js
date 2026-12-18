@@ -1,9 +1,9 @@
 import * as T from 'three';
+import {findSurface} from './find-surface.js';
 
 const areas=new WeakMap();
 const tri=new T.Triangle(), tmp=new T.Vector3(), candidate=new T.Vector3();
 const hit={point:new T.Vector3()};
-const up=new T.Vector3(0,1,0);
 function triangle(g,i){
   const idx=g.index.array, p=g.attributes.position;
   tri.a.fromBufferAttribute(p,idx[3*i]);
@@ -65,7 +65,17 @@ export function sample(obj,s,head){
 }
 
 const oldF=new T.Vector3(),localN=new T.Vector3(),nearest=new T.Vector3(),newN=new T.Vector3();
-export function rebind(s,surfaces){
+export function rebind(s,surfaces,matching){
+  // GraffitiMR keys marks to their XR source and stores local coordinates.
+  // If its polygon was rebuilt, keep the contact on that same moving plane.
+  if(matching && project(matching.geometry,s.local,nearest,localN,.045)){
+    if(localN.dot(s.n)<0)localN.negate();
+    if(localN.dot(s.n)>.85){
+      s.surface=matching;s.local.copy(nearest);s.n.copy(localN);
+      s.forward.projectOnPlane(s.n).normalize();
+      return true;
+    }
+  }
   let best=.16,found=null;
   oldF.copy(s.forward).transformDirection(s.surface.matrixWorld);
   for(const o of surfaces){
@@ -91,16 +101,32 @@ const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),hits=[];
 ray.firstHitOnly=true;
 export class Room{
   constructor(){
-    this.list=[];this.active=new Set();this.pools=[];this.floors=[];
+    this.list=[];this.active=new Set();this.bySource=new Map();this.pools=[];this.floors=[];
   }
   sync(list){
     this.list=list;
-    if(list.length===this.active.size && list.every(o=>this.active.has(o)))return;
+    // The scanner has already updated matrixWorld from the current XRFrame.
+    // Refresh the inverse even if the set of surface IDs did not change.
+    let dirty=list.length!==this.active.size;
+    for(const o of list){
+      const data=o.userData;
+      (data.inverse??=new T.Matrix4()).copy(o.matrixWorld).invert();
+      const horizontal=!data.isMesh && Math.abs(o.matrixWorld.elements[5])>.95;
+      const height=o.matrixWorld.elements[13];
+      const unknown=!data.source.semanticLabel || /^(other|unknown)$/i.test(data.source.semanticLabel);
+      const floor=data.kind===1 || (unknown && horizontal && Math.abs(height)<.22);
+      const ceiling=horizontal && height>1.8;
+      if(!this.active.has(o)||floor!==data.floor||ceiling!==data.ceiling)dirty=true;
+      data.floor=floor;data.ceiling=ceiling;
+    }
+    if(!dirty)return;
     this.active=new Set(list);
-    this.floors=list.filter(o=>o.userData.kind===1);
+    this.bySource=new Map(list.map(o=>[o.userData.source,o]));
+    this.floors=list.filter(o=>o.userData.floor);
     const planes=list.filter(o=>!o.userData.isMesh);
-    const hasCeiling=planes.some(o=>o.position.y>1.8 && Math.abs(tmp.copy(up).applyQuaternion(o.quaternion).y)>.8);
-    const picks=list.filter(o=>!o.userData.isMesh || o.userData.kind===2 || !hasCeiling || !this.floors.length || planes.length<4);
+    const hasCeiling=planes.some(o=>o.userData.ceiling);
+    const picks=list.filter(o=>!o.userData.isMesh || o.userData.kind===2 || !hasCeiling ||
+      !this.floors.length || planes.length<4);
     this.pools=[];this.weight=0;
     for(const o of picks){
       const area=distribution(o.geometry).at(-1);
@@ -116,12 +142,12 @@ export class Room{
   }
   range(origin,dir,max){
     ray.set(origin,dir);ray.near=.003;ray.far=max;hits.length=0;
-    return ray.intersectObjects(this.list,false,hits)[0]?.distance??max;
+    return findSurface(ray,this.list)?.distance??max;
   }
   floor(pos){
     tmp.set(pos.x,Math.max(pos.y+.18,.5),pos.z);
     ray.set(tmp,down);ray.near=0;ray.far=tmp.y+2;hits.length=0;
-    const floor=ray.intersectObjects(this.floors,false,hits)[0];
+    const floor=findSurface(ray,this.floors);
     if(floor)return floor.point.y;
     // A seam at a wall can put a falling body just outside the floor polygon.
     // Extend its measured plane a short way. Ignore table and cabinet tops.

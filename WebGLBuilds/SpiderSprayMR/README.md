@@ -1,10 +1,10 @@
-# Spider Survival MR · v10
+# Spider Survival MR · v11
 
 ## Run on Quest 3
 
-1. Extract the entire ZIP. Upload the contents to a new folder on an HTTPS static host such as GitHub Pages. Keep `index.html`, the scripts, `assets` and `vendor` together. No build step or CDN is needed.
-2. Open the hosted link in Quest Browser and choose **Enter mixed reality**. Allow room access. The browser must support immersive AR, local floor and plane detection. Mesh detection is optional.
-3. Look around comfortably during the 10-second scan or tap Trigger to skip the effect. You can stay still. The game keeps updating surfaces during play.
+1. Extract the entire ZIP. Replace the whole build, including the vendor folder. Upload the contents to a new folder on an HTTPS static host such as GitHub Pages. Keep `index.html`, the scripts, `assets` and `vendor` together. No build step or CDN is needed.
+2. Open the hosted link in Quest Browser. You should see the **Request Quest Space Setup first** checkbox. Leave it off for the normal start and choose **Enter mixed reality**. Allow room access. The browser must support immersive AR, local floor and plane detection. Mesh detection is optional.
+3. Watch the live plane and mesh counts during the 10-second scan or tap Trigger to skip the effect. You can stay still. The game keeps updating surfaces during play.
 4. Hold Grip near a tool or point at it and squeeze. Away from the stand, right Grip defaults to the gun and left Grip defaults to spray. Hold Trigger to fire or spray. Release Grip to return the tool.
 
 | Control | Action |
@@ -12,7 +12,7 @@
 | Thumbstick on the hand holding the gun | Flick down or up once per 2° adjustment. Return to center between adjustments. |
 | Gun angle in the launch menu | Set a pitch offset of up to 25° either way. Reset restores level. The browser saves this setting when storage is available. |
 | A or X | Show or hide the outlines and counts of detected surfaces. |
-| B or Y | Bring the stand in front of you or restart after a Survival defeat. |
+| B or Y | Recall the stand or restart after a Survival defeat. When waiting for room data, exit to the menu. |
 
 **Endless** is the default. Health refills at zero and the spiders keep coming. **Survival** ends at zero health. Neither mode has a time limit. The only countdown is for the initial scan. There is no wave sign.
 
@@ -24,11 +24,21 @@
 - Spider models use two levels of detail and shared animation textures. The game computes the custom gait and curl at startup. For these poses, preview the running game. The extra motion is applied in code.
 - To tune the swarm, edit RULES in `infestation.js`. The gait is in `gait.js`. The controller offsets and grip logic are in `weapons.js`.
 
-## Room alignment
+## Check room alignment
 
-The game uses the planes and meshes supplied by WebXR. It filters small pose changes, asks for a second sample after large jumps, and holds a missing surface for up to 190 ms. Spider positions are stored in each surface's local coordinates and checked against its polygon or mesh. The game pauses spawning if room data is unavailable.
+Press **A or X** during play. Compare the colored outlines to the room. Walls appear blue, floors green and furniture orange. Purple includes ceilings and other surfaces. Press the button again to hide the outlines. Labels and counts depend on data supplied by the headset.
 
-Press A or X to inspect the room. If a boundary is consistently wrong, update the room in Quest Space Setup, check room permissions, and reopen the game. The scan effect cannot repair a missing or inaccurate system room model. During a fall the game checks the detected floor beneath the spider, then nearby floor edges or a low horizontal surface when available. The local floor at zero is the last fallback. Real-world objects can only occlude gameplay where room data is available.
+- **No surfaces** — Allow spatial access for the hosted site. If the counts stay at zero after the scan, press B or Y to leave. Check **Request Quest Space Setup first** on the launch screen and enter MR again. If the browser cannot launch setup, use the headset's own Space Setup and reopen the game. The trigger also lets you continue with the saved room if the in-app request fails.
+- **Boundaries are in the wrong places** — Update the room in Quest Space Setup, including the floor, walls, ceiling and relevant furniture. The ten-second introduction displays the headset's room data. It cannot independently measure or repair an incorrect room map.
+- **Tracking drops out** — The game checks for new room data every tracked frame. A missing viewer pose hides gameplay. With a viewer pose and no usable room geometry, the tool stand stays available and spawning and firing pause. Play resumes when surfaces return. The desktop room is never substituted in MR.
+
+## Tracking implementation
+
+The three scanner files `room-scan.js`, `surface-field.js` and `scan-hud.js` are unchanged copies from the supplied GraffitiMR project. The game requests immersive AR, local floor and plane detection, with optional mesh detection. It reads each current pose and polygon directly, including valid poses flagged as estimated by WebXR. It does not run the extra v10 smoothing or rejection filters.
+
+The game stores spider contacts in local surface coordinates. The same tracked geometry drives the scan, movement, floor checks and aim. GraffitiMR's `findSurface` function prefers a plane when a mesh overlaps it by up to 3 cm. A closer object beyond that tolerance wins. During play, labelled furniture can occlude spiders. Falling spiders check the detected floor, nearby floor edges and available low surfaces, with the local floor at zero as the last fallback.
+
+The WebXR manager in the bundled Three.js has two small guards for temporary viewer-pose and plane-access exceptions. Keep this copy when uploading. The game can retry on later frames without storing a room map.
 
 ## Desktop practice and checks
 
@@ -36,6 +46,6 @@ Choose **Play on desktop** for a separate test room. Left-click or hold to attac
 
 For a local desktop run, serve the extracted directory with `python -m http.server 8000` and open `http://localhost:8000` on that computer. Opening the HTML file directly may block modules. Use HTTPS for headset deployment.
 
-The game was checked in Chromium with WebGL, simulated XR poses and a sample room. Physical Quest 3 alignment, room permissions and frame rate at full density still need headset testing.
+Chromium checks used WebGL and simulated stereo XR frames. They covered delayed and missing surfaces, changing polygons, an angled wall with a cutout, room resets, overlapping planes and meshes, setup recovery and falling spiders. Physical Quest 3 alignment, room permissions and frame rate at full density still need headset testing.
 
 Three.js and three-mesh-bvh are bundled with their license files in `vendor`.

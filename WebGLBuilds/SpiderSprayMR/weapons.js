@@ -162,7 +162,7 @@ export class Hands{
     if(type==='squeezestart')s.wantGrab=true;
     if(type==='squeezeend')s.wantRelease=true;
   }
-  update(time,frame,scan,fire,recall,gameOver){
+  update(time,frame,scan,fire,recall,gameOver,playable=true){
     if(!this.enabled)return;
     const sources=new Set(frame.session.inputSources);
     for(const [source,s] of this.states)if(!sources.has(source)){
@@ -174,7 +174,7 @@ export class Hands{
       this.states.delete(source);
     }
     this.dock.visible=!this.tools.every(t=>t.owner);
-    this.shot.visible=time<this.tracerUntil;
+    this.shot.visible=playable && time<this.tracerUntil;
     for(const t of this.tools){t.root.visible=!t.owner;t.dot.visible=false;}
     for(const source of sources){
       if(source.targetRayMode!=='tracked-pointer'||source.hand)continue;
@@ -232,7 +232,9 @@ export class Hands{
         if(step||Math.abs(axis)<.42)s.tilt=step;
       }
       aimTool(t,grip,aim,isGun?this.pitch:0);
-      t.root.visible=true;barrel(t,pos,dir);
+      t.root.visible=true;
+      if(!playable){s.tap=s.fire=false;continue;}
+      barrel(t,pos,dir);
       const use=s.tap||s.fire||!!gp?.buttons?.[0]?.pressed;
       s.tap=false;
       const active=use&&(!isGun||time>=s.nextShot);

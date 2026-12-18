@@ -71,3 +71,12 @@ body.xr{background:transparent;overflow:hidden}
   #practice button{padding:10px}
   #score{font-size:12px}
 }
+
+.roomSetup{display:flex;align-items:center;gap:9px;pointer-events:auto;cursor:pointer;font-size:14px;margin-top:18px;font-weight:600}
+.roomSetup input{margin:0;min-width:18px;width:18px;height:18px;flex:none;accent-color:var(--ink)}
+#tune{margin-top:12px}
+footer{flex-wrap:wrap;row-gap:17px}
+@media(max-width:780px),(max-aspect-ratio:1/1){
+  .roomSetup{font-size:13px}
+  footer{display:grid;grid-template-columns:1fr 1fr;gap:20px 5px}
+}

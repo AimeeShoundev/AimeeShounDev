@@ -37,7 +37,6 @@ export class Infestation{
     // Reference-space reset invalidates world-space trajectories. Living
     // spiders retain local contact coordinates on matching XR sources.
     this.spiders=this.spiders.filter(s=>s.alive);
-    for(const s of this.spiders)s.recenter=true;
     this.room.sync([]);
   }
   populate(s,head){
@@ -100,12 +99,8 @@ export class Infestation{
   }
   crawl(s,dt,head){
     if(!this.room.active.has(s.surface)){
-      const updated=s.recenter && this.room.list.find(o=>o.userData.source===s.surface.userData.source);
-      if(updated){
-        s.surface=updated;pose(s);
-      }
-      s.recenter=false;
-      if(!rebind(s,this.room.list)){
+      const matching=this.room.bySource.get(s.surface.userData.source);
+      if(!rebind(s,this.room.list,matching)){
         s.hidden=true;s.missing+=dt;
         if(s.missing<.55||!this.populate(s,head))return;
       }
@@ -227,7 +222,7 @@ export class Infestation{
   }
   fire(origin,direction,gun,active,dt){
     let length=this.room.range(origin,direction,gun?12:3.75),victim=null;
-    if(this.over)return length;
+    if(this.over||!this.room.pools.length)return length;
     for(const s of this.spiders){
       if(!s.alive || s.hidden)continue;
       delta.subVectors(s.pos,origin).addScaledVector(s.normal,.42*s.size);

@@ -27796,7 +27796,14 @@ class WebXRManager extends EventDispatcher {
 
 		function onAnimationFrame( time, frame ) {
 
-			pose = frame.getViewerPose( customReferenceSpace || referenceSpace );
+			// Spider Survival. A rejected pose is an untracked frame.
+			// Allow the XR loop to request its next frame while access recovers.
+			try {
+				pose = frame.getViewerPose( customReferenceSpace || referenceSpace );
+			} catch ( e ) {
+				if ( e.name !== 'InvalidStateError' && e.name !== 'SecurityError' ) throw e;
+				pose = null;
+			}
 			xrFrame = frame;
 
 			if ( pose !== null ) {
@@ -27917,7 +27924,15 @@ class WebXRManager extends EventDispatcher {
 
 			if ( onAnimationFrameCallback ) onAnimationFrameCallback( time, frame );
 
-			if ( frame.detectedPlanes ) {
+			// Spider Survival. The scanner handles unavailable spatial data.
+			// Do not let this optional event read stop the animation loop.
+			let planes;
+			try {
+				planes = frame.detectedPlanes;
+			} catch ( e ) {
+				if ( e.name !== 'NotSupportedError' && e.name !== 'InvalidStateError' && e.name !== 'SecurityError' ) throw e;
+			}
+			if ( planes ) {
 
 				scope.dispatchEvent( { type: 'planesdetected', data: frame } );
 
