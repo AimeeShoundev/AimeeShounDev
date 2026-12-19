@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js'
-import {V,pos,up,tau,colors,add,model,ball,pool,preload} from './play-kit.js?v=11'
+import {V,pos,up,tau,colors,add,model,ball,pool,preload} from './play-kit.js?v=12'
 const {sin,cos,random}=Math
 export async function festival(w){
  const names=colors.map((_,i)=>'rocket'+i)

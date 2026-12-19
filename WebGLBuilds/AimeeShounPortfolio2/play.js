@@ -1,10 +1,10 @@
-import {layouts} from './layout.js?v=11';
+import {layouts} from './layout.js?v=12';
 import * as T from './vendor/three.module.js'
-import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=11'
-import {range,bubbles,finds} from './activities.js?v=11'
-import {festival} from './fireworks.js?v=11'
-import {equipment} from './equipment.js?v=11'
-import {scuba} from './scuba.js?v=11'
+import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=12'
+import {range,bubbles,finds} from './activities.js?v=12'
+import {festival} from './fireworks.js?v=12'
+import {equipment} from './equipment.js?v=12'
+import {scuba} from './scuba.js?v=12'
 const enabled={scuba:true,festival:true,range:true,bubbles:true,finds:true}
 export function createPlay({renderer,camera,world,blocked,protectedHit,trace,turn,restoreView,crystalHit,dive}){
  const worlds={},canvas=renderer.domElement,ray=new T.Raycaster(),hands=new Map(),cursor=new T.Vector2()

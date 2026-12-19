@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js'
-import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=11'
+import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=12'
 const {sin,cos,random}=Math
 const rainbow=[...colors.slice(0,6)]
 export async function finds(w,origin){

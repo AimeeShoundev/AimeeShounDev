@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js';
-import {layouts} from './layout.js?v=11';
+import {layouts} from './layout.js?v=12';
 
 export function guide(id){
  const plan=layouts[id],canvas=document.createElement('canvas');
@@ -19,7 +19,7 @@ export function guide(id){
  function key(color,label,points){
   dot(701,row-13,color,17);
   c.fillStyle='white';c.font='bold 43px sans-serif';c.fillText(label,748,row);
-  points.forEach(p=>mark(p,color,14));row+=78;
+  points.forEach(p=>mark(p,color,points===plan.portals?10:14));row+=78;
  }
  key('#ffffff','Start',[plan.spawn]);
  key('#69e5ff','Portals',plan.portals);

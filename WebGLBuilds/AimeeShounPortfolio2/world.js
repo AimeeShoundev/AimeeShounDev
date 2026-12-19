@@ -1,22 +1,22 @@
-import {guide} from './guide.js?v=11';
-import {layouts} from './layout.js?v=11';
-import {environment} from './environment.js?v=11';
+import {guide} from './guide.js?v=12';
+import {layouts} from './layout.js?v=12';
+import {environment} from './environment.js?v=12';
 let forestEnv;
-import {passage,curtain} from './portal-travel.js?v=11'
+import {passage,curtain} from './portal-travel.js?v=12'
 import {batch} from './batches.js'
-import {forestWalkers} from './forest-walkers.js?v=11';
+import {forestWalkers} from './forest-walkers.js?v=12';
 let visitors;
 import {createVisits} from './butterfly-visits.js';
 const visits=createVisits();
-import {createTeleport} from './teleport.js?v=11';
+import {createTeleport} from './teleport.js?v=12';
 const teleport=createTeleport();
 
-import {createPlay} from './play.js?v=11';
-import {createTreasureSystem} from './treasure.js?v=11';
+import {createPlay} from './play.js?v=12';
+import {createTreasureSystem} from './treasure.js?v=12';
 import * as THREE from './vendor/three.module.js';
 
 
-import {createProjectSigns} from './project-signs.js?v=11';
+import {createProjectSigns} from './project-signs.js?v=12';
 
 function createGardenInteractions({renderer,scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
  let time=0,still=0,nextVisit=7+Math.random()*5,visitor=null;
@@ -232,7 +232,7 @@ switcher.addEventListener("click",async e=>{const b=e.target.closest("[data-worl
  try{
  const clock=renderer.xr.getSession()||window;
  const init=async()=>{
- const module=next==='ocean'&&!ocean?import('./ocean.js?v=11'):next==='planet'&&!planet?import('./planet.js?v=11'):null;
+ const module=next==='ocean'&&!ocean?import('./ocean.js?v=12'):next==='planet'&&!planet?import('./planet.js?v=12'):null;
  await new Promise(r=>clock.requestAnimationFrame(()=>clock.requestAnimationFrame(r)));
  return module
  };
@@ -442,7 +442,7 @@ async function loadEditedWorld(){
  stage(100,'Ready');
  // Fetch only the two tiny portal modules when idle. Constructors and assets wait for travel.
  if(!navigator.connection?.saveData&&window.requestIdleCallback)requestIdleCallback(()=>{
- for(const url of ['./ocean.js?v=11','./planet.js?v=11']){
+ for(const url of ['./ocean.js?v=12','./planet.js?v=12']){
  const link=document.createElement('link');link.rel='modulepreload';link.href=url;link.fetchPriority='low';document.head.append(link)
  }
  });
@@ -465,7 +465,7 @@ async function loadEditedWorld(){
 renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(.85);
 const rig=new THREE.Group(), vrCamera=new THREE.PerspectiveCamera(68,1,.1,250);rig.add(vrCamera);
 const controllers=[], vrRay=new THREE.Raycaster();let turnLatch=false, enteringVR=false;
-let vrProjects={active:false,close(){}};async function prepareVR(){if(vrProjects.open)return;const {createVRProjects}=await import('./vr-projects.js?v=11');vrProjects=createVRProjects({launchMedicalLab:async()=>{const session=renderer.xr.getSession();if(session)await session.end();window.location.assign('https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/MedicalLabVR/index.html');},launchClubhouse:async()=>{const session=renderer.xr.getSession();if(session)await session.end();window.location.assign('https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Clubhouse_VR/index.html');}});}
+let vrProjects={active:false,close(){}};async function prepareVR(){if(vrProjects.open)return;const {createVRProjects}=await import('./vr-projects.js?v=12');vrProjects=createVRProjects({launchMedicalLab:async()=>{const session=renderer.xr.getSession();if(session)await session.end();window.location.assign('https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/MedicalLabVR/index.html');},launchClubhouse:async()=>{const session=renderer.xr.getSession();if(session)await session.end();window.location.assign('https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Clubhouse_VR/index.html');}});}
 const activeScene=()=>currentWorld==='forest'?scene:currentWorld==='ocean'?ocean.scene:planet.scene;
 const vrButton=document.getElementById('enterVR');
 let vrSupported=false;
@@ -686,6 +686,7 @@ let dragLook=null;
 renderer.domElement.addEventListener('pointerdown',e=>{if(!renderer.xr.isPresenting&&!play.fx(currentWorld)?.kit.current&&document.body.classList.contains('is-exploring'))dragLook=[e.clientY,pitch]});
 window.addEventListener('pointermove',e=>{if(dragLook&&e.buttons)returning=null;if(dragLook&&e.buttons)pitch=THREE.MathUtils.clamp(dragLook[1]+(e.clientY-dragLook[0])*.004,-1.15,1.45)});
 for(const evt of ['pointerup','pointercancel','blur'])window.addEventListener(evt,()=>dragLook=null);
+let nearPortals=false;
 let samples=0,slow=0;function frame(now,xrFrame){
  const dt=Math.min((now-last)/1000,.04);last=now;if(!ready||document.hidden)return;shade.tick();
  if(!renderer.xr.isPresenting&&document.body.classList.contains('is-exploring')){
@@ -693,6 +694,11 @@ let samples=0,slow=0;function frame(now,xrFrame){
    if(samples>=150){if(slow>55&&renderer.getPixelRatio()>1)renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()-.25));samples=slow=0}
  }
  if(ready){try{ensureGateways();for(const g of gateways.get(currentWorld)||[]){const pulse=1+.045*Math.sin(now*.004);g.userData.ring.scale.set(pulse,1.48*pulse,1);}}catch(error){gatewayFailures.add(currentWorld);gateways.delete(currentWorld);console.error("Portal animation:",error);}}
+ const atRow=!renderer.xr.isPresenting && gateways.get(currentWorld)?.some(g=>g.position.distanceToSquared(camera.position)<144);
+ if(nearPortals!==atRow){
+  nearPortals=atRow;
+  document.body.classList.toggle('near-portals',!!atRow);
+ }
  if(ready){try{ensureInstructionBoard();}catch(e){console.error('Instruction board:',e);}}
  if(!document.hidden&&currentWorld==='ocean')ocean.update(dt,camera);if(!document.hidden&&currentWorld==='planet')planet?.update(dt,camera);play.update(dt);treasure.update(dt);updateMarkerMenu();const nearbyRock=currentWorld!=='forest'&&document.body.classList.contains("is-exploring")?(currentWorld==='planet'?planet:ocean)?.nearby(camera):null;rockButton.hidden=!nearbyRock;if(nearbyRock)rockButton.textContent="View "+nearbyRock.title+" · F";
  if(!document.hidden&&currentWorld==='forest'){if(mixer)mixer.update(dt);if(ready){updateAnimals(dt);visitors?.update(dt,document.body.classList.contains('is-exploring')&&!vrProjects.active&&!document.querySelector('dialog[open]'))}}

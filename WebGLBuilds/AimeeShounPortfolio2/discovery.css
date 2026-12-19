@@ -7,3 +7,6 @@
  #discoveryHUD .disc-row{gap:2px;font-size:10px}
  #discoveryHUD progress{height:4px}
 }
+/* Keep the portal labels clear while approaching the row. */
+body.is-exploring.near-portals #discoveryHUD:not(:hover):not(:focus-within) .disc-worlds,
+body.is-exploring.near-portals #discoveryHUD:not(:hover):not(:focus-within) .disc-main small{display:none}
