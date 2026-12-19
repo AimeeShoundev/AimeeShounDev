@@ -1,7 +1,7 @@
-import {layouts} from './layout.js?v=12';
+import {layouts} from './layout.js?v=14';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
-import {verticalIndex} from './terrain-index.js?v=12';
+import {verticalIndex} from './terrain-index.js?v=13';
 export async function environment(scene,id){
  const names={forest:['jungle','Rainforest_trail'],ocean:['Ocean','Ripple_sand'],planet:['AlienPlanet','Rocky_plains_and_craters']};
  const [file,groundName]=names[id],gltf=await new GLTFLoader().loadAsync('./assets/world/'+file+'.glb');

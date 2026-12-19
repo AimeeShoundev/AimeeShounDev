@@ -1,4 +1,4 @@
-import {environment} from './environment.js?v=12';
+import {environment} from './environment.js?v=14';
 import {batch} from './batches.js'
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
@@ -29,7 +29,7 @@ export async function createOcean(){
  transformed.z+=cos(reefTime*.9+phase+y)*position.y*position.y*.36;`)
  };
  scene.add(bed);weeds.length=0;
- const quiet=[env.layout.spawn,env.layout.board,...env.layout.portals,...markerSpots,env.layout.stations.scuba];
+ const quiet=[env.layout.spawn,env.layout.board,...env.layout.portals,...markerSpots];
  function fishLane(x,z){
   for(const [a,b] of quiet)if(Math.hypot(x-a,z-b)<3.8)return true;
   return false;

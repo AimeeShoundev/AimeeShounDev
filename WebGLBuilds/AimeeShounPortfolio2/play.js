@@ -1,18 +1,16 @@
-import {layouts} from './layout.js?v=12';
+import {layouts} from './layout.js?v=14';
 import * as T from './vendor/three.module.js'
-import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=12'
-import {range,bubbles,finds} from './activities.js?v=12'
-import {festival} from './fireworks.js?v=12'
-import {equipment} from './equipment.js?v=12'
-import {scuba} from './scuba.js?v=12'
-const enabled={scuba:true,festival:true,range:true,bubbles:true,finds:true}
-export function createPlay({renderer,camera,world,blocked,protectedHit,trace,turn,restoreView,crystalHit,dive}){
+import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=13'
+import {range,bubbles,finds} from './activities.js?v=13'
+import {equipment} from './equipment.js?v=13'
+const enabled={range:true,bubbles:true,finds:true}
+export function createPlay({renderer,camera,world,blocked,protectedHit,turn,restoreView,crystalHit}){
  const worlds={},canvas=renderer.domElement,ray=new T.Raycaster(),hands=new Map(),cursor=new T.Vector2()
  const eye=()=>renderer.xr.isPresenting?renderer.xr.getCamera():camera
  const kit=equipment(renderer,camera,turn,restoreView);let active,mouse,consume=false
  function enter(id,scene,floor,clear,origin,aliens,avoid){
  if(worlds[id])return
- const w=worlds[id]={id,scene,floor,aliens,clear,avoid,eye,kit,trace,crystalHit,dive,renderer,targets:[],updates:[],stops:[],spots:[],...effects(scene,eye,id)}
+ const w=worlds[id]={id,scene,floor,aliens,clear,avoid,eye,kit,crystalHit,renderer,targets:[],updates:[],stops:[],spots:[],...effects(scene,eye,id)}
  w.on=(o,start,range=5,radius=0)=>{w.targets.push({o,start,range,radius});return o}
  w.tick=fn=>w.updates.push(fn)
  w.stop=fn=>w.stops.push(fn)
@@ -46,7 +44,7 @@ export function createPlay({renderer,camera,world,blocked,protectedHit,trace,tur
  const fall=dt=>{o.position.y=Math.max(bottom,o.position.y-(speed+=9.8*dt)*dt);if((age+=dt)>1.1){reset();w.updates.splice(w.updates.indexOf(fall),1)}};w.tick(fall)
  }}
  }
- const systems=id==='forest'?[festival,range]:id==='planet'?[bubbles]:[scuba]
+ const systems=id==='forest'?[range]:id==='planet'?[bubbles]:[]
  ;(async()=>{for(const fn of [...systems,finds])if(enabled[fn.name])try{await fn(w,origin)}catch(err){console.error(fn.name,err)}})()
  }
  function hit(r){
@@ -79,18 +77,8 @@ export function createPlay({renderer,camera,world,blocked,protectedHit,trace,tur
  if(result&&typeof result==='object'){hands.set(c,result);result.move?.(r)}
  return true
  }
- function grip(c,r,other){
- if(!active||hands.has(c))return false
- const hand=c.userData.perch
- const near=hand?.visible&&active.targets.find(t=>t.o.userData.rocket&&t.o.visible&&pos(t.o).distanceTo(pos(hand))<.23)
- const h=near||hit(r)
- if(!h?.o.userData.rocket||(!near&&other&&other.distance<h.distance))return false
- return press(h,c,r.ray)
- }
- function ungrip(c){const a=hands.get(c);if(a?.grip){a.cancel();hands.delete(c)}}
  function down(c,r,other){
  const held=hands.get(c)
- if(held?.grip){if(held.fire(r.ray)!==false){hands.delete(c);pulse(c)}return true}
  if(held?.fire&&other&&!other.crystal){hands.delete(c);held.cancel();return false}
  if(held?.fire){held.fire(r.ray);pulse(c);return true}
  const hand=c?.userData.perch
@@ -103,7 +91,7 @@ export function createPlay({renderer,camera,world,blocked,protectedHit,trace,tur
  }
  function release(c,r){
  const a=hands.get(c);if(!a)return
- if(a.grip)return; if(a.fire&&!a.ready){a.ready=true;return}
+ if(a.fire&&!a.ready){a.ready=true;return}
  if(a.fire&&!a.done)return
  hands.delete(c);a.release?.(r)
  }
@@ -139,6 +127,6 @@ export function createPlay({renderer,camera,world,blocked,protectedHit,trace,tur
  for(const f of [...w.updates])f(dt)
  w.step(dt)
  }
- return {enter,hit,hover,down,grip,ungrip,release,update,reset,fx:id=>worlds[id]}
+ return {enter,hit,hover,down,release,update,reset,fx:id=>worlds[id]}
 }
 

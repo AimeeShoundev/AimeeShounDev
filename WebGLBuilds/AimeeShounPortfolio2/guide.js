@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js';
-import {layouts} from './layout.js?v=12';
+import {layouts} from './layout.js?v=14';
 
 export function guide(id){
  const plan=layouts[id],canvas=document.createElement('canvas');
@@ -12,7 +12,7 @@ export function guide(id){
  };
  const mark=([x,z],color,r)=>dot(320+x*7.5,320+z*7.5,color,r);
  const titles={forest:'Forest',ocean:'Ocean',planet:'Alien Planet'};
- const names={range:'Archery & darts',festival:'Fireworks',bubbles:'Orbit Bubble Club',scuba:'Scuba station'};
+ const names={range:'Archery & darts',bubbles:'Orbit Bubble Club'};
  c.fillStyle='white';c.font='bold 66px sans-serif';c.fillText(titles[id],680,100);
  c.fillStyle='#bcd6e4';c.font='36px sans-serif';c.fillText('Top faces forward at entry',680,163);
  let row=247;
