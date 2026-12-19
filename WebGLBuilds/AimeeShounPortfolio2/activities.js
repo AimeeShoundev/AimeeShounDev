@@ -46,7 +46,7 @@ export async function finds(w,origin){
 export async function range(w,origin){
  await preload(['table','target','bow','arrow'])
  const g=w.station('ARCHERY & DART RANGE',['1. Stand in the gold circle. Turn to pick up gear.','2. Choose a dart or a bow and arrow.','3. Aim at a target. Hold, then release.','4. Use the score button to reset.'],false,[36,3.08])
- g.rotation.y=Math.PI;w.line=V(36,0,2)
+ g.rotation.y=Math.PI;const dx=g.position.x-36,dz=g.position.z-3.08;w.line=V(36+dx,g.position.y,2+dz)
  const bow=model(g,'bow',-.72,1.28,.29);bow.rotation.z=1.57;bow.scale.setScalar(.81)
  const shafts=[.30,.71,1.12].map((x,i)=>{
  const arrow=model(g,'arrow',x,1.57,.24)
@@ -123,17 +123,17 @@ export async function range(w,origin){
  }
  // The firing mark faces north. Stagger height and bearing to keep the far row visible.
  const railMat=new T.MeshBasicMaterial({color:0x995331}),beam=new T.BoxGeometry()
- function wood(x,y,z,a,b,c){const part=add(w.scene,new T.Mesh(beam,railMat),x,y,z);part.scale.set(a,b,c)}
+ function wood(x,y,z,a,b,c){const h=w.floor(x+dx,z+dz);if(h==null)return;const part=add(w.scene,new T.Mesh(beam,railMat),x+dx,h+y,z+dz);part.scale.set(a,b,c)}
  for(const x of [27.8,44.8])for(let z=-18;z<=0;z+=3){
  wood(x,.39,z,.12,.82,.12);wood(x,.57,z+1.5,.1,.12,3)
  }
- const mark=add(w.scene,new T.Mesh(new T.RingGeometry(.61,.71,48),new T.MeshBasicMaterial({color:0xffbd53,side:2})),36,.035,2)
+ const mark=add(w.scene,new T.Mesh(new T.RingGeometry(.61,.71,48),new T.MeshBasicMaterial({color:0xffbd53,side:2})),36+dx,(w.floor(36+dx,2+dz)??g.position.y)+.035,2+dz)
  mark.rotation.x=-Math.PI/2
  wood(36,.024,.54,3,.04,.11)
  const field=[[33,-3,1.4],[39,-4,1.74],[29.7,-6,2.7],[43,-6,1.36],[33,-9,2.92],[38,-10,1.27],[42,-13,3.43],[29.6,-15,1.15],[35.5,-18,1.93],[39,-19,4.15]]
  for(const [i,[x,z,y]] of field.entries()){
- const p=V(x,w.floor(x,z)+y,z)
- const o=model(w.scene,'target',...p.toArray());o.rotation.y=Math.atan2(36-x,2-z)
+ const site=w.place(.45,V(x+dx,0,z+dz),0,5);if(!site)continue;const p=V(site.x,site.y+y,site.z)
+ const o=model(w.scene,'target',...p.toArray());o.rotation.y=Math.atan2(w.line.x-p.x,w.line.z-p.z)
  const axis=V(1,0,0).applyQuaternion(o.quaternion)
  const extension=add(o,new T.Mesh(beam,railMat),0,-2.85,-.11);extension.scale.set(.13,3.3,.11)
  const halo=add(o,new T.Mesh(new T.RingGeometry(.755,.83,32),new T.MeshBasicMaterial({color:0xffe36c,side:2})),0,0,.02);halo.visible=false

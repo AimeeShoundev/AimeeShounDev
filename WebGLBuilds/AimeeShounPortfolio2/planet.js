@@ -1,4 +1,4 @@
-import {environment} from './environment.js';
+import {environment} from './environment.js?v=9';
 import {batch} from './batches.js'
 import {createCrystals} from './crystals.js?v=6';
 import * as T from './vendor/three.module.js';
@@ -7,7 +7,7 @@ import {GLTFLoader} from './vendor/GLTFLoader.js';
 export async function createPlanet(){
  const scene=new T.Scene();
  scene.background=new T.Color(0x0b0b18);
- scene.fog=new T.FogExp2(0x120d1f,.012);
+ scene.fog=new T.FogExp2(0x9a799e,.0025);
  scene.add(new T.HemisphereLight(0x9f8dff,0x26172a,1.85));
  const sun=new T.DirectionalLight(0xffc672,2.2);sun.position.set(18,30,8);scene.add(sun);
  const rim=new T.DirectionalLight(0x73b4ff,1.1);rim.position.set(-20,15,-8);scene.add(rim);
@@ -27,7 +27,7 @@ export async function createPlanet(){
  const animatedCrystals=[];
  const pendingCrystalPlacements=[];
  for(let i=0;i<0;i++){
-   const x=range(-55,55), z=range(-55,55); if(safe(x,z)) continue; [x,z]=env.spot(x,z,.7); const y=floor(x,z);
+   let x=range(-55,55), z=range(-55,55); if(safe(x,z)) continue; [x,z]=env.spot(x,z,.7); const y=floor(x,z);
    const g=new T.Group(); g.position.set(x,y,z); g.rotation.y=range(0,Math.PI*2); scene.add(g);
    const rock=new T.Mesh(stoneGeo, rockPalette[i%rockPalette.length]);
    rock.scale.set(range(.8,1.5),range(.55,1.25),range(.8,1.5)); rock.scale.multiplyScalar(range(.7,1.6));stones.push(rock);g.add(rock); obstacles.push({x,z,r:1.15});

@@ -158,7 +158,7 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  // Precomputed on mincraftworld.glb.gz from the forest entrance.
  const locations=[{"x": 10, "z": -9, "y": 3}, {"x": 5.5, "z": -39, "y": 3}, {"x": 13, "z": -27, "y": 3}, {"x": 28, "z": -39, "y": 3}, {"x": 17.5, "z": 3, "y": 3}, {"x": 17.5, "z": 18, "y": 3}];
  await Promise.race([ensureFonts(),new Promise(resolve=>setTimeout(resolve,220))]);
- await Promise.all(definitions.map(async(def,i)=>{const p=locations[i];if(!p)return;if(placement){[p.x,p.z]=placement(p.x,p.z,1.2);p.y=groundAt(p.x,p.z)??0;}const [file,label,title,category,boardY,boardW,boardH,placement]=def;try{const group=new THREE.Group();group.name='ProjectSign_'+label;
+ await Promise.all(definitions.map(async(def,i)=>{const a=i*2.39996,r=9+Math.floor(i/5)*5;const p={x:start.x+Math.sin(a)*r,z:start.z-Math.cos(a)*r,y:0};if(placement){[p.x,p.z]=placement(p.x,p.z,1.2);p.y=groundAt(p.x,p.z)??0;}const [file,label,title,category,boardY,boardW,boardH,placement]=def;try{const group=new THREE.Group();group.name='ProjectSign_'+label;
  // Dedicated exhibit board: consistent proportions, upright and facing the approach.
  const wood=new THREE.MeshStandardMaterial({color:0x69442c,roughness:.87});
  const post=new THREE.Mesh(new THREE.BoxGeometry(.14,1.7,.16),wood);post.position.y=.85;group.add(post);

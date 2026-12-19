@@ -1,9 +1,9 @@
 import * as T from './vendor/three.module.js'
 import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=6'
-import {range,bubbles,finds} from './activities.js?v=6'
+import {range,bubbles,finds} from './activities.js?v=9'
 import {festival} from './fireworks.js?v=6'
 import {equipment} from './equipment.js?v=6'
-import {scuba} from './scuba.js?v=6'
+import {scuba} from './scuba.js?v=9'
 const enabled={scuba:true,festival:true,range:true,bubbles:true,finds:true}
 export function createPlay({renderer,camera,world,blocked,protectedHit,trace,turn,restoreView,crystalHit,dive}){
  const worlds={},canvas=renderer.domElement,ray=new T.Raycaster(),hands=new Map(),cursor=new T.Vector2()
@@ -19,7 +19,7 @@ export function createPlay({renderer,camera,world,blocked,protectedHit,trace,tur
  w.place=(size=1.6,base=origin,min=5,max=27)=>{
  for(let k=0;k<400;k++){
  const a=(k+w.spots.length)*2.39996,r=min+(max-min)*((k%100)/100),x=base.x+Math.sin(a)*r,z=base.z-Math.cos(a)*r
- if((w.id==='forest'&&x>28&&x<44&&z>-26&&z<7)||w.spots.some(s=>Math.hypot(x-s.x,z-s.z)<size+s.size+1)||avoid().some(p=>p&&Math.hypot(x-p.x,z-p.z)<size+1.6)||!clear(x,z))continue
+ if(w.spots.some(s=>Math.hypot(x-s.x,z-s.z)<size+s.size+1)||avoid().some(p=>p&&Math.hypot(x-p.x,z-p.z)<size+1.6)||!clear(x,z))continue
  const y=floor(x,z);if(!Number.isFinite(y))continue
  const margin=k<200?size:size*.7
  if(size>.5&&[[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]].some(([i,j])=>{let u=x+i*margin,v=z+j*margin,h=floor(u,v);return !clear(u,v)||!Number.isFinite(h)||Math.abs(y-h)>(k<200?.24:.52)}))continue
@@ -27,8 +27,8 @@ export function createPlay({renderer,camera,world,blocked,protectedHit,trace,tur
  }
  }
  w.station=(title,lines,tech=false,site)=>{
- const p=site?V(site[0],floor(...site),site[1]):w.place(2.05,origin,13,36);
- if(site)w.spots.push({x:p.x,z:p.z,size:4});if(!p)throw Error('No clearance for '+title)
+ const p=w.place(2.05,origin,9,25)||w.place(1.2,origin,5,35)||w.place(.5,origin,4,40);
+ if(!p)throw Error('No clearance for '+title)
  const g=add(scene,new T.Group(),...p.toArray());g.rotation.y=Math.atan2(origin.x-p.x,origin.z-p.z)
  g.scale.setScalar(.81)
  g.table=model(g,tech?'dock':'table')

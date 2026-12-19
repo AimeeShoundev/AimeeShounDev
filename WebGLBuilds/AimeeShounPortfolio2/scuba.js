@@ -47,7 +47,7 @@ export async function scuba(w){
  clear();s.active=false;keys.hidden=true;surface.visible=rays.visible=false;button.write('DIVE')
  scene.background.copy(base);scene.fog.color.copy(fog);scene.fog.density=density
  if(ambient){const {ctx,osc,gain}=ambient;gain.gain.setTargetAtTime(0,ctx.currentTime,.03);osc.stop(ctx.currentTime+.18);osc.onended=()=>{osc.disconnect();gain.disconnect()};ambient=null}
- s.relocate(-13.6,w.floor(-13.6,0),0,Math.PI/2)
+ s.relocate(dock.position.x,w.floor(dock.position.x,dock.position.z),dock.position.z,Math.PI/2)
  }
  s.exit=exit
  function begin(){
