@@ -12,7 +12,7 @@ Reach for the white wrap just above the butt cap. Hold the side grip to play. Re
 Hold the controller like an upright racket handle, thumb up in a relaxed handshake. Look ahead and tap the trigger while holding grip. The rim will face you edge-on, with the strings facing sideways. Rotate your forearm to present the strings. Use the thumbstick vertically to adjust tilt and horizontally to rotate the face. Trigger resets those adjustments. Calibration is separate for each hand during the session. This uses tracked controllers and does not measure individual finger positions.
 
 ## Egg defense
-Adults crawl and pause to shoot. Return white eggs with the strings. Wall rebounds count. Floor contact stops an egg, including a returned one. After two seconds it hatches two spiderlings, up to 16 active at once. They chase your position, cost 5 HP on contact and disappear after 12 seconds. They cannot serve or block the next wave. A direct egg hit costs 10 HP. Keep swings small and clear space around you.
+Adults crawl and pause to shoot. Return white eggs with the strings. Wall rebounds count. Each white egg is a 67 mm sphere. It bounces on the floor, including after a return. Two seconds after settling it hatches two spiderlings, up to 16 active at once. They chase your position, cost 5 HP on contact and disappear after 12 seconds. They cannot serve or block the next wave. A direct egg hit costs 10 HP. Keep swings small and clear space around you.
 
 ## Desktop
 Play on desktop starts equipped. Move the mouse to block, click to drive, WASD tilts the strings, R levels them, right-drag looks around and Escape returns to the menu.

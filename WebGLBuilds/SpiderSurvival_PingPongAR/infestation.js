@@ -137,8 +137,8 @@ export class Infestation{
     if(b.ground){
       if(!this.room.active.has(b.ground))return true;
       b.timer-=h;
-      p.copy(b.anchor).applyMatrix4(b.ground.matrixWorld).addScaledVector(up,.043);
-      b.mesh.rotation.z=.21*Math.sin(b.timer*36)*Math.max(0,1-b.timer);
+      p.copy(b.anchor).applyMatrix4(b.ground.matrixWorld).addScaledVector(up,.0335);
+      p.x+=.005*Math.sin(b.timer*36)*Math.max(0,1-b.timer);
       if(b.timer<=0){this.hatch(b);return true;}
       return false;
     }
@@ -150,10 +150,18 @@ export class Infestation{
       p.copy(wall.point).addScaledVector(wall.normal,.0345);
       const data=wall.object.userData;
       if(wall.normal.y>.86 && (data.floor||(data.kind!==2&&Math.abs(wall.point.y)<.12))){
+        const speed=-vel.dot(wall.normal);
+        if(speed>1.1||vel.length()>1.65){
+          // Normal restitution and tangential friction on each floor bounce.
+          vel.addScaledVector(wall.normal,speed).multiplyScalar(.69)
+             .addScaledVector(wall.normal,.72*speed);
+          this.sound.ping(460,0,.012);
+          return false;
+        }
         b.ground=wall.object;b.timer=2;
         b.anchor=wall.point.clone().applyMatrix4(data.inverse);
         b.axis=wall.normal.clone().transformDirection(data.inverse);
-        vel.set(0,0,0);p.copy(wall.point).addScaledVector(up,.043);
+        vel.set(0,0,0);p.copy(wall.point).addScaledVector(up,.0335);
         b.mesh.material=white;this.sound.ping(345);return false;
       }
       vel.reflect(wall.normal).multiplyScalar(.77);b.bank++;this.sound.ping(570,0,.012);
@@ -176,7 +184,7 @@ export class Infestation{
           const tangent=relative.addScaledVector(side,-closing);
           const rebound=r>.9?.48:.86-.14*r*r;
           vel.copy(swing).addScaledVector(tangent,.82).addScaledVector(side,-closing*rebound);
-        b.lock=.16;b.returned=true;b.mesh.material=returnedShell;b.bank=0;b.age=0;
+        b.lock=.16;b.returned=true;b.bank=0;b.age=0;
         this.sound.ping(960);pad.pulse();
         }
       }
@@ -190,7 +198,7 @@ export class Infestation{
         if(this.health<=0){if(this.endless)this.health=100;else this.over=true;}}
       return true;
     }
-    return b.age>5||b.bank>7||vel.length()<.45;
+    return b.age>12||b.bank>20;
   }
   tick(dt,head,surfaces,view,pad){
     this.room.sync(surfaces);
@@ -249,11 +257,4 @@ export class Infestation{
   }
 }
 const gravity=9.81,ray=new T.Raycaster(),shell=new T.SphereGeometry(.0335,24,18);
-const verts=shell.attributes.position;
-for(let i=0;i<verts.count;i++){
-  const y=verts.getY(i),k=1-.17*y/.0335;
-  verts.setXYZ(i,verts.getX(i)*k,y*1.28,verts.getZ(i)*k);
-}
-shell.computeVertexNormals();
-const white=new T.MeshStandardMaterial({color:0xfffdfa,roughness:.82,emissive:0x444444});
-const returnedShell=white.clone();returnedShell.emissive.setHex(0x357770);
+const white=new T.MeshStandardMaterial({color:0xffffff,roughness:.83,emissive:0x333333});
