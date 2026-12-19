@@ -18,10 +18,11 @@ export async function environment(scene,id){
    for(const m of [].concat(o.material||[])){
     if(!m||adjusted.has(m))continue;adjusted.add(m);
     m.toneMapped=false;
+    if(o.geometry.getAttribute("color"))m.vertexColors=true;
     if(sky){m.fog=false;m.side=T.DoubleSide;m.depthWrite=false;m.depthTest=false;if(m.color)m.color.set(0xffffff);}
     else if(m.isMeshBasicMaterial&&m.vertexColors&&m.color){
      // glTF vertex colors are linear. Lift dark unlit surfaces without discarding their hue.
-     m.color.multiplyScalar(id==='forest'?1.55:1.22);
+     m.color.setRGB(1,1,1);
     }
     m.needsUpdate=true;
    }

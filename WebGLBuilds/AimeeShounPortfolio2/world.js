@@ -1,4 +1,4 @@
-import {environment} from './environment.js?v=9';
+import {environment} from './environment.js?v=10';
 let forestEnv;
 import {passage,curtain} from './portal-travel.js?v=6'
 import {batch} from './batches.js'
@@ -9,12 +9,12 @@ const visits=createVisits();
 import {createTeleport} from './teleport.js?v=1';
 const teleport=createTeleport();
 
-import {createPlay} from './play.js?v=9';
-import {createTreasureSystem} from './treasure.js?v=9';
+import {createPlay} from './play.js?v=10';
+import {createTreasureSystem} from './treasure.js?v=10';
 import * as THREE from './vendor/three.module.js';
 
 
-import {createProjectSigns} from './project-signs.js?v=9';
+import {createProjectSigns} from './project-signs.js?v=10';
 
 function createGardenInteractions({renderer,scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
  let time=0,still=0,nextVisit=7+Math.random()*5,visitor=null;
@@ -226,7 +226,7 @@ switcher.addEventListener("click",async e=>{const b=e.target.closest("[data-worl
  try{
  const clock=renderer.xr.getSession()||window;
  const init=async()=>{
- const module=next==='ocean'&&!ocean?import('./ocean.js?v=9'):next==='planet'&&!planet?import('./planet.js?v=9'):null;
+ const module=next==='ocean'&&!ocean?import('./ocean.js?v=10'):next==='planet'&&!planet?import('./planet.js?v=10'):null;
  await new Promise(r=>clock.requestAnimationFrame(()=>clock.requestAnimationFrame(r)));
  return module
  };
@@ -436,7 +436,7 @@ async function loadEditedWorld(){
  stage(100,'Ready');
  // Fetch only the two tiny portal modules when idle. Constructors and assets wait for travel.
  if(!navigator.connection?.saveData&&window.requestIdleCallback)requestIdleCallback(()=>{
- for(const url of ['./ocean.js?v=9','./planet.js?v=9']){
+ for(const url of ['./ocean.js?v=10','./planet.js?v=10']){
  const link=document.createElement('link');link.rel='modulepreload';link.href=url;link.fetchPriority='low';document.head.append(link)
  }
  });

@@ -1,4 +1,4 @@
-import {environment} from './environment.js?v=9';
+import {environment} from './environment.js?v=10';
 import {batch} from './batches.js'
 import {createCrystals} from './crystals.js?v=6';
 import * as T from './vendor/three.module.js';
