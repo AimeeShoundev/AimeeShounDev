@@ -1,3 +1,4 @@
+import {layouts} from './layout.js?v=11';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 export async function environment(scene,id){
@@ -5,6 +6,13 @@ export async function environment(scene,id){
  const [file,groundName]=names[id],gltf=await new GLTFLoader().loadAsync('./assets/world/'+file+'.glb');
  const root=gltf.scene; if(id==='forest')root.scale.setScalar(2.6); if(id==='ocean')root.scale.setScalar(1.6);
  scene.add(root);root.updateMatrixWorld(true);
+ // The restored ocean color layer was exported with constant white emission.
+ if(id==='ocean')root.traverse(o=>{
+  if(o.isMesh&&o.geometry.attributes.color&&o.material.name==='Ocean_Vertex_Restored_VertexColors'){
+   if(o.geometry.attributes.color_1)o.geometry.setAttribute('color',o.geometry.attributes.color_1);
+   o.material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false});
+  }
+ });
  // Preserve glTF maps and vertex colors; only adjust the environment meshes.
  if(id==='forest'||id==='planet'){
   const adjusted=new Set();
@@ -38,7 +46,7 @@ export async function environment(scene,id){
  const reserved=[];
  const center=bounds.getCenter(new T.Vector3());
  function spot(x,z,r=1){
-  const accept=(u,v,rad)=>clear(u,v,rad)&&!reserved.some(s=>Math.hypot(u-s.x,v-s.z)<r+s.r+.5);
+  const accept=(u,v,rad)=>!reserved.some(s=>Math.hypot(u-s.x,v-s.z)<r+s.r+.5)&&clear(u,v,rad);
   const commit=(u,v)=>{reserved.push({x:u,z:v,r});return [u,v];};
   for(const rad of [r,Math.min(r,.65)]){
    for(let i=0;i<700;i++){const d=i===0?0:.85*Math.sqrt(i),a=i*2.39996,u=x+Math.cos(a)*d,v=z+Math.sin(a)*d;if(accept(u,v,rad))return commit(u,v);}
@@ -48,11 +56,13 @@ export async function environment(scene,id){
   for(let i=0;i<1800;i++){const d=.8*Math.sqrt(i),a=i*2.39996,u=x+Math.cos(a)*d,v=z+Math.sin(a)*d;if(floor(u,v)!==null&&!reserved.some(s=>Math.hypot(u-s.x,v-s.z)<r+s.r+.5))return commit(u,v);}
   throw Error('No terrain placement for '+id);
  }
- const [sx,sz]=spot(id==='forest'?7:0,id==='forest'?-3:0,1.2);
- const spawn=new T.Vector3(sx,floor(sx,sz),sz);
- const heading=0;
- const slots=[-4,0,4].map(dx=>{const [x,z]=spot(sx+dx,sz-6,1.6);return {x,z,y:floor(x,z),heading:Math.atan2(sx-x,sz-z)};});
- const [bx,bz]=spot(sx+7,sz-5,1.5);
- const hub={heading,slots,board:{x:bx,z:bz,y:floor(bx,bz),heading:Math.atan2(sx-bx,sz-bz)}};
- return {root,gltf,ground,solid,bounds,floor,clear,spot,spawn,hub};
+ const layout=layouts[id];
+ const [sx,sz]=layout.spawn,spawn=new T.Vector3(sx,floor(sx,sz),sz);
+ const anchor=([x,z])=>({x,z,y:floor(x,z),heading:Math.atan2(sx-x,sz-z)});
+ const hub={heading:0,slots:layout.portals.map(anchor),board:anchor(layout.board)};
+ // Reserve sightlines before the procedural actors choose their landing sites.
+ for(const pt of [layout.spawn,layout.board,...layout.portals,...layout.signs,layout.chest,...Object.values(layout.stations),...layout.finds]){
+  const [x,z]=pt;reserved.push({x,z,r:layout.finds.includes(pt)?1:3.2});
+ }
+ return {root,gltf,ground,solid,bounds,floor,clear,spot,spawn,hub,layout};
 }

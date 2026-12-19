@@ -1,26 +1,13 @@
 import * as T from './vendor/three.module.js'
-import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=6'
+import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=11'
 const {sin,cos,random}=Math
 const rainbow=[...colors.slice(0,6)]
 export async function finds(w,origin){
  const names={forest:'mushroom acorn flower orb leaf amber',ocean:'pearl shell star glass coin ice',planet:'crystal meteor power relic chip ufo'}[w.id].split(' ')
  await preload(names)
- const routes={
- forest:[[-8,-8],[-32,-33],[-31,18],[38,34],[24,-39],[-12,32]],
- ocean:[[11,7],[-29,-17],[34,-34],[-37,24],[9,39],[38,14]],
- planet:[[10,11],[-39,43],[32,-44],[-51,-16],[46,24],[-18,-48]]}
  const hues={forest:[0xff5486,0xffb836,0xff79b4,0x50ffc8,0xffcb44,0xffa622],ocean:[0xfff4dc,0xff9abc,0xff783e,0x5dfac6,0xffcd36,0x45dfff],planet:[0xffffff,0xff7738,0xb580ff,0xffce49,0x53deff,0x50f5d8]}
  names.forEach((name,i)=>{
- const [x,z]=routes[w.id][i]
- let p
- if(w.id==='forest'){
- // Surveyed flat patches on the edited terrain, including pockets behind tree lines.
- const u=x+random()*.5-.25,v=z+random()*.5-.25
- p=w.place(.35,V(u,0,v),.05,3)||w.place(.35,V(x,0,z),3,8)||w.place(.35,origin,10,39)
- }else{
- p=w.place(.65,V(x,0,z),.1,7)||w.place(.65,V(x,0,z),5,16)||w.place(.45,origin,13,40)
- }
- if(!p)return
+ const p=w.anchor(w.layout.finds[i],.65)
  const o=model(w.scene,name,p.x,p.y+1,p.z);o.name=name
  const tint=new T.Color(hues[w.id][i])
  if(name==='crystal'){
@@ -45,7 +32,7 @@ export async function finds(w,origin){
 }
 export async function range(w,origin){
  await preload(['table','target','bow','arrow'])
- const g=w.station('ARCHERY & DART RANGE',['1. Stand in the gold circle. Turn to pick up gear.','2. Choose a dart or a bow and arrow.','3. Aim at a target. Hold, then release.','4. Use the score button to reset.'],false,[36,3.08])
+ const g=w.station('ARCHERY & DART RANGE',['1. Stand in the gold circle. Turn to pick up gear.','2. Choose a dart or a bow and arrow.','3. Aim at a target. Hold, then release.','4. Use the score button to reset.'],false,'range')
  g.rotation.y=Math.PI;const dx=g.position.x-36,dz=g.position.z-3.08;w.line=V(36+dx,g.position.y,2+dz)
  const bow=model(g,'bow',-.72,1.28,.29);bow.rotation.z=1.57;bow.scale.setScalar(.81)
  const shafts=[.30,.71,1.12].map((x,i)=>{
@@ -124,7 +111,7 @@ export async function range(w,origin){
  // The firing mark faces north. Stagger height and bearing to keep the far row visible.
  const railMat=new T.MeshBasicMaterial({color:0x995331}),beam=new T.BoxGeometry()
  function wood(x,y,z,a,b,c){const h=w.floor(x+dx,z+dz);if(h==null)return;const part=add(w.scene,new T.Mesh(beam,railMat),x+dx,h+y,z+dz);part.scale.set(a,b,c)}
- for(const x of [27.8,44.8])for(let z=-18;z<=0;z+=3){
+ for(const x of [32.2,39.8])for(let z=-18;z<=0;z+=3){
  wood(x,.39,z,.12,.82,.12);wood(x,.57,z+1.5,.1,.12,3)
  }
  const mark=add(w.scene,new T.Mesh(new T.RingGeometry(.61,.71,48),new T.MeshBasicMaterial({color:0xffbd53,side:2})),36+dx,(w.floor(36+dx,2+dz)??g.position.y)+.035,2+dz)
@@ -132,7 +119,7 @@ export async function range(w,origin){
  wood(36,.024,.54,3,.04,.11)
  const field=[[33,-3,1.4],[39,-4,1.74],[29.7,-6,2.7],[43,-6,1.36],[33,-9,2.92],[38,-10,1.27],[42,-13,3.43],[29.6,-15,1.15],[35.5,-18,1.93],[39,-19,4.15]]
  for(const [i,[x,z,y]] of field.entries()){
- const site=w.place(.45,V(x+dx,0,z+dz),0,5);if(!site)continue;const p=V(site.x,site.y+y,site.z)
+ const site=w.anchor([36+dx+(x-36)*.44,z+dz],.45);const p=V(site.x,site.y+y,site.z)
  const o=model(w.scene,'target',...p.toArray());o.rotation.y=Math.atan2(w.line.x-p.x,w.line.z-p.z)
  const axis=V(1,0,0).applyQuaternion(o.quaternion)
  const extension=add(o,new T.Mesh(beam,railMat),0,-2.85,-.11);extension.scale.set(.13,3.3,.11)
@@ -175,7 +162,7 @@ export async function range(w,origin){
 }
 export async function bubbles(w){
  await preload(['dock','catcher','popper'])
- const g=w.station('ORBIT BUBBLE CLUB',['1. Choose blue to lift an alien.','2. Use pink to pop bubbles or crystals.','3. Aim and click, tap Fire or use the trigger.','4. Return the toy here when done.'],true)
+ const g=w.station('ORBIT BUBBLE CLUB',['1. Choose blue to lift an alien.','2. Use pink to pop bubbles or crystals.','3. Aim and click, tap Fire or use the trigger.','4. Return the toy here when done.'],true,'bubbles')
  let mode=null,owner=null,cooldown=0
  const shots=pool(9,()=>ball(w.scene,.14,0x66eeff)),shells=pool(4,()=>bubble(w.scene))
  const status=board(g,0,1.12,.34,1.04,.29)

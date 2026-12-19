@@ -1,6 +1,6 @@
-import {environment} from './environment.js?v=10';
+import {environment} from './environment.js?v=11';
 import {batch} from './batches.js'
-import {createCrystals} from './crystals.js?v=6';
+import {createCrystals} from './crystals.js?v=11';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
@@ -20,7 +20,7 @@ export async function createPlanet(){
  const plantPalette=[0x65dc9e,0xc468ff,0xff7c8d].map(c=>new T.MeshStandardMaterial({color:c,roughness:.95,flatShading:true}));
 
  const videoLabels={"Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator": "Thermo Fisher VR", "Unreal Engine VR Interaction & Physics": "Unreal VR Interaction & Physics", "Accurate Angel Paddle Ball AR": "Accurate Angel Paddle Ball AR", "Unwelcome Visitors": "Unwelcome Visitors", "Fun Factory": "Fun Factory", "Spanish Conquest": "Spanish Conquest", "Mongol Invasion of China": "Mongol Invasion of China", "Threads of Innovation": "Threads of Innovation", "Great Depression Escape Room": "Great Depression Escape Room"};
- const markerSpots=[[0,-9],[15,-14],[-16,-13],[23,9],[-24,8],[4,27],[-9,-32]].map(([x,z])=>env.spot(x,z,1.5));
+ const markerSpots=env.layout.signs;
  const landingSpots=[[9,-7],[-10,7],[20,20],[-23,-24],[35,12],[-35,20]].map(([x,z])=>env.spot(x,z,2));
  function safe(x,z){ return (Math.abs(x-12)<4.8&&z>-4.8&&z<15)||Math.hypot(x,z)<6 || [...markerSpots,...landingSpots].some(([a,b])=>Math.hypot(x-a,z-b)<5); }
  const crystalAssets=[];
@@ -164,7 +164,7 @@ export async function createPlanet(){
  const rocks=animatedCrystals.map(c=>c.node);
  const titles=["AR Solar System", "Multiplayer Basketball AR", "Tiny Troops AR", "Rewind AR Tape Shelf", "Unreal Engine VR Interaction & Physics", "Unwelcome Visitors", "Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator"];
  const markers=[];
- markerSpots.forEach(([x,z],i)=>{const title=titles[i],g=new T.Group();g.position.set(x,floor(x,z),z);g.rotation.y=Math.atan2(-x,-z);scene.add(g);const base=new T.Mesh(new T.DodecahedronGeometry(1.2),rockPalette[i%4]);base.scale.set(1.2,.65,.85);base.position.y=.65;g.add(base);const crystalAnchor=new T.Group();crystalAnchor.position.y=1.45;g.add(crystalAnchor);if(crystalAssets.length) populateCrystalAnchor(crystalAnchor,2.15,1.5); else pendingCrystalPlacements.push({anchor:crystalAnchor,height:2.15,scaleY:1.5});
+ markerSpots.forEach(([x,z],i)=>{const title=titles[i],g=new T.Group();g.position.set(x,floor(x,z),z);g.rotation.y=Math.atan2(env.spawn.x-x,env.spawn.z-z);scene.add(g);const base=new T.Mesh(new T.DodecahedronGeometry(1.2),rockPalette[i%4]);base.scale.set(1.2,.65,.85);base.position.y=.65;g.add(base);const crystalAnchor=new T.Group();crystalAnchor.position.y=1.45;g.add(crystalAnchor);if(crystalAssets.length) populateCrystalAnchor(crystalAnchor,2.15,1.5); else pendingCrystalPlacements.push({anchor:crystalAnchor,height:2.15,scaleY:1.5});
  const c=document.createElement('canvas');c.width=768;c.height=384;const ctx=c.getContext('2d');ctx.fillStyle='#172333';ctx.beginPath();ctx.roundRect(0,0,768,384,46);ctx.fill();ctx.strokeStyle='#e5c579';ctx.lineWidth=12;ctx.beginPath();ctx.roundRect(12,12,744,360,34);ctx.stroke();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#e5c579';ctx.font='700 28px Lato, Arial';ctx.fillText(videoLabels[title]?'VIDEO DEMO':'PROJECT EXHIBIT',384,62);const label=videoLabels[title]||title;const words=label.split(' ');let lines=[label];if(label.length>15){let split=Math.ceil(words.length/2);lines=[words.slice(0,split).join(' '),words.slice(split).join(' ')];}let size=78;do{ctx.font=`700 ${size}px Lato, Arial`;if(lines.every(l=>ctx.measureText(l).width<690))break;size-=2;}while(size>26);ctx.fillStyle='#fff3da';lines.forEach((l,k)=>ctx.fillText(l,384,192+(k-(lines.length-1)/2)*size*1.1));ctx.font='700 26px Lato, Arial';ctx.fillText('CLICK TO EXPLORE',384,326);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const plaque=new T.Mesh(new T.PlaneGeometry(1.8,.9),new T.MeshBasicMaterial({map:tex,alphaTest:.45,side:T.DoubleSide}));plaque.position.set(0,.85,1.05);g.add(plaque);const hit=new T.Mesh(new T.BoxGeometry(3,3.7,2.9),new T.MeshBasicMaterial({visible:false}));hit.position.y=1.55;g.add(hit);const record=window.portfolioProjectRecords?.find(r=>r.title===title);markers.push({title,label:videoLabels[title]||title,url:record?.url,g,hit,crystal:crystalAnchor});window.portfolioDiscovery.register(title,plaque);animatedCrystals.push({node:crystalAnchor, baseY:crystalAnchor.position.y, spinSpeed:range(0.28,0.58), bobPhase:range(0,Math.PI*2)});obstacles.push({x,z,r:1.3});});
  const ray=new T.Raycaster(),pointer=new T.Vector2();
  function pick(e,camera,canvas){const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);return markers.map(m=>({m,p:ray.ray.intersectBox(new T.Box3().setFromObject(m.hit),new T.Vector3())})).filter(v=>v.p).sort((a,b)=>a.p.distanceTo(ray.ray.origin)-b.p.distanceTo(ray.ray.origin))[0]?.m||null;}
@@ -176,7 +176,6 @@ export async function createPlanet(){
    time+=dt;crystals.update(dt);
    for(const mixer of alienMixers)mixer.update(dt);
    for(const s of saucers){if(s.parked)continue;s.clock+=dt;const t=s.clock%74;const smooth=v=>{v=T.MathUtils.clamp(v,0,1);return v*v*(3-2*v);};let x=s.x,z=s.z,h=.12;if(t<10){h=.12+10*smooth(t/10);}else if(t<44){const a=(t-10)/34*Math.PI*2;const radius=12+s.i; x+=Math.sin(a)*radius;z+=(1-Math.cos(a))*radius;h=10+1.5*Math.sin(a*2);}else if(t<54){h=.12+9.88*(1-smooth((t-44)/10));}s.g.position.set(x,floor(x,z)+h,z);if(t<54)s.visual.rotation.y+=dt*.8;}
-   stars.rotation.y += dt*.004; planets.forEach((p,i)=>{p.position.y += Math.sin(time*.12+i)*0.002;});
    for(const crystal of animatedCrystals){
      crystal.node.rotation.y += dt*crystal.spinSpeed;
      crystal.node.position.y = crystal.baseY + Math.sin(time*1.8 + crystal.bobPhase)*0.06;

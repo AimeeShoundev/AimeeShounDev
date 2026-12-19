@@ -1,14 +1,15 @@
 import * as T from './vendor/three.module.js'
-import {V,add,board,preload,ball,up} from './play-kit.js?v=6'
+import {V,add,board,preload,ball,up} from './play-kit.js?v=11'
 export async function scuba(w){
  await preload(['table'])
  const s=w.dive,scene=w.scene,level=11.5
- const dock=w.station('SCUBA STATION',['1. Select Dive to enter the reef.','2. Swim with the movement controls.','3. Rise / sink: Space / Shift or left stick.','4. Surface, choose Exit or press X to return.'],false,[-16,0])
+ const dock=w.station('SCUBA STATION',['1. Select Dive to enter the reef.','2. Swim with the movement controls.','3. Rise / sink: Space / Shift or left stick.','4. Surface, choose Exit or press X to return.'],false,'scuba')
  const box=new T.BoxGeometry(),cylinder=new T.CylinderGeometry(1,1,1,12)
  function piece(shape,color,x,y,z,a,b,c){
  const o=add(dock,new T.Mesh(shape,new T.MeshStandardMaterial({color,roughness:.55})),x,y,z);o.scale.set(a,b,c);return o
  }
  for(let i=-4;i<=4;i++)piece(box,i%2?0xbf8451:0xd79964,0,-.045,i*.36+.65,3.54,.1,.348)
+ const heading=dock.rotation.y, exitX=dock.position.x+2.5*Math.sin(heading),exitZ=dock.position.z+2.5*Math.cos(heading)
  const button=board(dock,0,1.01,.49,1.05,.31).write('DIVE')
  for(const x of [-1.18,-.92]){
  piece(cylinder,0xf9b539,x,1.24,.1,.105,.55,.105)
@@ -47,14 +48,14 @@ export async function scuba(w){
  clear();s.active=false;keys.hidden=true;surface.visible=rays.visible=false;button.write('DIVE')
  scene.background.copy(base);scene.fog.color.copy(fog);scene.fog.density=density
  if(ambient){const {ctx,osc,gain}=ambient;gain.gain.setTargetAtTime(0,ctx.currentTime,.03);osc.stop(ctx.currentTime+.18);osc.onended=()=>{osc.disconnect();gain.disconnect()};ambient=null}
- s.relocate(dock.position.x,w.floor(dock.position.x,dock.position.z),dock.position.z,Math.PI/2)
+ s.relocate(exitX,w.floor(exitX,exitZ),exitZ,heading)
  }
  s.exit=exit
  function begin(){
  if(s.active){exit();return}
  w.kit.put();s.active=true;s.exitHeld=false;elapsed=immersion=v=0;clear();button.write('RETURN')
  surface.visible=rays.visible=true;keys.hidden=w.renderer.xr.isPresenting
- s.relocate(-18.3,level-1.48,0,Math.PI/2);hum()
+ s.relocate(exitX,level-1.48,exitZ,heading+Math.PI);hum()
  }
  w.on(button,begin,5,.32)
  w.stop(exit)
