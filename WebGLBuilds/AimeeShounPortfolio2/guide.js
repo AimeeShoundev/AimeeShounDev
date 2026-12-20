@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js';
-import {layouts} from './layout.js?v=18';
+import {layouts} from './layout.js?v=22';
 
 export function guide(id){
  const plan=layouts[id],canvas=document.createElement('canvas');

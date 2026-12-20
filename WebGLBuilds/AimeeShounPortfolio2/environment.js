@@ -1,4 +1,4 @@
-import {layouts} from './layout.js?v=18';
+import {layouts} from './layout.js?v=22';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {verticalIndex} from './terrain-index.js?v=18';
@@ -60,11 +60,14 @@ export async function environment(scene,id){
   p.needsUpdate=true;geo.computeBoundingBox();geo.computeBoundingSphere();
  }
  const groundAt=verticalIndex(ground),obstacleAt=verticalIndex(solid);
+ const circleMeshes=[];if(id==='planet')root.traverse(o=>{if(o.isMesh&&/Meeting_circle/i.test(o.name))circleMeshes.push(o)});
+ const circle= circleMeshes.length?verticalIndex(circleMeshes):null;
  // The planet caves have their own sloped floors over the landscape.
  // Sample below the roof, leaving the walls and overhead rock in the obstacle index.
  const cave=id==='planet'?verticalIndex(solid.filter(o=>/grotto|cathedral|tidal_passage/i.test(o.name)&&!/crystal/i.test(o.name))):null;
  function floor(x,z){
   const base=groundAt(x,z,bounds.max.y+10,bounds.max.y-bounds.min.y+20);
+  if(base!==null&&circle){const h=circle(x,z,2,9);if(h!==null&&h>base)return h;}
   if(!cave||base===null)return base;
   let top;
   if(Math.abs(x)<3.65&&z>=2&&z<=27.8)top=Math.max(-2.8,Math.min(0,(4-z)*.24))+.56;
@@ -78,7 +81,7 @@ export async function environment(scene,id){
   for(let i=0;i<4;i++){
    const u=x+(i===0?r:i===1?-r:0), v=z+(i===2?r:i===3?-r:0);
    const h=floor(u,v);
-   if(h===null||Math.abs(h-y)>.85||obstacleAt(u,v,y+2.1,1.95)!==null)return false;
+   if(h===null||Math.abs(h-y)>(circle&&x>8&&x<28&&z>-26&&z<-6?2.5:.85)||obstacleAt(u,v,y+2.1,1.95)!==null)return false;
   }
   return true;
  }
@@ -103,6 +106,7 @@ export async function environment(scene,id){
  for(const pt of [layout.spawn,layout.board,...layout.portals,...layout.signs,layout.chest,...(layout.extraChests||[]),...Object.values(layout.stations),...layout.finds]){
   const [x,z]=pt;reserved.push({x,z,r:layout.finds.includes(pt)?1:3.2});
  }
+ caveLighting(root);
  sections(scene,root)
  return {blocked:obstacleAt.blocked,root,gltf,ground,solid,bounds,floor,clear,spot,spawn,hub,layout};
 }
@@ -164,4 +168,27 @@ function sections(scene,root){
      tile.visible=!!last
    }
  }
+}
+
+// Bake localized colored cave illumination into vertex colors: no extra lights, shadows or draw calls.
+function caveLighting(root){
+ const palette=[new T.Color(0x438cff),new T.Color(0xff54bd),new T.Color(0x9955ff)];
+ root.traverse(o=>{
+  if(!o.isMesh||!/hollow|grotto|cathedral|tidal_passage|blue_arch_passage|cave_sponges/i.test(o.name))return;
+  const g=o.geometry=o.geometry.clone(),p=g.attributes.position;if(!p)return;
+  g.computeBoundingBox();const b=g.boundingBox, size=b.getSize(new T.Vector3());
+  const axis=size.x>size.y&&size.x>size.z?'x':size.y>size.z?'y':'z';
+  const old=g.getAttribute('color'), colors=new Float32Array(p.count*3),v=new T.Vector3(),c=new T.Color();
+  for(let i=0;i<p.count;i++){
+   v.fromBufferAttribute(p,i);const u=(v[axis]-b.min[axis])/Math.max(size[axis],.001);
+   const t=Math.min(1.999,u*2),k=Math.floor(t);c.copy(palette[k]).lerp(palette[k+1],t-k);
+   const strength=.28+.24*Math.pow(Math.sin(u*Math.PI*3),2);
+   colors[i*3]=(old?old.getX(i):.35)*(1-strength)+c.r*strength;
+   colors[i*3+1]=(old?old.getY(i):.35)*(1-strength)+c.g*strength;
+   colors[i*3+2]=(old?old.getZ(i):.35)*(1-strength)+c.b*strength;
+  }
+  g.setAttribute('color',new T.BufferAttribute(colors,3));
+  const adjust=m=>{const n=m.clone();n.vertexColors=true;n.needsUpdate=true;return n;};
+  o.material=Array.isArray(o.material)?o.material.map(adjust):adjust(o.material);
+ });
 }

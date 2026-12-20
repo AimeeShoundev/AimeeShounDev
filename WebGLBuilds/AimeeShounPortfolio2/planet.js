@@ -1,6 +1,6 @@
-import {environment} from './environment.js?v=18';
+import {environment} from './environment.js?v=22';
 import {batch} from './batches.js'
-import {createCrystals} from './crystals.js?v=18';
+import {createCrystals} from './crystals.js?v=22';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
@@ -256,7 +256,7 @@ export async function createPlanet(){
    for(let n=0;n<8&&!canMove(...pt);n++)pt=env.spot(...site,1.35);
    rocks.push(pt);
  }
- const crystals=createCrystals(scene,floor,canMove,rocks);
+ const crystals=createCrystals(scene,floor,canMove,rocks,markers.map(m=>m.crystal));
  const probe=new T.Raycaster();
  function redTarget(ray){
    let best=crystals.strike(ray);

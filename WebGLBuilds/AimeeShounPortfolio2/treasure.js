@@ -1,4 +1,4 @@
-import {layouts} from './layout.js?v=18';
+import {layouts} from './layout.js?v=22';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js'

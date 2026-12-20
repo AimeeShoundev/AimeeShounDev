@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js';
-export function createCrystals(scene,floor,clear,rocks){
+export function createCrystals(scene,floor,clear,rocks,extra=[]){
  const colors=[0x83fbff,0xfe63ce,0xab79ff,0x62ffbc,0xffcc5d];
  const mats=colors.map(color=>new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.58,flatShading:true,roughness:.18}));
  const starter=new T.Group();
@@ -33,6 +33,7 @@ export function createCrystals(scene,floor,clear,rocks){
    root.children.forEach((part,i)=>{part.updateMatrix();batch.setMatrixAt(i,part.matrix)});
    batch.computeBoundingSphere();root.clear();root.add(batch);
  }
+ clusters.push(...extra);
  const roots=new Set(clusters),shards=new Map(),sparks=[];
  const gem=new T.OctahedronGeometry(.155),tiny=new T.OctahedronGeometry(.035);
  let time=0;
@@ -107,7 +108,8 @@ export function createCrystals(scene,floor,clear,rocks){
    sweep.ray.copy(ray);sweep.far=55;
    let best=null;
    for(const root of roots){
-     if(ray.distanceSqToPoint(root.position)>4)continue;
+     root.updateWorldMatrix(true,true);
+     const box=new T.Box3().setFromObject(root);if(box.isEmpty()||!ray.intersectsBox(box))continue;
      root.updateWorldMatrix(true,true);
      const hit=sweep.intersectObject(root,true)[0];
      if(hit&&(!best||hit.distance<best.distance))
