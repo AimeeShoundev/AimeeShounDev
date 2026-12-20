@@ -1,4 +1,4 @@
-import {layouts} from './layout.js?v=22';
+import {layouts} from './layout.js?v=23';
 import * as T from './vendor/three.module.js'
 import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=18'
 import {range,bubbles,finds} from './activities.js?v=18'

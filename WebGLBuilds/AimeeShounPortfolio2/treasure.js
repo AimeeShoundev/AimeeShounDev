@@ -1,4 +1,4 @@
-import {layouts} from './layout.js?v=22';
+import {layouts} from './layout.js?v=23';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js'
@@ -42,14 +42,14 @@ export function createTreasureSystem({play,canvas,camera,getWorld}){
     const p=play.fx(id).anchor(pt,1.5);
     const w={id,clear,key:i?id+'-cave'+i:id,scene,floor,gems:[],particles:[],opened:false};
     list.push(w);
- const root=w.chest=chest.scene.clone(true);root.position.copy(p);root.rotation.y=id==="forest"?0:id==="ocean"||i===1?Math.PI:i===2?-Math.PI/2:Math.PI/2;scene.add(root);w.mixer=new T.AnimationMixer(root);w.open=w.mixer.clipAction(chest.animations.find(a=>a.name==='Open'));w.open.setLoop(T.LoopOnce,1);w.open.clampWhenFinished=true;w.assets=gems;
+ const root=w.chest=chest.scene.clone(true);root.position.copy(p);root.rotation.y=id==="ocean"&&i===2?-Math.PI/2:id==="forest"?0:id==="ocean"||i===1?Math.PI:i===2?-Math.PI/2:Math.PI/2;scene.add(root);w.mixer=new T.AnimationMixer(root);w.open=w.mixer.clipAction(chest.animations.find(a=>a.name==='Open'));w.open.setLoop(T.LoopOnce,1);w.open.clampWhenFinished=true;w.assets=gems;
  const glow=w.glow=new T.Mesh(new T.SphereGeometry(.54,12,8),new T.MeshBasicMaterial({color:0xffce55,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));
  glow.position.y=.86;root.add(glow);glow.visible=false; if(Array.from({length:5},(_,i)=>collected[w.key+'-'+i]).every(Boolean)){w.open.play();w.mixer.update(w.open.getClip().duration);w.opened=true;}
    });
  }catch(e){console.error('Treasure assets:',e);}}
  function burst(w,p,color){for(let i=0;i<18;i++){const m=new T.Mesh(new T.OctahedronGeometry(rand(.035,.075)),new T.MeshBasicMaterial({color,transparent:true}));m.position.copy(p);w.scene.add(m);w.particles.push({m,v:new T.Vector3(rand(-1.8,1.8),rand(.7,2.7),rand(-1.8,1.8)),age:0});}}
  function release(w,id){w.assets.forEach((asset,i)=>{if(collected[w.key+'-'+i])return;const model=asset.scene.clone(true),box=new T.Box3().setFromObject(model),center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());const g=new T.Group();model.position.sub(center);g.add(model);g.scale.setScalar(.48/Math.max(size.x,size.y,size.z)); // scale model, not position
- const a=i*2*Math.PI/5+w.chest.rotation.y, start=w.chest.position.clone().add(new T.Vector3(0,1.15,0));const narrow=id==='planet'&&w.key!==id
+ const a=i*2*Math.PI/5+w.chest.rotation.y, start=w.chest.position.clone().add(new T.Vector3(0,1.15,0));const narrow=id==='ocean'&&w.key==='ocean-cave2'||id==='planet'&&w.key!==id
  let x,z;
  for(let step=0;step<=12;step++){
   const r=narrow?1.05-.035*step:1.55-.07*step;

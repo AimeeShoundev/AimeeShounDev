@@ -1,4 +1,5 @@
-import {layouts} from './layout.js?v=22';
+import {jungle} from './trails.js'
+import {layouts} from './layout.js?v=23';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {verticalIndex} from './terrain-index.js?v=18';
@@ -76,6 +77,7 @@ export async function environment(scene,id){
   return Math.max(base,cave(x,z,top,3.5)??base);
  }
  function clear(x,z,r=.45){
+  if(id==='forest'&&Math.abs(x-24)<4.05+r&&z>14.7-r&&z<23.25+r&&(Math.abs(x-24)>1.6-r||z<17.45+r))return false;
   const y=floor(x,z);
   if(y===null||obstacleAt(x,z,y+2.1,1.95)!==null)return false;
   for(let i=0;i<4;i++){
@@ -106,7 +108,21 @@ export async function environment(scene,id){
  for(const pt of [layout.spawn,layout.board,...layout.portals,...layout.signs,layout.chest,...(layout.extraChests||[]),...Object.values(layout.stations),...layout.finds]){
   const [x,z]=pt;reserved.push({x,z,r:layout.finds.includes(pt)?1:3.2});
  }
- caveLighting(root);
+ if(id==='forest'){
+  const caveMesh=jungle(scene,floor)
+  illuminate(caveMesh,[ [23,1,21,2.2],[25,1.4,19,2.2],[24,1,17.6,2.1] ].map(([x,y,z,r])=>[x,y+floor(24,z),z,r]))
+  reserved.push({x:24,z:19,r:5})
+ }else root.traverse(o=>{
+  if(!o.isMesh)return
+  const n=o.name
+  if(/Blue_arch_passage/.test(n))illuminate(o,[[-1,1,25,4],[1,1,30,4],[-1,1,35,4]])
+  if(/The_hollow|Cave_sponges/.test(n))illuminate(o,[[23,1,34,4],[26,1,36,4],[28,1,39,4]])
+  if(/Amethyst_Grotto|Grotto_crystals/.test(n))illuminate(o,[[-1,-.5,10,3.8],[1,-1.6,17,3.7],[-1,-1.6,22,3.6]])
+  if(/Riven_Cathedral|Cathedral_crystals|Tidal_Passage|Tidal_crystals/.test(n)){
+   const s=/Riven|Cathedral/.test(n)?1:-1
+   illuminate(o,[28,34,40].map((x,i)=>[s*x,-1.8,(s>0?-13:11)+i-1,4]))
+  }
+ });
  sections(scene,root)
  return {blocked:obstacleAt.blocked,root,gltf,ground,solid,bounds,floor,clear,spot,spawn,hub,layout};
 }
@@ -170,25 +186,25 @@ function sections(scene,root){
  }
 }
 
-// Bake localized colored cave illumination into vertex colors: no extra lights, shadows or draw calls.
-function caveLighting(root){
- const palette=[new T.Color(0x438cff),new T.Color(0xff54bd),new T.Color(0x9955ff)];
- root.traverse(o=>{
-  if(!o.isMesh||!/hollow|grotto|cathedral|tidal_passage|blue_arch_passage|cave_sponges/i.test(o.name))return;
-  const g=o.geometry=o.geometry.clone(),p=g.attributes.position;if(!p)return;
-  g.computeBoundingBox();const b=g.boundingBox, size=b.getSize(new T.Vector3());
-  const axis=size.x>size.y&&size.x>size.z?'x':size.y>size.z?'y':'z';
-  const old=g.getAttribute('color'), colors=new Float32Array(p.count*3),v=new T.Vector3(),c=new T.Color();
-  for(let i=0;i<p.count;i++){
-   v.fromBufferAttribute(p,i);const u=(v[axis]-b.min[axis])/Math.max(size[axis],.001);
-   const t=Math.min(1.999,u*2),k=Math.floor(t);c.copy(palette[k]).lerp(palette[k+1],t-k);
-   const strength=.28+.24*Math.pow(Math.sin(u*Math.PI*3),2);
-   colors[i*3]=(old?old.getX(i):.35)*(1-strength)+c.r*strength;
-   colors[i*3+1]=(old?old.getY(i):.35)*(1-strength)+c.g*strength;
-   colors[i*3+2]=(old?old.getZ(i):.35)*(1-strength)+c.b*strength;
+// Local pools on the inner faces only. No scene-wide lights.
+function illuminate(o,lights){
+ const g=o.geometry,p=g.attributes.position,normal=g.attributes.normal
+ const v=new T.Vector3(),n=new T.Vector3(),to=new T.Vector3(),matrix=new T.Matrix3().getNormalMatrix(o.matrixWorld)
+ const colors=[0x368aff,0xff49b5,0xa34aff].map(c=>new T.Color(c))
+ const old=g.attributes.color,c=new T.Color(),out=new Float32Array(p.count*3)
+ for(let i=0;i<p.count;i++){
+  v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld)
+  if(normal)n.fromBufferAttribute(normal,i).applyNormalMatrix(matrix)
+  if(old)c.fromBufferAttribute(old,i);else c.setRGB(1,1,1)
+  for(let j=0;j<lights.length;j++){
+   const [x,y,z,r]=lights[j],d=to.set(x,y,z).sub(v).length()
+   if(d>=r||v.y>y+2.65)continue
+   const f=(1-d*d/(r*r))**2*(normal?Math.max(0,n.dot(to.normalize())):1)
+   c.lerp(colors[j],.7*f)
+   c.r+=colors[j].r*f;c.g+=colors[j].g*f;c.b+=colors[j].b*f
   }
-  g.setAttribute('color',new T.BufferAttribute(colors,3));
-  const adjust=m=>{const n=m.clone();n.vertexColors=true;n.needsUpdate=true;return n;};
-  o.material=Array.isArray(o.material)?o.material.map(adjust):adjust(o.material);
- });
+  c.toArray(out,i*3)
+ }
+ g.setAttribute('color',new T.BufferAttribute(out,3))
+ o.material=o.material.clone();o.material.vertexColors=true
 }
