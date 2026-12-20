@@ -56,7 +56,7 @@ export async function createOcean(){
    const [reef,coral,tropical,horse]=results.map(r=>r.status==='fulfilled'?r.value:null);
    reefSpots.forEach(({x,z},i)=>{const asset=i%2===0?(reef||coral):(coral||reef);if(!asset)return;const g=instance(asset,range(.65,1.8),true,'coral');g.position.set(x,floor(x,z)+.18,z);g.rotation.y=range(0,Math.PI*2);scene.add(g);proceduralCorals[i].visible=false;if(!asset.animations.length)g.traverse(o=>{if(o.isMesh)reefs.push(o)});});batch(scene,reefs,10);
    if(tropical)fish.forEach(f=>{const g=instance(tropical,range(.45,.85),false,'fish');while(f.g.children.length)f.g.remove(f.g.children[0]);f.g.add(g);f.imported=g;});
-   if(horse)for(let i=0;i<12;i++){const g=instance(horse,range(.5,1.1),false,'horse');const x=range(-28,28),z=range(-22,28);if(fishLane(x,z))continue;g.position.set(x,floor(x,z)+range(.9,2.2),z);scene.add(g);horses.push({g,x,z,phase:range(0,6.28),radius:range(.6,2.3)});}
+   if(horse)for(let i=0;i<12;i++){const g=instance(horse,range(.25,.55),false,'horse');const x=range(-28,28),z=range(-22,28);if(fishLane(x,z))continue;g.position.set(x,floor(x,z)+range(.9,2.2),z);scene.add(g);horses.push({g,x,z,phase:range(0,6.28),radius:range(.6,2.3)});}
  });
 
  const bubbles=[];const bubbleGeo=new T.SphereGeometry(.08,7,5),bubbleMat=new T.MeshBasicMaterial({color:0xa7f5ff,transparent:true,opacity:.38});for(let i=0;i<65;i++){const m=new T.Mesh(bubbleGeo,bubbleMat);m.position.set(range(-35,35),range(0,15),range(-35,35));bubbles.push(m);}
