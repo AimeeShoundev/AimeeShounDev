@@ -1,4 +1,4 @@
-import {conversation} from './aimee-dialogue.js?v=18'
+import {conversation} from './aimee-dialogue.js?v=19'
 import * as T from './vendor/three.module.js'
 import {GLTFLoader} from './vendor/GLTFLoader.js'
 
@@ -13,9 +13,10 @@ export function forestWalkers(scene,floor,player,view=()=>player,signs=()=>[]){
  const next=conversation(),direction=new T.Vector3(),toward=new T.Vector3()
  bubble.name='Aimee_dialogue'
  const arm=actor.getObjectByName('UpperArm_L'),fore=actor.getObjectByName('Forearm_L')
- let t=0,cooldown=0,baseArm,baseFore,duration=0,pending=''
+ let t=0,cooldown=0,baseArm,baseFore,duration=0
  function say(){
- pending ||= next(window.portfolioDiscovery,signs(),actor.position)
+ const pending=next(window.portfolioDiscovery,signs(),actor.position)
+ if(!pending){cooldown=3;return}
  bubble.userData.text=pending
  duration=Math.max(5,pending.split(' ').length*.34+1.6)
  const words=pending.trim().split(' '),lines=[]
@@ -32,18 +33,19 @@ export function forestWalkers(scene,floor,player,view=()=>player,signs=()=>[]){
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#162d45'
  lines.forEach((text,i)=>ctx.fillText(text,450,top+55+i*56,809))
   map.needsUpdate=true
+  t=duration;cooldown=duration+2.4
  }
- return (dt,brain,visible)=>{
+ function greet(dt,brain,visible){
  const eye=view()
  const d=Math.hypot(actor.position.x-eye.position.x,actor.position.z-eye.position.z)
  cooldown-=dt
  const facingPlayer=visible&&d<4.3&&eye.getWorldDirection(direction).dot(toward.copy(actor.position).sub(eye.position).setY(0).normalize())>.86
  if(facingPlayer&&d<3.85&&cooldown<=0&&t<=0){
-   say();t=duration;cooldown=duration+2.4
+   say()
  }
  if(baseArm){arm.quaternion.copy(baseArm);fore.quaternion.copy(baseFore);baseArm=null}
  if(t<=0){bubble.visible=false;return false}
- if(!facingPlayer){if(t>duration*.45)cooldown=.65;t=Math.min(t,.32)}else if(t<=duration*.45)pending=""
+ if(!facingPlayer){if(t>duration*.45)cooldown=.65;t=Math.min(t,.32)}
  t=Math.max(0,t-dt)
  const age=duration-t,alpha=Math.min(1,t/.32,age/.32)
  bubble.visible=visible&&t>0;bubble.material.opacity=alpha
@@ -66,6 +68,8 @@ export function forestWalkers(scene,floor,player,view=()=>player,signs=()=>[]){
  }
  return true
  }
+ greet.dismiss=()=>{t=0;cooldown=0;bubble.visible=false}
+ return greet
  }
  // One lane per character, sampled along the bare trail in the jungle GLB.
  const lanes=[

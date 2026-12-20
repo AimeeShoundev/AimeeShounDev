@@ -1,4 +1,4 @@
-export const intro="Hi, Im Aimee. This is my portfolio. Have a look around and check out the different projects I worked on! "
+export const intro="Hi, I’m Aimee! Welcome to my portfolio. Explore my worlds and discover my work!"
 const lines={
  about:[
  "I'm a Creative Technologist, game developer, and 3D artist.",
@@ -8,7 +8,6 @@ const lines={
  "I work with Unity, Unreal Engine, Three.js, Blender, and Maya.",
  "I'm especially passionate about virtual reality and augmented reality.",
  "I'm always experimenting with new technology and finding creative ways to use it.",
- "Hi! I'm Aimee! Welcome to my little corner of the universe!",
  "That's right, I'm the one who created this place!",
  "I thought it'd be fun to let you walk through my portfolio!"
  ],
@@ -58,29 +57,45 @@ const lines={
  "Wait… have we met before?"
  ]
 }
+// A single conversation lasts until the page reloads, including portal trips.
 export function conversation(){
- let index=0,complete=false
- const cursors={},order=['about','forest','tips','ocean','personal','planet','fun','project']
+ const used=new Set(),suggested=new Set()
+ const order=['about','forest','tips','ocean','personal','planet','fun','project']
+ const suggestions=[
+  title=>"Look for the "+title+" sign nearby!",
+  title=>"Have you tried "+title+" yet?",
+  title=>"My next pick for you is "+title+".",
+  title=>"You can explore "+title+" here in the jungle.",
+  title=>"There’s still a sign to discover for "+title+"!",
+  title=>"Follow the trail to learn about "+title+"."
+ ]
+ let index=0
+ function take(text){used.add(text);return text}
  return (progress,signs=[],position)=>{
-  if(!index++)return intro
+  if(!used.size)return take(intro)
   const seen=progress?.seen||(()=>false),worlds=progress?.worlds||{}
   const all=Object.values(worlds).flat()
-  if(!complete&&all.length&&all.every(seen)){
-   complete=true
-   return "You found all 19 projects! Thanks for exploring all three worlds with me!"
+  const finish="You found all 19 projects! Thanks for exploring all three worlds with me!"
+  if(!used.has(finish)&&all.length&&all.every(seen))return take(finish)
+  for(let i=0;i<order.length;i++){
+   let key=order[index++%order.length]
+   if(key==='project'){
+    const next=signs.filter(s=>!seen(s.title)&&!suggested.has(s.title))
+     .sort((a,b)=>a.p.distanceToSquared(position)-b.p.distanceToSquared(position))[0]
+    if(next){
+     const text=suggestions[suggested.size%suggestions.length](next.title)
+     suggested.add(next.title)
+     if(!used.has(text))return take(text)
+    }
+    continue
+   }
+   if(key==='ocean'||key==='planet'){
+    const other=key==='planet'?'ocean':'planet'
+    if(worlds[key]?.some(seen)&&worlds[other]?.every(t=>!seen(t))&&lines[other].some(line=>!used.has(line)))key=other
+   }
+   const text=lines[key].find(line=>!used.has(line))
+   if(text)return take(text)
   }
-  let key=order[(index-2)%order.length]
-  if(key==='project'){
-   const next=signs.filter(s=>!seen(s.title)).sort((a,b)=>a.p.distanceToSquared(position)-b.p.distanceToSquared(position))[0]
-   if(next)return "Here's a project nearby you haven't seen yet. Look for the "+next.title+" sign!"
-   key='ocean'
-  }
-  if(key==='ocean'||key==='planet'){
-   const other=key==='planet'?'ocean':'planet'
-   if(worlds[key]?.some(seen)&&worlds[other]?.every(t=>!seen(t)))key=other
-  }
-  const i=cursors[key]||0
-  cursors[key]=i+1
-  return lines[key][i%lines[key].length]
+  return null
  }
 }

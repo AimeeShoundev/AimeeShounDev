@@ -5,7 +5,7 @@ import {environment} from './environment.js?v=18';
 let forestEnv,wildlife;
 import {passage,curtain} from './portal-travel.js?v=18'
 import {batch} from './batches.js'
-import {forestWalkers} from './forest-walkers.js?v=18';
+import {forestWalkers} from './forest-walkers.js?v=19';
 let visitors;
 import {createVisits} from './butterfly-visits.js';
 const visits=createVisits();
@@ -204,6 +204,7 @@ play.avoid=id=>{
 const treasure=createTreasureSystem({play,canvas:renderer.domElement,camera,getWorld:()=>currentWorld});
 const switcher=document.createElement("div");switcher.className="world-picker";switcher.innerHTML='<button type="button" data-world="forest" aria-pressed="true">🌳 Forest</button><button type="button" data-world="ocean" aria-pressed="false">🐠 Ocean</button><button type="button" data-world="planet" aria-pressed="false">🪐 Alien Planet 💎</button>';panel.prepend(switcher);
 function applyWorldState(next){
+  if(next!==currentWorld)visitors?.walkers.forEach(w=>w.greet.dismiss());
   returning=null;play.reset();pitch=-.08;currentWorld=next;window.portfolioDiscovery.setWorld(next);window.portfolioMusic?.setWorld(next);
   document.body.classList.toggle("ocean-active",next==="ocean");
   document.body.classList.toggle("planet-active",next==="planet");

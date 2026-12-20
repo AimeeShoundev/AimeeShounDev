@@ -1,4 +1,4 @@
-Aimee Shoun Portfolio • World exploration update 18
+Aimee Shoun Portfolio • World exploration update 19
 
 Extract the ZIP and upload the contents of AimeeShounPortfolio2 to your portfolio directory, keeping the assets and vendor subdirectories. Include wildlife.js, terrain-index.js, layout.js and guide.js along with the other scripts. Refresh with Ctrl+Shift+R after deployment.
 
@@ -12,7 +12,7 @@ Opening a project turns its map dot green. Progress stays in the same browser wh
 
 There are seven chests, each with five gems. Select a chest to open it. The Ocean passages are south and southeast of the entrance. The three Alien Planet caves are south, northeast and southwest. The original forest and outdoor planet chests are still available.
 
-Aimee greets you on the trail. Stay nearby or approach again for more dialogue. Edit aimee-dialogue.js to change her lines. Watch for hopping frogs and flying macaws.
+Aimee greets you on the trail. Stay nearby or approach again for more dialogue. Each line plays once per page load. Traveling through portals keeps your place. Edit aimee-dialogue.js to change her lines. Watch for hopping frogs and flying macaws.
 
 At Orbit Bubble Club, select blue and fire at an alien. Select red and fire at the bubble to release it. In VR, point the same controller at the second gun and press the trigger to switch.
 
