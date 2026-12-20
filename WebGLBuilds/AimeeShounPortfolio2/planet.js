@@ -1,6 +1,6 @@
-import {environment} from './environment.js?v=16';
+import {environment} from './environment.js?v=17';
 import {batch} from './batches.js'
-import {createCrystals} from './crystals.js?v=16';
+import {createCrystals} from './crystals.js?v=17';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
@@ -159,9 +159,46 @@ export async function createPlanet(){
      }
    });
  }).catch(e=>console.warn('Rigged alien model:',e));
+ // Draw a single shared reaction icon for readability at a distance.
+ const badge=document.createElement('canvas');badge.width=badge.height=128;
+ const pen=badge.getContext('2d'),fill=pen.createLinearGradient(0,5,0,120);
+ fill.addColorStop(0,'#ff3248');fill.addColorStop(1,'#ffb238');
+ pen.fillStyle=fill;pen.strokeStyle='white';pen.lineWidth=5;
+ pen.beginPath();pen.arc(64,64,57,0,Math.PI*2);pen.fill();pen.stroke();
+ pen.lineCap='round';pen.lineWidth=9;pen.strokeStyle=pen.fillStyle='#40132d';
+ pen.beginPath();pen.moveTo(26,41);pen.lineTo(53,54);pen.moveTo(102,41);pen.lineTo(75,54);
+ pen.moveTo(44,94);pen.quadraticCurveTo(64,74,84,94);pen.stroke();
+ for(const x of [44,84]){pen.beginPath();pen.arc(x,62,7,0,Math.PI*2);pen.fill()}
+ const map=new T.CanvasTexture(badge);map.colorSpace=T.SRGBColorSpace;
+ const emoji=new T.SpriteMaterial({map,depthWrite:false,toneMapped:false});
+ function scowl(a,dt){
+   if(!a.badge){
+     a.badge=new T.Sprite(emoji);a.g.add(a.badge);
+     a.joints=['Head','UpperArmL','UpperArmR','ForearmL','ForearmR'].map(n=>a.model.getObjectByName(n));
+   }
+   a.anger=Math.max(0,a.anger-dt);
+   const t=2.25-a.anger,k=Math.min(1,t*9,a.anger*4),stamp=Math.abs(Math.sin(10*t));
+   a.badge.visible=a.anger>0;
+   a.badge.position.set(0,3.12+.1*stamp,0);
+   a.badge.scale.setScalar(k*(.89+.09*Math.sin(t*16)));
+   const angle=a.face-a.g.rotation.y;
+   a.g.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-14*dt));
+   a.model.position.y=k*.16*stamp;
+   a.model.rotation.z=k*.1*Math.sin(20*t);
+   a.model.rotation.x=k*.16;
+   if(a.action)a.action.paused=true;
+   // Layer the head shake and raised arms over the current walking pose.
+   const turns=[.42*Math.sin(19*t),-.92+.25*Math.sin(t*13),.92-.25*Math.sin(t*13),-.65,.65];
+   a.pose=[];
+   a.joints.forEach((bone,i)=>{
+     if(!bone)return;
+     a.pose.push([bone,bone.quaternion.clone()]);
+     if(i===0)bone.rotateY(k*turns[i]);else bone.rotateZ(k*turns[i]);
+   });
+ }
  const saucers=[];
  const hull=new T.CylinderGeometry(1.7,1.5,.3,12), dome=new T.SphereGeometry(.75,12,8,0,Math.PI*2,0,Math.PI/2);
- landingSpots.forEach(([x,z],i)=>{const g=new T.Group(),visual=new T.Group();g.add(visual);const h=new T.Mesh(hull,new T.MeshStandardMaterial({color:0x9cb1cd,metalness:.55,roughness:.4}));h.position.y=.2;visual.add(h);const d=new T.Mesh(dome,new T.MeshStandardMaterial({color:0x64e5ff,emissive:0x174a71}));d.position.y=.35;visual.add(d);g.position.set(x,floor(x,z)+.12,z);scene.add(g);saucers.push({g,visual,x,z,i,clock:i*9,parked:i<2});});
+ landingSpots.forEach(([x,z],i)=>{const g=new T.Group(),visual=new T.Group();g.add(visual);const h=new T.Mesh(hull,new T.MeshStandardMaterial({color:0x9cb1cd,metalness:.55,roughness:.4}));h.position.y=.2;visual.add(h);const d=new T.Mesh(dome,new T.MeshStandardMaterial({color:0x64e5ff,emissive:0x174a71}));d.position.y=.35;visual.add(d);g.position.set(x,floor(x,z)+.12,z);g.name='Orbit_UFO_'+i;scene.add(g);saucers.push({g,visual,x,z,i,clock:i*9,parked:i<2});});
  loader.loadAsync('./assets/planet/saucer.glb').then(asset=>{saucers.forEach(s=>{s.visual.clear();s.visual.add(normalized(asset,1.9));});}).catch(e=>console.warn('Saucer model:',e));
  const rocks=animatedCrystals.map(c=>c.node);
  const titles=["AR Solar System", "Multiplayer Basketball AR", "Tiny Troops AR", "Rewind AR Tape Shelf", "Unreal Engine VR Interaction & Physics", "Unwelcome Visitors", "Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator"];
@@ -176,13 +213,24 @@ export async function createPlanet(){
  let time=0;
  function update(dt,camera){
    time+=dt;crystals.update(dt);
+   for(const a of aliens)if(a.pose){
+     for(const [joint,q] of a.pose)joint.quaternion.copy(q);
+     a.pose=null;
+   }
    for(const mixer of alienMixers)mixer.update(dt);
-   for(const s of saucers){if(s.parked)continue;s.clock+=dt;const t=s.clock%74;const smooth=v=>{v=T.MathUtils.clamp(v,0,1);return v*v*(3-2*v);};let x=s.x,z=s.z,h=.12;if(t<10){h=.12+10*smooth(t/10);}else if(t<44){const a=(t-10)/34*Math.PI*2;const radius=12+s.i; x+=Math.sin(a)*radius;z+=(1-Math.cos(a))*radius;h=10+1.5*Math.sin(a*2);}else if(t<54){h=.12+9.88*(1-smooth((t-44)/10));}s.g.position.set(x,floor(x,z)+h,z);if(t<54)s.visual.rotation.y+=dt*.8;}
+   for(const s of saucers){if(s.wobble>0){
+     s.wobble=Math.max(0,s.wobble-dt);
+     const t=1.8-s.wobble,k=(s.wobble/1.8)**2;
+     s.g.rotation.z=.44*k*Math.sin(t*18);
+     s.g.rotation.x=.31*k*Math.sin(t*13);
+   }
+   if(s.parked)continue;s.clock+=dt;const t=s.clock%74;const smooth=v=>{v=T.MathUtils.clamp(v,0,1);return v*v*(3-2*v);};let x=s.x,z=s.z,h=.12;if(t<10){h=.12+10*smooth(t/10);}else if(t<44){const a=(t-10)/34*Math.PI*2;const radius=12+s.i; x+=Math.sin(a)*radius;z+=(1-Math.cos(a))*radius;h=10+1.5*Math.sin(a*2);}else if(t<54){h=.12+9.88*(1-smooth((t-44)/10));}s.g.position.set(x,floor(x,z)+h,z);if(t<54)s.visual.rotation.y+=dt*.8;}
    for(const crystal of animatedCrystals){
      crystal.node.rotation.y += dt*crystal.spinSpeed;
      crystal.node.position.y = crystal.baseY + Math.sin(time*1.8 + crystal.bobPhase)*0.06;
    }
    for(const alien of aliens){if(alien.float)continue;
+     if(alien.anger>0){scowl(alien,dt);continue}
      alien.timer-=dt; if(alien.timer<=0 || alien.g.position.distanceTo(alien.target)<.5) chooseTarget(alien);
      const pos=alien.g.position; const oldX=pos.x,oldZ=pos.z; const desired=new T.Vector3(alien.target.x-pos.x,0,alien.target.z-pos.z); const dist=desired.length();
      if(dist>.001){ desired.normalize();
@@ -202,6 +250,27 @@ export async function createPlanet(){
    }
  }
  function canMove(x,z){ return Math.abs(x)<60 && Math.abs(z)<60 && env.clear(x,z) && !obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.4); }
+ const sites=[[-24,-18],[-34,-14],[-28,-24],[-14,-6],[7,7],[18,-13],[-18,15],[12,23]];
+ for(const site of sites){
+   let pt=env.spot(...site,1.7);
+   for(let n=0;n<8&&!canMove(...pt);n++)pt=env.spot(...site,1.35);
+   rocks.push(pt);
+ }
  const crystals=createCrystals(scene,floor,canMove,rocks);
- return {env,landingSpots,aliens,scene,floor,update,pick,nearby,markers,canMove,crystals};
+ const probe=new T.Raycaster();
+ function redTarget(ray){
+   let best=crystals.strike(ray);
+   probe.ray.copy(ray);probe.far=best?.distance??55;
+   for(const s of saucers){
+     if(ray.distanceSqToPoint(s.g.position)>36)continue;
+     s.g.updateWorldMatrix(true,true);
+     const hit=probe.intersectObject(s.visual,true)[0];
+     if(!hit||hit.distance>=probe.far)continue;
+     probe.far=hit.distance;
+     const offset=hit.point.clone().sub(s.g.position);
+     best={distance:hit.distance,point:hit.point,track(){this.point.copy(s.g.position).add(offset)},impact(){s.wobble=1.8}};
+   }
+   return best;
+ }
+ return {redTarget,env,landingSpots,aliens,scene,floor,update,pick,nearby,markers,canMove,crystals};
 }

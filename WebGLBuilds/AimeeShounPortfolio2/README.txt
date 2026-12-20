@@ -1,4 +1,4 @@
-Aimee Shoun Portfolio • World exploration update 16
+Aimee Shoun Portfolio • World exploration update 17
 
 Extract the ZIP and upload the contents of AimeeShounPortfolio2 to your portfolio directory, keeping the assets and vendor subdirectories. Include wildlife.js, terrain-index.js, layout.js and guide.js along with the other scripts. Refresh with Ctrl+Shift+R after deployment.
 
@@ -12,9 +12,11 @@ Opening a project turns its map dot green. Progress stays in the same browser wh
 
 There are seven chests, each with five gems. Select a chest to open it. The Ocean passages are south and southeast of the entrance. The three Alien Planet caves are south, northeast and southwest. The original forest and outdoor planet chests are still available.
 
-Approach the three walkers on the main forest trail to see their dialogue. Turn around at the entrance to find the girl and woman. Watch for hopping frogs and flying macaws.
+Turn around at the forest entrance to meet the girl on the trail. Approach her to see her dialogue. Watch for hopping frogs and flying macaws.
 
 At Orbit Bubble Club, select blue and fire at an alien. Select red and fire at the bubble to release it. In VR, point the same controller at the second gun and press the trigger to switch.
+
+Red shots make aliens stomp and UFOs wobble. Aim at the pink and violet prism clusters with pale tips. Each drops five shards. Click, tap or point and pull the trigger to collect them after they land. Clusters return 18 seconds after the last shard is collected. Project signs stay intact.
 
 Forest • The portals are beyond the northern trail. The archery and dart range is east of the entrance. Follow the main trail and western clearings for six signs.
 Ocean • Six plaques follow the reef around the southern side. The portals are to the north.

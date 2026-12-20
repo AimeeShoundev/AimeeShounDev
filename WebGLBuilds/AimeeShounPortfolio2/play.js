@@ -1,16 +1,16 @@
-import {layouts} from './layout.js?v=16';
+import {layouts} from './layout.js?v=17';
 import * as T from './vendor/three.module.js'
-import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=16'
-import {range,bubbles,finds} from './activities.js?v=16'
-import {equipment} from './equipment.js?v=16'
+import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=17'
+import {range,bubbles,finds} from './activities.js?v=17'
+import {equipment} from './equipment.js?v=17'
 const enabled={range:true,bubbles:true,finds:true}
-export function createPlay({renderer,camera,world,blocked,protectedHit,turn,restoreView,crystalHit}){
+export function createPlay({renderer,camera,world,blocked,protectedHit,turn,restoreView,redTarget}){
  const worlds={},canvas=renderer.domElement,ray=new T.Raycaster(),hands=new Map(),cursor=new T.Vector2()
  const eye=()=>renderer.xr.isPresenting?renderer.xr.getCamera():camera
  const kit=equipment(renderer,camera,turn,restoreView);let active,mouse,consume=false
  function enter(id,scene,floor,clear,origin,aliens,avoid){
  if(worlds[id])return
- const w=worlds[id]={id,scene,floor,aliens,clear,avoid,eye,kit,crystalHit,renderer,targets:[],updates:[],stops:[],spots:[],...effects(scene,eye,id)}
+ const w=worlds[id]={id,scene,floor,aliens,clear,avoid,eye,kit,redTarget,renderer,targets:[],updates:[],stops:[],spots:[],...effects(scene,eye,id)}
  w.on=(o,start,range=5,radius=0)=>{w.targets.push({o,start,range,radius});return o}
  w.tick=fn=>w.updates.push(fn)
  w.stop=fn=>w.stops.push(fn)
@@ -79,6 +79,7 @@ export function createPlay({renderer,camera,world,blocked,protectedHit,turn,rest
  }
  function down(c,r,other){
  const held=hands.get(c)
+ if(other?.crystal){other.action();pulse(c);return true}
  if(held?.fire){
   const swap=hit(r)
   if(swap?.o.userData.blaster){hands.delete(c);held.cancel();return press(swap,c,r.ray)}
@@ -106,8 +107,9 @@ export function createPlay({renderer,camera,world,blocked,protectedHit,turn,rest
  function usable(e){return active&&!blocked()&&!renderer.xr.isPresenting&&e.target===canvas}
  window.addEventListener('pointerdown',e=>{
  consume=false;if(!usable(e)||e.button!==0)return
- aim(e);mouse=e;const h=hit(ray),d=protectedHit(ray)
- if(kit.intercept(e,ray,h))consume=true
+ aim(e);mouse=e;const h=hit(ray),target=protectedHit(ray),d=target.distance
+ if(target.action&&d<(h?.distance??Infinity)){target.action();consume=true}
+ else if(kit.intercept(e,ray,h))consume=true
  else if(h&&h.distance<d)consume=press(h,null,ray.ray)
  else if(d===Infinity)consume=!!active.free?.(null,ray.ray,hands)
  if(consume){canvas.setPointerCapture(e.pointerId);e.stopImmediatePropagation()}

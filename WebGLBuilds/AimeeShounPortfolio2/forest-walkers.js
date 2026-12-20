@@ -9,16 +9,7 @@ export function forestWalkers(scene,floor,player){
  const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
  const bubble=new T.Sprite(new T.SpriteMaterial({map,toneMapped:false,opacity:0,transparent:true,depthWrite:false}))
  bubble.visible=false;scene.add(bubble)
- const phrases=hair==='Girl'?['Look for the little frogs!','The green dots show the signs you’ve visited.','I saw a macaw by the trail!']:hair==='Woman'?['Hi! Welcome to the forest!','Have you explored the other worlds yet?','There are fun activities hidden here.','Enjoy exploring!']:[
- "Hi! Welcome to the forest!",
- "Have you checked out some of Aimee's projects yet?",
- "Make sure to explore Aimee's interactive project displays!",
- "Aimee has created some really fun games and immersive experiences. You should check them out!",
- "Look for the project signs to learn more about Aimee's work.",
- "Don't forget to explore the other worlds to discover more of Aimee's projects!",
- "Have you tried any of Aimee's AR or VR experiences yet?",
- "Take a look around! There's plenty to discover."
- ]
+ const phrases=hair==='Girl'?['Look for the little frogs!','The green dots show the signs you’ve visited.','I saw a macaw by the trail!']:['Hi! Welcome to the forest!']
   const arm=actor.getObjectByName('UpperArm_L'),fore=actor.getObjectByName('Forearm_L')
  let ready=true,t=0,cooldown=0,prior=-1,baseArm,baseFore
  function say(){
@@ -69,9 +60,7 @@ export function forestWalkers(scene,floor,player){
  }
  // One lane per character, sampled along the bare trail in the jungle GLB.
  const lanes=[
-  ['Man','Black',.91,[[3.6,-19],[3.45,-16],[3.7,-14],[2.75,-12],[1.55,-10],[.85,-8],[.35,-5.5]],.94],
   ['Girl','Brown',.77,[[.55,-1.8],[.5,0],[.85,2],[.5,4],[.15,6],[-.45,8.2]],.77],
-  ['Woman','Brown',.85,[[-1.8,10],[-3,12],[-5.18,14],[-5,16],[-4,18],[-3.65,20],[-2.2,22]],.1]
  ]
  const ready=Promise.all(lanes.map(async ([role,hair,speed,points,start])=>{
  const route=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)))
@@ -82,17 +71,6 @@ export function forestWalkers(scene,floor,player){
  const mixer=new T.AnimationMixer(actor),action=mixer.clipAction(clip)
  action.play()
  actor.name='Trail_'+role
- if(role==='Woman'){
-  actor.scale.set(1.09,1.22,1.1)
-  actor.traverse(o=>{
-   if(!o.isMesh)return
-   const color={shirt:0x008d91,pants:0x263957,hair:0x632e28,shoe:0xf6c55d}[o.material.name.split('_').at(-1)]
-   if(color){o.material=o.material.clone();o.material.color.set(color)}
-  })
-  const head=actor.getObjectByName('Head')
-  const bun=new T.Mesh(new T.SphereGeometry(.14,10,8),new T.MeshStandardMaterial({color:0x632e28}))
-  bun.position.set(0,.23,-.14);head.add(bun)
- }
  let u=start,dir=start>.5?-1:1,pause=0
  const brain={x,z,yaw:dir>0?0:Math.PI,moving:false,update(dt){
   if(pause>0){pause-=dt;this.moving=false;return this}

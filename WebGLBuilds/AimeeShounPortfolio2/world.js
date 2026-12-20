@@ -1,23 +1,23 @@
-import {jungleWildlife} from './wildlife.js?v=16';
-import {guide} from './guide.js?v=16';
-import {layouts} from './layout.js?v=16';
-import {environment} from './environment.js?v=16';
+import {jungleWildlife} from './wildlife.js?v=17';
+import {guide} from './guide.js?v=17';
+import {layouts} from './layout.js?v=17';
+import {environment} from './environment.js?v=17';
 let forestEnv,wildlife;
-import {passage,curtain} from './portal-travel.js?v=16'
+import {passage,curtain} from './portal-travel.js?v=17'
 import {batch} from './batches.js'
-import {forestWalkers} from './forest-walkers.js?v=16';
+import {forestWalkers} from './forest-walkers.js?v=17';
 let visitors;
 import {createVisits} from './butterfly-visits.js';
 const visits=createVisits();
-import {createTeleport} from './teleport.js?v=16';
+import {createTeleport} from './teleport.js?v=17';
 const teleport=createTeleport();
 
-import {createPlay} from './play.js?v=16';
-import {createTreasureSystem} from './treasure.js?v=16';
+import {createPlay} from './play.js?v=17';
+import {createTreasureSystem} from './treasure.js?v=17';
 import * as THREE from './vendor/three.module.js';
 
 
-import {createProjectSigns} from './project-signs.js?v=16';
+import {createProjectSigns} from './project-signs.js?v=17';
 
 function createGardenInteractions({renderer,scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
  let time=0,still=0,nextVisit=7+Math.random()*5,visitor=null;
@@ -178,13 +178,15 @@ let returning=null
  }
  const play=createPlay({renderer,camera,restoreView,
  turn:(x,y)=>{returning=null;yaw+=x;pitch=THREE.MathUtils.clamp(pitch+y,-1.56,1.56);camera.rotation.set(pitch,yaw,0,'YXZ')},
- crystalHit:(p,d,len,w)=>planet?.crystals.strike(p,d,len,w),
+ redTarget:r=>planet.redTarget(r),
 world:()=>currentWorld,
  blocked:()=>document.hidden||!document.body.classList.contains('is-exploring')||document.querySelector('dialog[open]')||vrProjects.active,
  protectedHit:r=>{
  const list=currentWorld==='forest'?projectSigns?.signs:currentWorld==='ocean'?ocean.markers:planet.markers;
  const items=[...(list||[]).map(m=>m.hit),...(gateways.get(currentWorld)||[]).map(g=>g.userData.disk)];
- return Math.min(r.intersectObjects(items,false)[0]?.distance??Infinity,treasure.selectRay(r,true)?.distance??Infinity,currentWorld==='planet'?planet.crystals.pick(r)?.distance??Infinity:Infinity)
+ const distance=Math.min(r.intersectObjects(items,false)[0]?.distance??Infinity,treasure.selectRay(r,true)?.distance??Infinity)
+ const shard=currentWorld==='planet'&&planet.crystals.pick(r)
+ return shard&&shard.distance<distance?shard:{distance}
  }});
 
 play.origin=id=>(id==='forest'?forestEnv:id==='ocean'?ocean?.env:planet?.env)?.spawn.clone()||new THREE.Vector3();
@@ -221,7 +223,7 @@ switcher.addEventListener("click",async e=>{const b=e.target.closest("[data-worl
  try{
  const clock=renderer.xr.getSession()||window;
  const init=async()=>{
- const module=next==='ocean'&&!ocean?import('./ocean.js?v=16'):next==='planet'&&!planet?import('./planet.js?v=16'):null;
+ const module=next==='ocean'&&!ocean?import('./ocean.js?v=17'):next==='planet'&&!planet?import('./planet.js?v=17'):null;
  await new Promise(r=>clock.requestAnimationFrame(()=>clock.requestAnimationFrame(r)));
  return module
  };
@@ -431,7 +433,7 @@ async function loadEditedWorld(){
  stage(100,'Ready');
  // Fetch only the two tiny portal modules when idle. Constructors and assets wait for travel.
  if(!navigator.connection?.saveData&&window.requestIdleCallback)requestIdleCallback(()=>{
- for(const url of ['./ocean.js?v=16','./planet.js?v=16']){
+ for(const url of ['./ocean.js?v=17','./planet.js?v=17']){
  const link=document.createElement('link');link.rel='modulepreload';link.href=url;link.fetchPriority='low';document.head.append(link)
  }
  });
@@ -446,7 +448,7 @@ renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');// Kee
 renderer.xr.setFramebufferScaleFactor(.76);
 const rig=new THREE.Group(), vrCamera=new THREE.PerspectiveCamera(68,1,.1,250);rig.add(vrCamera);
 const controllers=[], vrRay=new THREE.Raycaster();let turnLatch=false, enteringVR=false;
-let vrProjects={active:false,close(){}};async function prepareVR(){if(vrProjects.open)return;const {createVRProjects}=await import('./vr-projects.js?v=16');vrProjects=createVRProjects({launchMedicalLab:async()=>{const session=renderer.xr.getSession();if(session)await session.end();window.location.assign('https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/MedicalLabVR/index.html');},launchClubhouse:async()=>{const session=renderer.xr.getSession();if(session)await session.end();window.location.assign('https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Clubhouse_VR/index.html');}});}
+let vrProjects={active:false,close(){}};async function prepareVR(){if(vrProjects.open)return;const {createVRProjects}=await import('./vr-projects.js?v=17');vrProjects=createVRProjects({launchMedicalLab:async()=>{const session=renderer.xr.getSession();if(session)await session.end();window.location.assign('https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/MedicalLabVR/index.html');},launchClubhouse:async()=>{const session=renderer.xr.getSession();if(session)await session.end();window.location.assign('https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/Clubhouse_VR/index.html');}});}
 const activeScene=()=>currentWorld==='forest'?scene:currentWorld==='ocean'?ocean.scene:planet.scene;
 const vrButton=document.getElementById('enterVR');
 let vrSupported=false;

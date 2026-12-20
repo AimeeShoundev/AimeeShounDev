@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js'
-import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=16'
+import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=17'
 const {sin,cos,random}=Math
 const rainbow=[...colors.slice(0,6)]
 export async function finds(w,origin){
@@ -162,7 +162,7 @@ export async function range(w,origin){
 }
 export async function bubbles(w){
  await preload(['dock','catcher','popper'])
- const g=w.station('ORBIT BUBBLE CLUB',['1. Use blue to trap an alien in a bubble.','2. Use red to pop bubbles or crystals.','3. Aim and click, tap Fire or use the trigger.','4. Return the toy here when done.'],true,'bubbles')
+ const g=w.station('ORBIT BUBBLE CLUB',['1. Use blue to trap an alien in a bubble.','2. Shoot red at bubbles, aliens or UFOs.','3. Break prisms with red. Click shards.','4. Return the toy here when done.'],true,'bubbles')
  let mode=null,owner=null,cooldown=0
  const shots=pool(9,()=>ball(w.scene,.14,0x66eeff)),shells=pool(w.aliens.length,()=>bubble(w.scene))
  const status=board(g,0,1.12,.34,1.04,.29)
@@ -188,20 +188,22 @@ export async function bubbles(w){
  function lift(a){
  if(a.float||!a.model)return
  const orb=shells.take();if(!orb)return
+ a.anger=0;if(a.badge)a.badge.visible=false
+ a.model.rotation.x=0
  orb.scale.setScalar(.02)
  a.float={orb,t:0,start:a.g.position.clone(),lift:3.45+random()*4,phase:random()*tau,heading:random()*tau,turn:1+random()*3,rate:.55+random()*.95,base:w.floor(a.g.position.x,a.g.position.z),speed:a.action?.timeScale}
  orb.position.copy(center(a));if(a.action){a.action.paused=false;a.action.timeScale=2.85}
  w.sound(orb.position,'unlock')
  }
  // Test the whole body, including the head, and choose the nearest target.
- function acquire(ray,red){
-  let best=null,nearest=55;
+ function acquire(ray,red,limit=55){
+  let best=null,nearest=limit;
   const p=V(),hit=V(),sphere=new T.Sphere();
   for(const a of w.aliens){
-   if(!a.model||!!a.float!==!!red||a.float?.fall)continue;
-   for(const y of red?[1.22]:[.55,1.25,1.98]){
+   if(!a.model||(!red&&a.float)||a.float?.fall)continue;
+   for(const y of a.float?[1.22]:[.55,1.25,1.98]){
     p.copy(a.g.position);p.y+=y*a.g.scale.x;
-    sphere.set(p,red?Math.max(.6,a.float.orb.scale.x)+.18:.84*a.g.scale.x);
+    sphere.set(p,a.float?Math.max(.6,a.float.orb.scale.x)+.18:.84*a.g.scale.x);
     if(!ray.intersectSphere(sphere,hit))continue;
     const distance=ray.origin.distanceTo(hit);
     if(distance<nearest){best=a;nearest=distance}
@@ -212,7 +214,9 @@ export async function bubbles(w){
  function shoot(ray){
  if(cooldown>0||mode===null)return
  const o=shots.take();if(!o)return
- cooldown=.23;o.kind=mode;o.lock=acquire(ray,mode);o.t=0;o.position.copy(ray.origin).addScaledVector(ray.direction,.35);o.v=ray.direction.clone().multiplyScalar(22)
+ cooldown=.23;o.kind=mode;o.prop=mode?w.redTarget(ray):null;
+ o.lock=acquire(ray,mode,o.prop?.distance);if(o.lock)o.prop=null;
+ o.from=ray.origin.clone();o.t=0;o.position.copy(ray.origin).addScaledVector(ray.direction,.35);o.v=ray.direction.clone().multiplyScalar(22)
  o.material.color.set(mode?0xff3030:0x239cff);w.sound(o.position,'pop',1.6)
  }
  function unequip(){mode=null;owner=null;label()}
@@ -260,23 +264,35 @@ export async function bubbles(w){
  cooldown-=dt
  for(const f of fizz.items)if(f.visible){f.age+=dt;f.position.addScaledVector(f.v,dt);f.v.y-=dt*2;f.material.opacity=Math.max(0,.67-f.age);if(f.age>.68)f.visible=false}
  for(const o of shots.items)if(o.visible){
+ if(o.prop){
+   const b=o.prop;b.track?.()
+   if(o.position.distanceTo(b.point)<=dt*22+.15){
+     b.impact();w.sound(b.point,'glass');w.burst(b.point,0x9dfaff,14,1.9)
+     o.visible=false;o.prop=null;continue
+   }
+   o.v.subVectors(b.point,o.position).normalize().multiplyScalar(22)
+ }
  const target=o.lock
- if(target&&!!target.float===!!o.kind&&!target.float?.fall){
+ if(target&&(o.kind||!target.float)&&!target.float?.fall){
   o.v.subVectors(center(target),o.position).normalize().multiplyScalar(22)
  }else o.lock=null
  const direction=o.v.clone().normalize(),step=dt*22
  const ray=new T.Ray(o.position,direction)
- const a=o.lock||acquire(ray,o.kind)
+ const a=o.prop?null:o.lock||acquire(ray,o.kind)
  const end=ray.at(step,V())
  if(a){
-  const body=center(a),r=o.kind?Math.max(.5,a.float?.orb.scale.x||0)+.13:.96*a.g.scale.x
+  const body=center(a),r=a.float?Math.max(.5,a.float?.orb.scale.x||0)+.13:.96*a.g.scale.x
   const nearest=new T.Line3(o.position,end).closestPointToPoint(body,true,V())
   if(nearest.distanceToSquared(body)<=r*r){
-   if(o.kind)pop(a);else lift(a)
+   if(o.kind){
+    if(a.float)pop(a)
+    a.anger=2.25;a.face=Math.atan2(o.from.x-a.g.position.x,o.from.z-a.g.position.z)
+    w.burst(body,0xff5443,12,1.7);w.sound(body,'pop',.65)
+   }else lift(a)
    o.visible=false;o.lock=null;continue
   }
  }
- if(o.kind&&!o.lock&&w.crystalHit?.(o.position,direction,step,w)){o.visible=false;continue}
+
  o.position.copy(end);w.spark(o.position,o.material.color,V(),.09,.22,0)
  if((o.t+=dt)>2.5)o.visible=false
  }
