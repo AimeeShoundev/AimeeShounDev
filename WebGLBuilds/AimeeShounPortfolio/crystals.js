@@ -19,7 +19,21 @@ export function createCrystals(scene,floor,clear,rocks){
    else crystal.scale.setScalar(1.23);
    starter.add(crystal);
  }
- const roots=new Set([starter,...rocks]),shards=new Map(),sparks=[];
+ const clusters=[starter];
+ for(const [x,z] of rocks){
+   const root=starter.clone();
+   root.position.set(x,floor(x,z)+.06,z);
+   root.rotation.y=clusters.length*2.4;
+   scene.add(root);clusters.push(root);
+ }
+ for(const root of clusters)root.name='Prism_cluster';
+ // One draw per crystal cluster, with a shared faceted prism shape.
+ for(const root of clusters){
+   const batch=new T.InstancedMesh(prism,ice,root.children.length);
+   root.children.forEach((part,i)=>{part.updateMatrix();batch.setMatrixAt(i,part.matrix)});
+   batch.computeBoundingSphere();root.clear();root.add(batch);
+ }
+ const roots=new Set(clusters),shards=new Map(),sparks=[];
  const gem=new T.OctahedronGeometry(.155),tiny=new T.OctahedronGeometry(.035);
  let time=0;
  const label=document.createElement('canvas');label.width=512;label.height=96;
@@ -37,7 +51,7 @@ export function createCrystals(scene,floor,clear,rocks){
  let seen=false;
  try{seen=localStorage.getItem(hintKey)==='1';}catch{}
  if(!seen){
-   caption('Break crystals • Collect shards',starter.position.clone().add(new T.Vector3(0,1.87,0)));
+   caption('Shoot red • Click shards',starter.position.clone().add(new T.Vector3(0,1.87,0)));
    tag.scale.set(2.55,.48,1);until=7;
    try{localStorage.setItem(hintKey,'1');}catch{}
  }
@@ -52,19 +66,21 @@ export function createCrystals(scene,floor,clear,rocks){
    if(shards.has(root)){
      if(!shards.get(root).ready)return;
      shards.delete(root);root.removeFromParent();burst(root.position,16);
+     const source=root.userData.source;
+     if(--source.userData.left===0)source.userData.returnAt=time+18;
      return;
    }
    if(!roots.delete(root))return;
    const p=new T.Box3().setFromObject(root).getCenter(new T.Vector3());
-   root.visible=false;burst(p,36);
+   root.visible=false;root.userData.left=5;burst(p,24);
    tag.visible=false;until=0;
    for(let i=0;i<5;i++){
-     const m=new T.Mesh(gem,mats[i]);m.scale.y=1.55;m.position.copy(p);scene.add(m);
+     const m=new T.Mesh(gem,mats[i]);m.name='Prism_shard';m.userData.source=root;m.scale.y=1.55;m.position.copy(p);scene.add(m);
      const end=p.clone();
      for(let j=0;j<20;j++){
-       const angle=i*2*Math.PI/5+j*.29,r=(root===starter?1:2.2)+j*.1;
+       const angle=i*2*Math.PI/5+j*.29,r=1.12+j*.035;
        end.set(p.x+Math.cos(angle)*r,0,p.z+Math.sin(angle)*r);
-       if(clear(end.x,end.z)&&![...shards.values()].some(s=>s.end.distanceToSquared(end)<.36))break;
+       if(clear(end.x,end.z)&&![...shards.values()].some(s=>Math.hypot(s.end.x-end.x,s.end.z-end.z)<.6))break;
      }
      end.y=floor(end.x,end.z)+.31;
      shards.set(m,{start:p,end,age:0,duration:.68+i*.055,ready:false});
@@ -77,33 +93,33 @@ export function createCrystals(scene,floor,clear,rocks){
      root.getWorldPosition(center);
      if(center.distanceTo(ray.ray.origin)>ray.far+4||ray.ray.distanceSqToPoint(center)>(shards.has(root)?.085:20))return;
      root.updateWorldMatrix(true,true);
-     const h=ray.intersectObject(root,true)[0];
+     const point=ray.ray.intersectSphere(new T.Sphere(center,.27),new T.Vector3());
+     const h=point&&{distance:point.distanceTo(ray.ray.origin)};
+     if(h&&h.distance>Math.min(12,ray.far))return;
      if(h&&(!best||h.distance<best.distance))best={distance:h.distance,action:()=>activate(root)};
    }
-   for(const root of roots)test(root);
+   
    for(const [m,s] of shards)if(s.ready)test(m);
    return best;
  }
  const sweep=new T.Raycaster()
- function strike(p,d,length,fx){
- sweep.set(p,d);sweep.far=length+.13
- let closest=null,chosen
- for(const root of roots){
- root.getWorldPosition(center)
- if(center.distanceToSquared(p)>(length+5)**2)continue
- root.updateWorldMatrix(true,true)
- const h=sweep.intersectObject(root,true)[0]
- if(h&&(!closest||h.distance<closest.distance)){closest=h;chosen=root}
- }
- if(!chosen)return false
- const color=chosen===starter?0xab79ff:closest.object.material?.color||0x83fbff
- roots.delete(chosen);chosen.visible=false;tag.visible=false
- fx.burst(closest.point,color,34,2.6);fx.sound(closest.point,'glass')
- fx.later(7,()=>{chosen.visible=true;roots.add(chosen)})
- return true
+ function strike(ray){
+   sweep.ray.copy(ray);sweep.far=55;
+   let best=null;
+   for(const root of roots){
+     if(ray.distanceSqToPoint(root.position)>4)continue;
+     root.updateWorldMatrix(true,true);
+     const hit=sweep.intersectObject(root,true)[0];
+     if(hit&&(!best||hit.distance<best.distance))
+       best={distance:hit.distance,point:hit.point,impact(){activate(root)}};
+   }
+   return best;
  }
  function update(dt){
    time+=dt;
+   for(const root of clusters)if(root.userData.returnAt<=time){
+     delete root.userData.returnAt;root.visible=true;roots.add(root);
+   }
    if(until&&time>until){until=0;tag.visible=false;}
    if(starter.visible){starter.rotation.y+=dt*.35;ice.emissiveIntensity=1+.38*Math.sin(time*3);}
    for(const [m,s] of shards){

@@ -40,7 +40,7 @@
   const movement = new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
   function captureLayers() {
     for (const element of document.body.children) {
-      if (['worldTrip','heldKit','aimDot','diveKeys'].includes(element.id)||element === loader || element === world || element === controls || element === toggle || element.id === "discoveryHUD" ||
+      if (['worldTrip','heldKit','aimDot'].includes(element.id)||element === loader || element === world || element === controls || element === toggle || element.id === "discoveryHUD" ||
           ['SCRIPT','STYLE','LINK','DIALOG'].includes(element.tagName)) continue;
       if (!layers.has(element)) layers.set(element, {inert: element.inert});
       element.classList.add('portfolio-fade-layer');

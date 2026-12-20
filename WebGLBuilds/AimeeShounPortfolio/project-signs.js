@@ -147,18 +147,16 @@ function makeLettering(label, category, boardW, boardH, placement){
  return lettering;
 }
 
-export async function createProjectSigns({scene,camera,host,panel,groundAt,obstacles,stopMovement}) {
+export async function createProjectSigns({scene,camera,host,panel,groundAt,obstacles,stopMovement,placement}) {
  const ray=new THREE.Raycaster(), pointer=new THREE.Vector2(), loader=new GLTFLoader(), signs=[];
- const start=camera.position.clone(); const canvas=host.querySelector('canvas');
+ const [x,z]=placement.spawn,start={x,z}; const canvas=host.querySelector('canvas');
  const ui=document.createElement('div');ui.className='project-sign-tools';
  const hint=document.createElement('span');hint.setAttribute('role','status');hint.textContent='Explore the forest to discover projects. Walk up to a wooden sign and click or tap it to view a project.';
  const button=document.createElement('button');button.type='button';button.hidden=true;ui.append(hint,button);panel.append(ui);
  let nearest=null;
  const horizontal=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
- // Precomputed on mincraftworld.glb.gz from the forest entrance.
- const locations=[{"x": 10, "z": -9, "y": 3}, {"x": 5.5, "z": -39, "y": 3}, {"x": 13, "z": -27, "y": 3}, {"x": 28, "z": -39, "y": 3}, {"x": 17.5, "z": 3, "y": 3}, {"x": 17.5, "z": 18, "y": 3}];
  await Promise.race([ensureFonts(),new Promise(resolve=>setTimeout(resolve,220))]);
- await Promise.all(definitions.map(async(def,i)=>{const p=locations[i];if(!p)return;const [file,label,title,category,boardY,boardW,boardH,placement]=def;try{const group=new THREE.Group();group.name='ProjectSign_'+label;
+ await Promise.all(definitions.map(async(def,i)=>{const [x,z]=placement.signs[i],p={x,z,y:groundAt(x,z)};const [file,label,title,category,boardY,boardW,boardH,letterPlacement]=def;try{const group=new THREE.Group();group.name='ProjectSign_'+label;
  // Dedicated exhibit board: consistent proportions, upright and facing the approach.
  const wood=new THREE.MeshStandardMaterial({color:0x69442c,roughness:.87});
  const post=new THREE.Mesh(new THREE.BoxGeometry(.14,1.7,.16),wood);post.position.y=.85;group.add(post);

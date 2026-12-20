@@ -1,10 +1,10 @@
 import * as T from './vendor/three.module.js'
-import {V,pos,up,tau,colors,add,model,ball,pool,preload} from './play-kit.js?v=6'
+import {V,pos,up,tau,colors,add,model,ball,pool,preload} from './play-kit.js?v=12'
 const {sin,cos,random}=Math
 export async function festival(w){
  const names=colors.map((_,i)=>'rocket'+i)
  await preload(['table',...names])
- const g=w.station('FIREWORK STATION',['1. Pick up a rocket.','2. Point it in your desired direction.','3. Press the launch button.','4. Watch your firework explode!','5. Grab another rocket and try again.'],false,[-21,-16])
+ const g=w.station('FIREWORK STATION',['1. Pick up a rocket.','2. Point it in your desired direction.','3. Press the launch button.','4. Watch your firework explode!','5. Grab another rocket and try again.'],false,'festival')
  const rack=names.map((n,i)=>model(g,n,(i-3)*.39,1.12,.12))
  const flights=pool(6,()=>{const o=model(w.scene,'rocket0');o.scale.setScalar(.81);return o})
  const held=pool(2,()=>{
