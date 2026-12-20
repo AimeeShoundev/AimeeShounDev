@@ -7,6 +7,8 @@ import {passage,curtain} from './portal-travel.js?v=18'
 import {batch} from './batches.js'
 import {forestWalkers} from './forest-walkers.js?v=19';
 let visitors;
+import {worldGuide} from "./world-guide.js";
+const worldGuides={};
 import {createVisits} from './butterfly-visits.js';
 const visits=createVisits();
 import {createTeleport} from './teleport.js?v=18';
@@ -204,7 +206,7 @@ play.avoid=id=>{
 const treasure=createTreasureSystem({play,canvas:renderer.domElement,camera,getWorld:()=>currentWorld});
 const switcher=document.createElement("div");switcher.className="world-picker";switcher.innerHTML='<button type="button" data-world="forest" aria-pressed="true">🌳 Forest</button><button type="button" data-world="ocean" aria-pressed="false">🐠 Ocean</button><button type="button" data-world="planet" aria-pressed="false">🪐 Alien Planet 💎</button>';panel.prepend(switcher);
 function applyWorldState(next){
-  if(next!==currentWorld)visitors?.walkers.forEach(w=>w.greet.dismiss());
+  if(next!==currentWorld){visitors?.walkers.forEach(w=>w.greet.dismiss());worldGuides[currentWorld]?.walkers.forEach(w=>w.greet.dismiss());}
   returning=null;play.reset();pitch=-.08;currentWorld=next;window.portfolioDiscovery.setWorld(next);window.portfolioMusic?.setWorld(next);
   document.body.classList.toggle("ocean-active",next==="ocean");
   document.body.classList.toggle("planet-active",next==="planet");
@@ -236,6 +238,7 @@ switcher.addEventListener("click",async e=>{const b=e.target.closest("[data-worl
  const mod=await Promise.race([init(),new Promise((_,fail)=>timer=setTimeout(()=>fail(Error('World timed out')),18000))]);
  if(next==='ocean')ocean??=await mod.createOcean();
  if(next==='planet')planet??=await mod.createPlanet();
+ if(next!=='forest'&&!worldGuides[next]){const g=worldGuides[next]=worldGuide(next==='ocean'?ocean:planet,camera,()=>renderer.xr.isPresenting?renderer.xr.getCamera():camera,next);g.ready.catch(e=>console.error('World guide',e));}
  
 
   const arrival=play.origin(next),height=next==='forest'?groundAt:next==='ocean'?ocean.floor:planet.floor
@@ -695,6 +698,7 @@ let samples=0,slow=0,fast=0,idleFrame=0;function frame(now,xrFrame){
  if(!document.hidden&&currentWorld==='ocean')ocean.update(dt,camera);if(!document.hidden&&currentWorld==='planet')planet?.update(dt,camera);play.update(dt);treasure.update(dt);
  if(!renderer.xr.isPresenting){updateMarkerMenu();const nearbyRock=currentWorld!=='forest'&&document.body.classList.contains("is-exploring")?(currentWorld==='planet'?planet:ocean)?.nearby(camera):null;if(rockButton.hidden!==!nearbyRock)rockButton.hidden=!nearbyRock;if(nearbyRock&&rockButton.textContent!=="View "+nearbyRock.title+" · F")rockButton.textContent="View "+nearbyRock.title+" · F";}
  if(!document.hidden&&currentWorld==='forest'){if(mixer)mixer.update(dt);if(ready){updateAnimals(dt);wildlife?.(dt,camera);visitors?.update(dt,document.body.classList.contains('is-exploring')&&!vrProjects.active&&!document.querySelector('dialog[open]'))}}
+ if(!document.hidden&&currentWorld!=='forest')worldGuides[currentWorld]?.update(dt,document.body.classList.contains('is-exploring')&&!vrProjects.active&&!document.querySelector('dialog[open]'));
  for(const [key,expiry]of keyExpiry)if(now>expiry){keys.delete(key);keyExpiry.delete(key);}
  if(renderer.xr.isPresenting){vrFrame(dt,xrFrame);return;}
  if(blocked()||switching||enteringGate){crossed(null);stopMovement();renderer.render(currentWorld==='ocean'?ocean.scene:currentWorld==='planet'?planet.scene:scene,camera);return;}
