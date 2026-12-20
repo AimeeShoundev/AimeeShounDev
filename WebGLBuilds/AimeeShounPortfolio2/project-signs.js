@@ -1,4 +1,4 @@
-import {compass} from './compass.js'
+import {compass} from './compass.js?v=26'
 import * as THREE from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
@@ -160,7 +160,7 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  await Promise.all(definitions.map(async(def,i)=>{const [x,z]=placement.signs[i],p={x,z,y:groundAt(x,z)};const [file,label,title,category,boardY,boardW,boardH,letterPlacement]=def;try{const group=new THREE.Group();group.name='ProjectSign_'+label;
  const wood=new THREE.MeshStandardMaterial({color:0xa45829,roughness:.81});
  for(const x of [-.62,.62]){
-  const post=new THREE.Mesh(new THREE.BoxGeometry(.25,1.18,.22),wood);post.position.set(x,.49,0);group.add(post)
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.25,1.04,.22),wood);post.position.set(x,.41,0);group.add(post)
   const cap=new THREE.Mesh(new THREE.BoxGeometry(.32,.15,.29),wood);cap.position.set(x,.83,0);group.add(cap)
  }
  group.position.set(p.x,p.y,p.z);group.rotation.y=Math.atan2(start.x-p.x,start.z-p.z);scene.add(group);

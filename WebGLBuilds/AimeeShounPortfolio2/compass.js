@@ -1,8 +1,9 @@
+import {reverseFace} from './panels.js'
 import * as T from './vendor/three.module.js'
 const art=new Image()
 art.src=new URL('./assets/signs/compass.webp',import.meta.url).href
 const ready=art.decode()
-export function compass(title,width=2.2){
+export function compass(title,width=2.2,depth=.32){
  const canvas=document.createElement('canvas');canvas.width=800;canvas.height=576
  const c=canvas.getContext('2d'),map=new T.CanvasTexture(canvas)
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
@@ -34,5 +35,5 @@ export function compass(title,width=2.2){
  sign.userData.markSeen=()=>{seen=true;if(art.naturalWidth)draw()}
  ready.then(draw)
  document.fonts.ready.then(()=>ready).then(draw)
- return sign
+ return reverseFace(sign,depth)
 }

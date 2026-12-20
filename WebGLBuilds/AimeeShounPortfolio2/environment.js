@@ -1,5 +1,5 @@
 import {jungle,fitGrotto} from './trails.js?v=25'
-import {layouts} from './layout.js?v=23';
+import {layouts} from './layout.js?v=26';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {verticalIndex} from './terrain-index.js?v=18';

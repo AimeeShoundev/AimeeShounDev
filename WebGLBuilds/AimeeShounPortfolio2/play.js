@@ -1,7 +1,7 @@
-import {layouts} from './layout.js?v=23';
+import {layouts} from './layout.js?v=26';
 import * as T from './vendor/three.module.js'
-import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=18'
-import {range,bubbles,finds} from './activities.js?v=18'
+import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=26'
+import {range,bubbles,finds} from './activities.js?v=26'
 import {equipment} from './equipment.js?v=18'
 const enabled={range:true,bubbles:true,finds:true}
 export function createPlay({renderer,camera,world,blocked,protectedHit,turn,restoreView,redTarget}){
@@ -29,7 +29,7 @@ export function createPlay({renderer,camera,world,blocked,protectedHit,turn,rest
  g.table=model(g,tech?'dock':'table')
  g.table.userData.returnHere=true
  w.on(g.table,c=>{if(c||!kit.current)return false;kit.put()},4)
- g.label=board(g,0,2.25,-.19,3.2,1.12).write(title,...lines)
+ g.label=board(g,0,2.29,-.19,3.2,1.12).write(title,...lines)
  g.name=title;g.userData.station=true;return g
  }
  w.carry=(o,c,drop,offset=.19)=>{

@@ -1,3 +1,4 @@
+import {jewel} from './jewels.js'
 import * as T from './vendor/three.module.js';
 export function createCrystals(scene,floor,clear,rocks,extra=[]){
  const colors=[0x83fbff,0xfe63ce,0xab79ff,0x62ffbc,0xffcc5d];
@@ -35,7 +36,7 @@ export function createCrystals(scene,floor,clear,rocks,extra=[]){
  }
  clusters.push(...extra);
  const roots=new Set(clusters),shards=new Map(),sparks=[];
- const gem=new T.OctahedronGeometry(.155),tiny=new T.OctahedronGeometry(.035);
+ const tiny=new T.OctahedronGeometry(.035);
  let time=0;
  const label=document.createElement('canvas');label.width=512;label.height=96;
  const ctx=label.getContext('2d'),tex=new T.CanvasTexture(label);tex.colorSpace=T.SRGBColorSpace;
@@ -76,7 +77,7 @@ export function createCrystals(scene,floor,clear,rocks,extra=[]){
    root.visible=false;root.userData.left=5;burst(p,24);
    tag.visible=false;until=0;
    for(let i=0;i<5;i++){
-     const m=new T.Mesh(gem,mats[i]);m.name='Prism_shard';m.userData.source=root;m.scale.y=1.55;m.position.copy(p);scene.add(m);
+     const m=jewel(i,.38);m.name='Prism_shard';m.userData.source=root;m.position.copy(p);scene.add(m);
      const end=p.clone();
      for(let j=0;j<20;j++){
        const angle=i*2*Math.PI/5+j*.29,r=1.12+j*.035;

@@ -1,8 +1,8 @@
 import {tower} from './beacon.js'
 import {jungleWildlife} from './wildlife.js?v=18';
-import {guide} from './guide.js?v=23';
-import {layouts} from './layout.js?v=23';
-import {environment} from './environment.js?v=25';
+import {guide} from './guide.js?v=26';
+import {layouts} from './layout.js?v=26';
+import {environment} from './environment.js?v=26';
 let forestEnv,wildlife;
 import {passage,curtain} from './portal-travel.js?v=18'
 import {batch} from './batches.js'
@@ -15,12 +15,12 @@ const visits=createVisits();
 import {createTeleport} from './teleport.js?v=18';
 const teleport=createTeleport();
 
-import {createPlay} from './play.js?v=23';
-import {createTreasureSystem} from './treasure.js?v=23';
+import {createPlay} from './play.js?v=26';
+import {createTreasureSystem} from './treasure.js?v=26';
 import * as THREE from './vendor/three.module.js';
 
 
-import {createProjectSigns} from './project-signs.js?v=24';
+import {createProjectSigns} from './project-signs.js?v=26';
 
 function createGardenInteractions({renderer,scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
  let time=0,still=0,nextVisit=7+Math.random()*5,visitor=null;
@@ -232,7 +232,7 @@ switcher.addEventListener("click",async e=>{const b=e.target.closest("[data-worl
  try{
  const clock=renderer.xr.getSession()||window;
  const init=async()=>{
- const module=next==='ocean'&&!ocean?import('./ocean.js?v=25'):next==='planet'&&!planet?import('./planet.js?v=25'):null;
+ const module=next==='ocean'&&!ocean?import('./ocean.js?v=26'):next==='planet'&&!planet?import('./planet.js?v=26'):null;
  await new Promise(r=>clock.requestAnimationFrame(()=>clock.requestAnimationFrame(r)));
  return module
  };
@@ -443,7 +443,7 @@ async function loadEditedWorld(){
  stage(100,'Ready');
  // Fetch only the two tiny portal modules when idle. Constructors and assets wait for travel.
  if(!navigator.connection?.saveData&&window.requestIdleCallback)requestIdleCallback(()=>{
- for(const url of ['./ocean.js?v=25','./planet.js?v=25']){
+ for(const url of ['./ocean.js?v=26','./planet.js?v=26']){
  const link=document.createElement('link');link.rel='modulepreload';link.href=url;link.fetchPriority='low';document.head.append(link)
  }
  });
@@ -663,11 +663,8 @@ function ensureInstructionBoard(){
  const g=new THREE.Group();g.name='Physical_VR_Instruction_Board_'+id;g.position.set(best.x,best.y+.05,best.z);g.rotation.y=best.heading;
  const wood=new THREE.MeshStandardMaterial({color:0x754627,roughness:.9});
  function box(w,h,d,x,y,z,mat=wood){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);g.add(m);return m;}
- for(const x of [-1.48,1.48])box(.18,2.7,.23,x,1.35,-.20);
- box(3.45,3.7,.18,0,2.25,0);
- const map=guide(id);map.position.set(0,1.33,.15);g.add(map);
- const tex=new THREE.TextureLoader().load('./assets/signs/VR_Instruction_Texture.png?v=20',undefined,undefined,e=>console.error('Instruction PNG failed',e));tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
- const face=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1.8),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,toneMapped:false,fog:false}));face.position.set(0,3.07,.15);g.add(face);
+ for(const x of [-1.28,1.28])box(.18,.94,.19,x,.36,0)
+ const map=guide(id);map.position.set(0,2.26,.115);g.add(map)
  sc.add(g);instructionBoards.set(id,g);console.info('Physical instruction board',id,best);
 }
 
