@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js'
-import {V,pos} from './play-kit.js?v=13'
+import {V,pos} from './play-kit.js?v=16'
 export function equipment(renderer,camera,turn,restoreView=()=>{}){
  const canvas=renderer.domElement
  let item=null,touch=false,drag=null,swallow=false,last=null
@@ -47,6 +47,7 @@ export function equipment(renderer,camera,turn,restoreView=()=>{}){
  function intercept(e,r,h){
  touch=e.pointerType!=='mouse';swallow=false
  if(!item)return false
+ if(h?.o.userData.blaster){put(true);return false}
  if(h&&h.o===item.table){put();swallow=true;return true}
  if(h?.o.userData.equipment&&!item.aim)return false
  if(h?.o?.name?.startsWith('RackArrow')&&item.label==='Bow + arrow'){put(true);return false}

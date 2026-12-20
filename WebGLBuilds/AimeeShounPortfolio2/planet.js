@@ -1,6 +1,6 @@
-import {environment} from './environment.js?v=15';
+import {environment} from './environment.js?v=16';
 import {batch} from './batches.js'
-import {createCrystals} from './crystals.js?v=13';
+import {createCrystals} from './crystals.js?v=16';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
@@ -121,17 +121,19 @@ export async function createPlanet(){
    model.position.add(new T.Vector3(-center.x*scale,-b.min.y*scale,-center.z*scale));
    return pivot;
  }
+ const club=[[-26,-11],[-20,-15],[-33,-10]];
  for(let i=0;i<12;i++){
-   let x=range(-38,38),z=range(-38,38); while(Math.hypot(x,z)<4 || markerSpots.some(([a,b])=>Math.hypot(x-a,z-b)<2.8) || obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+1.4)) {x=range(-38,38);z=range(-38,38);} [x,z]=env.spot(x,z,.7); const y=floor(x,z);
+   let x=range(-38,38),z=range(-38,38); while(Math.hypot(x,z)<4 || markerSpots.some(([a,b])=>Math.hypot(x-a,z-b)<2.8) || obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+1.4)) {x=range(-38,38);z=range(-38,38);} [x,z]=env.spot(...(club[i]||[x,z]),.7); const y=floor(x,z);
    const g=new T.Group();
    g.position.set(x,y,z);
    g.scale.setScalar(range(.92,1.18));
    scene.add(g);
-   aliens.push({g, x, z, y, dir:range(0,Math.PI*2), speed:range(.55,.95), target:new T.Vector3(x,y,z), timer:0, phase:range(0,Math.PI*2), mixer:null, action:null, model:null});
+   aliens.push({home:club[i]?[x,z]:null,g, x, z, y, dir:range(0,Math.PI*2), speed:range(.55,.95), target:new T.Vector3(x,y,z), timer:0, phase:range(0,Math.PI*2), mixer:null, action:null, model:null});
  }
  function chooseTarget(alien){
    for(let tries=0;tries<20;tries++){
      const tx=alien.g.position.x+range(-8,8), tz=alien.g.position.z+range(-8,8);
+     if(alien.home&&Math.hypot(tx-alien.home[0],tz-alien.home[1])>5)continue;
      if(Math.abs(tx)>58||Math.abs(tz)>58) continue;
      if(obstacles.some(o=>Math.hypot(tx-o.x,tz-o.z)<o.r+1.4)) continue;
      alien.target.set(tx,floor(tx,tz),tz); alien.timer=range(2.5,6.5); return;

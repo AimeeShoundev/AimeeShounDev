@@ -1,8 +1,8 @@
-import {layouts} from './layout.js?v=14';
+import {layouts} from './layout.js?v=16';
 import * as T from './vendor/three.module.js'
-import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=13'
-import {range,bubbles,finds} from './activities.js?v=13'
-import {equipment} from './equipment.js?v=13'
+import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=16'
+import {range,bubbles,finds} from './activities.js?v=16'
+import {equipment} from './equipment.js?v=16'
 const enabled={range:true,bubbles:true,finds:true}
 export function createPlay({renderer,camera,world,blocked,protectedHit,turn,restoreView,crystalHit}){
  const worlds={},canvas=renderer.domElement,ray=new T.Raycaster(),hands=new Map(),cursor=new T.Vector2()
@@ -79,6 +79,10 @@ export function createPlay({renderer,camera,world,blocked,protectedHit,turn,rest
  }
  function down(c,r,other){
  const held=hands.get(c)
+ if(held?.fire){
+  const swap=hit(r)
+  if(swap?.o.userData.blaster){hands.delete(c);held.cancel();return press(swap,c,r.ray)}
+ }
  if(held?.fire&&other&&!other.crystal){hands.delete(c);held.cancel();return false}
  if(held?.fire){held.fire(r.ray);pulse(c);return true}
  const hand=c?.userData.perch

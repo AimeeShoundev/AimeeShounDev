@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js';
-import {layouts} from './layout.js?v=14';
+import {layouts} from './layout.js?v=16';
 
 export function guide(id){
  const plan=layouts[id],canvas=document.createElement('canvas');
@@ -19,12 +19,23 @@ export function guide(id){
  function key(color,label,points){
   dot(701,row-13,color,17);
   c.fillStyle='white';c.font='bold 43px sans-serif';c.fillText(label,748,row);
-  points.forEach(p=>mark(p,color,points===plan.portals?10:14));row+=78;
+  points.forEach(p=>mark(p,color,points===plan.portals?10:14));row+=72;
  }
  key('#ffffff','Start',[plan.spawn]);
  key('#69e5ff','Portals',plan.portals);
- key('#ffd179','Project signs',plan.signs);
+ key('#ffd179','Project signs',[]);
+ key('#56ed82','Visited',[]);
  Object.entries(plan.stations).forEach(([name,p],i)=>key(i?'#93ef95':'#ff8ca8',names[name],[p]));
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ function refresh(){
+  const progress=window.portfolioDiscovery;
+  plan.signs.forEach((pt,i)=>{
+   const seen=progress.seen(progress.worlds[id][i]);
+   mark(pt,seen?'#56ed82':'#ffd179',14);
+  });
+  map.needsUpdate=true;
+ }
+ refresh();
+ window.addEventListener('project-visited',refresh);
  return new T.Mesh(new T.PlaneGeometry(3.2,1.6),new T.MeshBasicMaterial({map,toneMapped:false}));
 }

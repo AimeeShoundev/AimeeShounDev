@@ -1,4 +1,4 @@
-import {environment} from './environment.js?v=15';
+import {environment} from './environment.js?v=16';
 import {batch} from './batches.js'
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
