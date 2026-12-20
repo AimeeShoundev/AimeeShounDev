@@ -1,7 +1,7 @@
-import {jewel} from './jewels.js'
+import {jewel,rainbowColors} from './jewels.js'
 import * as T from './vendor/three.module.js';
 export function createCrystals(scene,floor,clear,rocks,extra=[]){
- const colors=[0x83fbff,0xfe63ce,0xab79ff,0x62ffbc,0xffcc5d];
+ const colors=rainbowColors;
  const mats=colors.map(color=>new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.58,flatShading:true,roughness:.18}));
  const starter=new T.Group();
  starter.position.set(-1.65,floor(-1.65,-4)+.06,-4);scene.add(starter);
@@ -59,7 +59,7 @@ export function createCrystals(scene,floor,clear,rocks,extra=[]){
  }
  function burst(p,n){
    for(let i=0;i<n;i++){
-     const m=new T.Mesh(tiny,mats[i%5]);m.position.copy(p);scene.add(m);
+     const m=new T.Mesh(tiny,mats[i%mats.length]);m.position.copy(p);scene.add(m);
      const v=new T.Vector3(Math.random()-.5,Math.random()-.22,Math.random()-.5).normalize().multiplyScalar(1+Math.random()*3);
      sparks.push({m,v,life:.42+Math.random()*.36});
    }
