@@ -1,4 +1,4 @@
-import {environment} from './environment.js?v=14';
+import {environment} from './environment.js?v=15';
 import {batch} from './batches.js'
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
@@ -61,8 +61,33 @@ export async function createOcean(){
  const bubbles=[];const bubbleGeo=new T.SphereGeometry(.08,7,5),bubbleMat=new T.MeshBasicMaterial({color:0xa7f5ff,transparent:true,opacity:.38});for(let i=0;i<65;i++){const m=new T.Mesh(bubbleGeo,bubbleMat);m.position.set(range(-35,35),range(0,15),range(-35,35));bubbles.push(m);}
  const beads=new T.InstancedMesh(bubbleGeo,bubbleMat,bubbles.length);beads.frustumCulled=false;scene.add(beads);
  const leaders=Array.from({length:6},()=>({target:new T.Vector3(range(-25,25),range(2,7),range(-25,25)),timer:range(1,6)}));let t=0;
+ const steer=fish.map(()=>new T.Vector3());
+ const center=new T.Vector3(), align=new T.Vector3(), sep=new T.Vector3(), scratch=new T.Vector3();
  function update(dt,camera){t+=dt;clock.value=t;for(const m of mixers)m.update(dt);for(const h of horses){const a=t*.35+h.phase;h.g.position.set(h.x+Math.cos(a)*h.radius,floor(h.x,h.z)+1.5+Math.sin(a*2)*.38,h.z+Math.sin(a)*h.radius);h.g.rotation.y=-a;h.g.rotation.z=Math.sin(a*2)*.08;}for(const l of leaders){l.timer-=dt;if(l.timer<=0){l.target.set(range(-30,30),range(1.8,7),range(-30,30));l.timer=range(5,12);}}
- const steer=fish.map(f=>{const p=f.g.position,center=new T.Vector3(),align=new T.Vector3(),sep=new T.Vector3();let n=0;for(const o of fish){if(o===f)continue;const d=p.distanceTo(o.g.position);if(d<1.25&&d>.001)sep.addScaledVector(p.clone().sub(o.g.position),1/(d*d));if(o.school===f.school&&d<9){center.add(o.g.position);align.add(o.v);n++;}}const s=leaders[f.school].target.clone().sub(p).normalize().multiplyScalar(.8);if(n){s.add(center.divideScalar(n).sub(p).multiplyScalar(.23));s.add(align.divideScalar(n).sub(f.v).multiplyScalar(.45));}s.addScaledVector(sep,1.4);const away=p.clone().sub(camera.position);if(away.length()<2.4)s.addScaledVector(away.normalize(),2.2);if(p.y<floor(p.x,p.z)+1.2)s.y+=2;if(p.y<5&&fishLane(p.x,p.z))s.y+=5;if(p.y>8)s.y-=2;return s;});fish.forEach((f,i)=>{f.v.addScaledVector(steer[i],dt).clampLength(.65,2.4);f.g.position.addScaledVector(f.v,dt);f.g.lookAt(f.g.position.clone().add(f.v));if(!f.imported)f.tail.rotation.y=Math.sin(t*9+f.phase)*.48;});let bi=0;for(const b of bubbles){b.position.y+=dt*.65;if(b.position.y>16)b.position.y=0;b.updateMatrix();beads.setMatrixAt(bi++,b.matrix)}beads.instanceMatrix.needsUpdate=true; if(typeof markers!=='undefined'){for(const m of markers){const near=Math.hypot(camera.position.x-m.g.position.x,camera.position.z-m.g.position.z)<6; if(m.plaque){const s=near?1.035:1; m.plaque.scale.set(s,s,1); if(m.plaque.material?.color)m.plaque.material.color.set(near?0xfff8ee:0xffffff);} if(m.rock?.material?.color){m.rock.material.color.set(near?0x5f737a:0x52656d);}}}}
+ // Reuse the flock buffers. Compute all accelerations before moving any fish.
+ for(let i=0;i<fish.length;i++){
+  const f=fish[i],p=f.g.position;
+  center.setScalar(0);align.setScalar(0);sep.setScalar(0);
+  let n=0;
+  for(const other of fish){
+   if(other===f)continue;
+   const d2=p.distanceToSquared(other.g.position);
+   if(d2<1.5625&&d2>.000001)sep.addScaledVector(scratch.subVectors(p,other.g.position),1/d2);
+   if(other.school===f.school&&d2<81){center.add(other.g.position);align.add(other.v);n++}
+  }
+  const s=steer[i].subVectors(leaders[f.school].target,p).normalize().multiplyScalar(.8);
+  if(n){
+   s.addScaledVector(center.divideScalar(n).sub(p),.23);
+   s.addScaledVector(align.divideScalar(n).sub(f.v),.45);
+  }
+  s.addScaledVector(sep,1.4);
+  scratch.subVectors(p,camera.position);
+  if(scratch.lengthSq()<5.76)s.addScaledVector(scratch.normalize(),2.2);
+  if(p.y<floor(p.x,p.z)+1.2)s.y+=2;
+  if(p.y<5&&fishLane(p.x,p.z))s.y+=5;
+  if(p.y>8)s.y-=2;
+ }
+ fish.forEach((f,i)=>{f.v.addScaledVector(steer[i],dt).clampLength(.65,2.4);f.g.position.addScaledVector(f.v,dt);f.g.lookAt(scratch.copy(f.g.position).add(f.v));if(!f.imported)f.tail.rotation.y=Math.sin(t*9+f.phase)*.48;});let bi=0;for(const b of bubbles){b.position.y+=dt*.65;if(b.position.y>16)b.position.y=0;b.updateMatrix();beads.setMatrixAt(bi++,b.matrix)}beads.instanceMatrix.needsUpdate=true; if(typeof markers!=='undefined'){for(const m of markers){const near=Math.hypot(camera.position.x-m.g.position.x,camera.position.z-m.g.position.z)<6; if(m.plaque){const s=near?1.035:1; m.plaque.scale.set(s,s,1); if(m.plaque.material?.color)m.plaque.material.color.set(near?0xfff8ee:0xffffff);} if(m.rock?.material?.color){m.rock.material.color.set(near?0x5f737a:0x52656d);}}}}
  function projectCategory(title){
  if(/AR/.test(title)) return 'AR EXPERIENCE';
  if(/Escape Room/i.test(title)) return 'WEBGL ESCAPE ROOM';

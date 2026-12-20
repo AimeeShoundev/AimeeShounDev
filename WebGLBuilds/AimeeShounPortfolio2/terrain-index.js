@@ -27,11 +27,11 @@ export function verticalIndex(meshes) {
   }
  }
  const ray = new T.Ray(), hit = new T.Vector3();
- ray.direction.set(0,-1,0);
- return (x,z,top,depth) => {
+ 
+ const height = (x,z,top,depth) => {
   const list = cells.get(cell(x))?.get(cell(z));
   if (!list) return null;
-  ray.origin.set(x,top,z);
+  ray.direction.set(0,-1,0);ray.origin.set(x,top,z);
   let highest = null;
   for (const tri of list) {
    if (ray.intersectTriangle(tri.a,tri.b,tri.c,tri.cull,hit) &&
@@ -39,4 +39,26 @@ export function verticalIndex(meshes) {
   }
   return highest;
  };
+
+ // Movement and teleport probes have a finite length. Restrict the scan
+ // to the rectangle swept by the probe and stop at the first blocker.
+ height.blocked = (origin, direction, length) => {
+  const x0=cell(origin.x), z0=cell(origin.z);
+  const x1=cell(origin.x+direction.x*length), z1=cell(origin.z+direction.z*length);
+  ray.set(origin,direction);
+  for(let x=Math.min(x0,x1);x<=Math.max(x0,x1);x++){
+   const column=cells.get(x);
+   if(!column)continue;
+   for(let z=Math.min(z0,z1);z<=Math.max(z0,z1);z++){
+    const list=column.get(z);
+    if(!list)continue;
+    for(const tri of list){
+     if(ray.intersectTriangle(tri.a,tri.b,tri.c,tri.cull,hit)&&
+        origin.distanceToSquared(hit)<=length*length)return true;
+    }
+   }
+  }
+  return false;
+ };
+ return height;
 }
