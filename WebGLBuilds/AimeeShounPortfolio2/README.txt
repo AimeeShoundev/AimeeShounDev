@@ -1,4 +1,4 @@
-Aimee Shoun Portfolio • World exploration update 17
+Aimee Shoun Portfolio • World exploration update 18
 
 Extract the ZIP and upload the contents of AimeeShounPortfolio2 to your portfolio directory, keeping the assets and vendor subdirectories. Include wildlife.js, terrain-index.js, layout.js and guide.js along with the other scripts. Refresh with Ctrl+Shift+R after deployment.
 
@@ -12,7 +12,7 @@ Opening a project turns its map dot green. Progress stays in the same browser wh
 
 There are seven chests, each with five gems. Select a chest to open it. The Ocean passages are south and southeast of the entrance. The three Alien Planet caves are south, northeast and southwest. The original forest and outdoor planet chests are still available.
 
-Turn around at the forest entrance to meet the girl on the trail. Approach her to see her dialogue. Watch for hopping frogs and flying macaws.
+Aimee greets you on the trail. Stay nearby or approach again for more dialogue. Edit aimee-dialogue.js to change her lines. Watch for hopping frogs and flying macaws.
 
 At Orbit Bubble Club, select blue and fire at an alien. Select red and fire at the bubble to release it. In VR, point the same controller at the second gun and press the trigger to switch.
 
@@ -25,5 +25,5 @@ Alien Planet • Orbit Bubble Club is northwest. Seven projects wrap around the 
 To adjust positions, edit layout.js. Each pair is [x, z] in scaled world coordinates. Negative Z is forward at entry. The archery range extends about 22 units in front of its station.
 
 VR performance
-The XR framebuffer scale is 0.76, down from 0.85. This reduces the requested pixel count by about 20%. For more detail, set renderer.xr.setFramebufferScaleFactor(.85) in world.js before starting VR. Desktop canvas resolution is unchanged.
+The XR framebuffer scale is 0.76, down from 0.85. This reduces the requested pixel count by about 20%. For more detail, set renderer.xr.setFramebufferScaleFactor(.85) in world.js before starting VR. Desktop and mobile resolution adjust automatically to screen size and frame time. The scene renders less often behind the portfolio and menus. Terrain sections use the combined view of both eyes in VR.
 All three worlds use indexed terrain and obstacle checks. Keep terrain-index.js and environment.js together with the other updated modules.

@@ -1,21 +1,24 @@
+import {conversation} from './aimee-dialogue.js?v=18'
 import * as T from './vendor/three.module.js'
 import {GLTFLoader} from './vendor/GLTFLoader.js'
 
 // Each character keeps its original size, skin and independent animation clock.
-export function forestWalkers(scene,floor,player){
+export function forestWalkers(scene,floor,player,view=()=>player,signs=()=>[]){
  const loader=new GLTFLoader(),walkers=[]
  function greeting(actor,hair){
  const canvas=document.createElement('canvas');canvas.width=900;canvas.height=334
  const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
  const bubble=new T.Sprite(new T.SpriteMaterial({map,toneMapped:false,opacity:0,transparent:true,depthWrite:false}))
  bubble.visible=false;scene.add(bubble)
- const phrases=hair==='Girl'?['Look for the little frogs!','The green dots show the signs you’ve visited.','I saw a macaw by the trail!']:['Hi! Welcome to the forest!']
-  const arm=actor.getObjectByName('UpperArm_L'),fore=actor.getObjectByName('Forearm_L')
- let ready=true,t=0,cooldown=0,prior=-1,baseArm,baseFore
+ const next=conversation(),direction=new T.Vector3(),toward=new T.Vector3()
+ bubble.name='Aimee_dialogue'
+ const arm=actor.getObjectByName('UpperArm_L'),fore=actor.getObjectByName('Forearm_L')
+ let t=0,cooldown=0,baseArm,baseFore,duration=0,pending=''
  function say(){
- const n=phrases.length
- prior=(prior+1+Math.floor(Math.random()*(prior<0?n:n-1)))%n
- const words=phrases[prior].split(' '),lines=[]
+ pending ||= next(window.portfolioDiscovery,signs(),actor.position)
+ bubble.userData.text=pending
+ duration=Math.max(5,pending.split(' ').length*.34+1.6)
+ const words=pending.trim().split(' '),lines=[]
  ctx.font='700 48px Lato,Arial';let line=''
  for(const word of words){
  const test=line?line+' '+word:word
@@ -31,21 +34,27 @@ export function forestWalkers(scene,floor,player){
   map.needsUpdate=true
  }
  return (dt,brain,visible)=>{
- const d=Math.hypot(actor.position.x-player.position.x,actor.position.z-player.position.z)
+ const eye=view()
+ const d=Math.hypot(actor.position.x-eye.position.x,actor.position.z-eye.position.z)
  cooldown-=dt
- if(d>4.6)ready=true
- if(visible&&ready&&d<3.8&&cooldown<=0&&t<=0){
- ready=false;t=4.6;cooldown=9;say()
+ const facingPlayer=visible&&d<4.3&&eye.getWorldDirection(direction).dot(toward.copy(actor.position).sub(eye.position).setY(0).normalize())>.86
+ if(facingPlayer&&d<3.85&&cooldown<=0&&t<=0){
+   say();t=duration;cooldown=duration+2.4
  }
  if(baseArm){arm.quaternion.copy(baseArm);fore.quaternion.copy(baseFore);baseArm=null}
  if(t<=0){bubble.visible=false;return false}
- if(d>4.6||!visible)t=Math.min(t,.32)
+ if(!facingPlayer){if(t>duration*.45)cooldown=.65;t=Math.min(t,.32)}else if(t<=duration*.45)pending=""
  t=Math.max(0,t-dt)
- const age=4.6-t,alpha=Math.min(1,t/.32,age/.32)
+ const age=duration-t,alpha=Math.min(1,t/.32,age/.32)
  bubble.visible=visible&&t>0;bubble.material.opacity=alpha
- const width=Math.min(1.95,Math.max(1.02,d*.8))
+ const width=Math.min(2.6,Math.max(.48,d*Math.min(.84,eye.aspect*1.08)))
  bubble.scale.set(width,width*334/900,1)
  bubble.position.copy(actor.position);bubble.position.y+=(hair==='Girl'?1.54:1.96)+width*.186
+ if(!eye.isArrayCamera&&eye.aspect<1){
+  const right=toward.setFromMatrixColumn(eye.matrixWorld,0)
+  const offset=right.dot(bubble.position)-right.dot(eye.position)
+  bubble.position.addScaledVector(right,-offset)
+ }
  const facing=Math.atan2(player.position.x-brain.x,player.position.z-brain.z)
  brain.yaw+=Math.atan2(Math.sin(facing-brain.yaw),Math.cos(facing-brain.yaw))*(1-Math.exp(-6*dt))
  brain.moving=false
@@ -60,7 +69,7 @@ export function forestWalkers(scene,floor,player){
  }
  // One lane per character, sampled along the bare trail in the jungle GLB.
  const lanes=[
-  ['Girl','Brown',.77,[[.55,-1.8],[.5,0],[.85,2],[.5,4],[.15,6],[-.45,8.2]],.77],
+  ['Girl','Brown',.77,[[0,-1.8],[.1,0],[.85,2],[.5,4],[.15,6],[-.45,8.2]],.052],
  ]
  const ready=Promise.all(lanes.map(async ([role,hair,speed,points,start])=>{
  const route=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)))
@@ -71,7 +80,7 @@ export function forestWalkers(scene,floor,player){
  const mixer=new T.AnimationMixer(actor),action=mixer.clipAction(clip)
  action.play()
  actor.name='Trail_'+role
- let u=start,dir=start>.5?-1:1,pause=0
+ let u=start,dir=1,pause=0
  const brain={x,z,yaw:dir>0?0:Math.PI,moving:false,update(dt){
   if(pause>0){pause-=dt;this.moving=false;return this}
   const tangent=route.getTangentAt(u).multiplyScalar(dir)
@@ -103,10 +112,10 @@ export function forestWalkers(scene,floor,player){
  for(const {actor,brain,mixer,action,rest,rate,greet} of walkers){
  if(actor.position.distanceToSquared(player.position)>40*40){actor.visible=false;greet(dt,brain,false);continue}
  actor.visible=true;const chatting=greet(dt,brain,visible)
- const state=chatting?brain:brain.update(dt)
+ const state=chatting||!visible?brain:brain.update(dt)
  const h=floor(state.x,state.z)
  actor.position.set(state.x,T.MathUtils.damp(actor.position.y,h,15,dt),state.z);actor.rotation.y=state.yaw
- if(chatting)continue
+ if(chatting||!visible)continue
  if(state.moving)mixer.update(dt*rate)
  else{
  const duration=action.getClip().duration

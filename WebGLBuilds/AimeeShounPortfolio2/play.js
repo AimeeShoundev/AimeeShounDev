@@ -1,8 +1,8 @@
-import {layouts} from './layout.js?v=17';
+import {layouts} from './layout.js?v=18';
 import * as T from './vendor/three.module.js'
-import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=17'
-import {range,bubbles,finds} from './activities.js?v=17'
-import {equipment} from './equipment.js?v=17'
+import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=18'
+import {range,bubbles,finds} from './activities.js?v=18'
+import {equipment} from './equipment.js?v=18'
 const enabled={range:true,bubbles:true,finds:true}
 export function createPlay({renderer,camera,world,blocked,protectedHit,turn,restoreView,redTarget}){
  const worlds={},canvas=renderer.domElement,ray=new T.Raycaster(),hands=new Map(),cursor=new T.Vector2()

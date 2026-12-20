@@ -27,6 +27,12 @@ export function createCrystals(scene,floor,clear,rocks){
    scene.add(root);clusters.push(root);
  }
  for(const root of clusters)root.name='Prism_cluster';
+ // One draw per crystal cluster, with a shared faceted prism shape.
+ for(const root of clusters){
+   const batch=new T.InstancedMesh(prism,ice,root.children.length);
+   root.children.forEach((part,i)=>{part.updateMatrix();batch.setMatrixAt(i,part.matrix)});
+   batch.computeBoundingSphere();root.clear();root.add(batch);
+ }
  const roots=new Set(clusters),shards=new Map(),sparks=[];
  const gem=new T.OctahedronGeometry(.155),tiny=new T.OctahedronGeometry(.035);
  let time=0;
