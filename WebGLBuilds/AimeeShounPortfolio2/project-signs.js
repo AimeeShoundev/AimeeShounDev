@@ -1,3 +1,4 @@
+import {compass} from './compass.js'
 import * as THREE from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
@@ -157,12 +158,13 @@ export async function createProjectSigns({scene,camera,host,panel,groundAt,obsta
  const horizontal=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
  await Promise.race([ensureFonts(),new Promise(resolve=>setTimeout(resolve,220))]);
  await Promise.all(definitions.map(async(def,i)=>{const [x,z]=placement.signs[i],p={x,z,y:groundAt(x,z)};const [file,label,title,category,boardY,boardW,boardH,letterPlacement]=def;try{const group=new THREE.Group();group.name='ProjectSign_'+label;
- // Dedicated exhibit board: consistent proportions, upright and facing the approach.
- const wood=new THREE.MeshStandardMaterial({color:0x69442c,roughness:.87});
- const post=new THREE.Mesh(new THREE.BoxGeometry(.14,1.7,.16),wood);post.position.y=.85;group.add(post);
- const board=new THREE.Mesh(new THREE.BoxGeometry(1.78,.88,.15),wood);board.position.y=1.55;group.add(board);
- group.position.set(p.x,p.y,p.z);group.rotation.y=Math.atan2(p.x-start.x,p.z-start.z);scene.add(group);
- const lettering=makeLettering(label,category,boardW,boardH,{x:0,y:1.55,z:-.081,ry:Math.PI});group.add(lettering);
+ const wood=new THREE.MeshStandardMaterial({color:0xa45829,roughness:.81});
+ for(const x of [-.62,.62]){
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.25,1.18,.22),wood);post.position.set(x,.49,0);group.add(post)
+  const cap=new THREE.Mesh(new THREE.BoxGeometry(.32,.15,.29),wood);cap.position.set(x,.83,0);group.add(cap)
+ }
+ group.position.set(p.x,p.y,p.z);group.rotation.y=Math.atan2(start.x-p.x,start.z-p.z);scene.add(group);
+ const lettering=compass(label,2.32);lettering.position.set(0,1.68,.16);group.add(lettering);
  group.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(group);const height=box.max.y-p.y;const hit=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.75,box.max.x-box.min.x+.25),height+.3,Math.max(.65,box.max.z-box.min.z+.25)),new THREE.MeshBasicMaterial({visible:false}));hit.position.copy(box.getCenter(new THREE.Vector3()));scene.add(hit);signs.push({group,hit,label,title,p,lettering});window.portfolioDiscovery.register(title,lettering);
  }catch(e){console.error('Project sign failed',file,e);}}));
  function showQR(s){

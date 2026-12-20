@@ -1,4 +1,4 @@
-import {jungle} from './trails.js'
+import {jungle,fitGrotto} from './trails.js?v=25'
 import {layouts} from './layout.js?v=23';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
@@ -60,7 +60,15 @@ export async function environment(scene,id){
   }
   p.needsUpdate=true;geo.computeBoundingBox();geo.computeBoundingSphere();
  }
- const groundAt=verticalIndex(ground),obstacleAt=verticalIndex(solid);
+ const groundAt=verticalIndex(ground)
+ let caveMesh
+ if(id==='forest'){
+  caveMesh=(await new GLTFLoader().loadAsync('./assets/world/Amethyst.glb')).scene.children[0]
+  scene.add(caveMesh)
+  fitGrotto(caveMesh,(x,z)=>groundAt(x,z,15,40)??0)
+  solid.push(caveMesh)
+ }
+ const obstacleAt=verticalIndex(solid);
  const circleMeshes=[];if(id==='planet')root.traverse(o=>{if(o.isMesh&&/Meeting_circle/i.test(o.name))circleMeshes.push(o)});
  const circle= circleMeshes.length?verticalIndex(circleMeshes):null;
  // The planet caves have their own sloped floors over the landscape.
@@ -77,7 +85,7 @@ export async function environment(scene,id){
   return Math.max(base,cave(x,z,top,3.5)??base);
  }
  function clear(x,z,r=.45){
-  if(id==='forest'&&Math.abs(x-24)<4.05+r&&z>14.7-r&&z<23.25+r&&(Math.abs(x-24)>1.6-r||z<17.45+r))return false;
+  const [px,pz]=layouts[id].portals[1];if(Math.hypot(x-px-2.15,z-pz+2.5)<.83+r)return false;
   const y=floor(x,z);
   if(y===null||obstacleAt(x,z,y+2.1,1.95)!==null)return false;
   for(let i=0;i<4;i++){
@@ -109,8 +117,8 @@ export async function environment(scene,id){
   const [x,z]=pt;reserved.push({x,z,r:layout.finds.includes(pt)?1:3.2});
  }
  if(id==='forest'){
-  const caveMesh=jungle(scene,floor)
-  illuminate(caveMesh,[ [23,1,21,2.2],[25,1.4,19,2.2],[24,1,17.6,2.1] ].map(([x,y,z,r])=>[x,y+floor(24,z),z,r]))
+  jungle(scene,floor)
+  illuminate(caveMesh,[ [23.4,1,19,2.7],[24.6,1.4,16.7,2.7],[24,1,14,2.6] ].map(([x,y,z,r])=>[x,y+floor(24,z),z,r]))
   reserved.push({x:24,z:19,r:5})
  }else root.traverse(o=>{
   if(!o.isMesh)return

@@ -1,7 +1,8 @@
+import {tower} from './beacon.js'
 import {jungleWildlife} from './wildlife.js?v=18';
 import {guide} from './guide.js?v=23';
 import {layouts} from './layout.js?v=23';
-import {environment} from './environment.js?v=23';
+import {environment} from './environment.js?v=25';
 let forestEnv,wildlife;
 import {passage,curtain} from './portal-travel.js?v=18'
 import {batch} from './batches.js'
@@ -19,7 +20,7 @@ import {createTreasureSystem} from './treasure.js?v=23';
 import * as THREE from './vendor/three.module.js';
 
 
-import {createProjectSigns} from './project-signs.js?v=18';
+import {createProjectSigns} from './project-signs.js?v=24';
 
 function createGardenInteractions({renderer,scene,camera,host,panel,animals,terrain,obstacles,groundAt,root}) {
  let time=0,still=0,nextVisit=7+Math.random()*5,visitor=null;
@@ -231,7 +232,7 @@ switcher.addEventListener("click",async e=>{const b=e.target.closest("[data-worl
  try{
  const clock=renderer.xr.getSession()||window;
  const init=async()=>{
- const module=next==='ocean'&&!ocean?import('./ocean.js?v=23'):next==='planet'&&!planet?import('./planet.js?v=23'):null;
+ const module=next==='ocean'&&!ocean?import('./ocean.js?v=25'):next==='planet'&&!planet?import('./planet.js?v=25'):null;
  await new Promise(r=>clock.requestAnimationFrame(()=>clock.requestAnimationFrame(r)));
  return module
  };
@@ -442,7 +443,7 @@ async function loadEditedWorld(){
  stage(100,'Ready');
  // Fetch only the two tiny portal modules when idle. Constructors and assets wait for travel.
  if(!navigator.connection?.saveData&&window.requestIdleCallback)requestIdleCallback(()=>{
- for(const url of ['./ocean.js?v=23','./planet.js?v=23']){
+ for(const url of ['./ocean.js?v=25','./planet.js?v=25']){
  const link=document.createElement('link');link.rel='modulepreload';link.href=url;link.fetchPriority='low';document.head.append(link)
  }
  });
@@ -490,8 +491,8 @@ function buildGateways(){
   const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;const disk=new THREE.Mesh(new THREE.PlaneGeometry(2.3,3.4),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false}));disk.position.y=1.6;g.add(disk);
   const label=document.createElement('canvas');label.width=768;label.height=192;const c=label.getContext('2d');c.fillStyle='#101d30';c.beginPath();c.roundRect(7,7,754,178,40);c.fill();c.strokeStyle='#'+color.toString(16).padStart(6,'0');c.lineWidth=12;c.stroke();c.textAlign='center';c.fillStyle='white';c.font='bold 52px Arial';c.fillText(portalNames[target],384,80);c.font='30px Arial';c.fillText('Aim and select • or click',384,140);const lt=new THREE.CanvasTexture(label);lt.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:lt,transparent:true,depthWrite:false}));sign.scale.set(3.5,.875,1);sign.position.y=3.55;g.add(sign);g.userData.ring=ring;g.userData.disk=disk;sc.add(g);list.push(g);
  }
- const beacon=new THREE.Group();beacon.name="Portal navigation beacon";beacon.position.copy(list[1].position);beacon.position.z-=2.5;
- for(const [radius,opacity] of [[.16,.95],[.42,.22],[.8,.07]]){const beam=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,110,12,1,true),new THREE.MeshBasicMaterial({color:0xd2aaff,transparent:true,opacity,depthWrite:false,fog:false,side:THREE.FrontSide,blending:THREE.NormalBlending}));beam.position.y=60.25;beam.renderOrder=-5;beacon.add(beam);}sc.add(beacon);
+ const beacon=new THREE.Group();beacon.name="Portal navigation beacon";beacon.position.copy(list[1].position);beacon.position.z-=2.5;beacon.position.x+=2.15;beacon.position.y=floor(beacon.position.x,beacon.position.z);tower(beacon);
+ for(const [radius,opacity] of [[.105,.97],[.22,.24],[.38,.08]]){const beam=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,110,12,1,true),new THREE.MeshBasicMaterial({color:0xd2aaff,transparent:true,opacity,depthWrite:false,fog:false,side:THREE.FrontSide,blending:THREE.NormalBlending}));beam.position.y=58.78;beam.renderOrder=-5;beacon.add(beam);}sc.add(beacon);
  gateways.set(id,list);
 
 }
