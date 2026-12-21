@@ -122,10 +122,10 @@ export function worldGuide(world,player,view,id){
  for(const {actor,brain,mixer,action,rest,rate,greet} of walkers){
  if(actor.position.distanceToSquared(player.position)>40*40){actor.visible=false;greet(dt,brain,false);continue}
  actor.visible=true;const chatting=greet(dt,brain,visible)
- const state=chatting||!visible?brain:brain.update(dt)
+ const state=chatting?brain:brain.update(dt)
  const h=floor(state.x,state.z)
  actor.position.set(state.x,T.MathUtils.damp(actor.position.y,h,15,dt),state.z);actor.rotation.y=state.yaw
- if(chatting||!visible)continue
+ if(chatting)continue
  if(state.moving)mixer.update(dt*rate)
  else{
  const duration=action.getClip().duration

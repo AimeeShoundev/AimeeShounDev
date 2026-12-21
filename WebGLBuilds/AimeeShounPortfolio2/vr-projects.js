@@ -76,13 +76,13 @@ export function createVRProjects({launchMedicalLab,launchClubhouse}={}){
  video.addEventListener('resize',fitVideo);
  video.addEventListener('loadeddata',()=>{if(currentVideo===video){fitVideo();update();}});
  group.add(screen);
- video.addEventListener('playing',()=>{if(video===currentVideo){started=true;update();draw();}});
+ video.addEventListener('playing',()=>{if(video===currentVideo){started=true;videoTexture.needsUpdate=true;update();draw();}});
  for(const event of ['ended','error'])video.addEventListener(event,()=>{
    if(video===currentVideo){started=false;screen.visible=false;draw();}
  });
  video.src=project.videoFile;video.load();}draw();}
  function select(ray){if(!group)return false;const hit=ray.intersectObject(group.children[0],false)[0];if(hit?.uv){const x=hit.uv.x*1600,y=(1-hit.uv.y)*1000;const b=buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);if(b){clickSound();pressed=b.label;hover=b.label;draw();clearTimeout(pressTimer);pressTimer=setTimeout(()=>{pressed='';if(group)draw();},150);b.fn();}}return true;}
  function point(ray,update=true){if(!group)return;const hit=ray.intersectObject(group.children[0],false)[0];const b=hit?.uv&&buttons.find(b=>hit.uv.x*1600>=b.x&&hit.uv.x*1600<=b.x+b.w&&(1-hit.uv.y)*1000>=b.y&&(1-hit.uv.y)*1000<=b.y+b.h);const next=b?.label||"";if(update&&next!==hover){hover=next;draw();}return {hit,button:next};}
- function update(){if(started&&video&&videoTexture&&video.readyState>=2&&!video.ended){videoTexture.needsUpdate=true;if(videoScreen)videoScreen.visible=true;}}
+ function update(){if(started&&video&&videoTexture&&video.readyState>=2&&!video.ended){if(videoScreen)videoScreen.visible=true;}}
  return {open,close,select,point,update,get active(){return !!group;}};
 }
