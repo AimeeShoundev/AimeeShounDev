@@ -18,7 +18,7 @@ export function forestWalkers(scene,floor,player,view=()=>player,signs=()=>[]){
  const pending=next(window.portfolioDiscovery,signs(),actor.position)
  if(!pending){cooldown=3;return}
  bubble.userData.text=pending
- duration=Math.max(5,pending.split(' ').length*.34+1.6)
+ duration=Math.max(10,pending.split(' ').length*.55+3)
  const words=pending.trim().split(' '),lines=[]
  ctx.font='700 48px Lato,Arial';let line=''
  for(const word of words){
@@ -45,7 +45,7 @@ export function forestWalkers(scene,floor,player,view=()=>player,signs=()=>[]){
  }
  if(baseArm){arm.quaternion.copy(baseArm);fore.quaternion.copy(baseFore);baseArm=null}
  if(t<=0){bubble.visible=false;return false}
- if(!facingPlayer){if(t>duration*.45)cooldown=.65;t=Math.min(t,.32)}
+ if(!visible||d>8){t=Math.min(t,.32)}
  t=Math.max(0,t-dt)
  const age=duration-t,alpha=Math.min(1,t/.32,age/.32)
  bubble.visible=visible&&t>0;bubble.material.opacity=alpha

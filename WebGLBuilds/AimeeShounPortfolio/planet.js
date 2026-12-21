@@ -1,6 +1,7 @@
-import {environment} from './environment.js?v=18';
+import {compass} from './compass.js?v=26'
+import {environment} from './environment.js?v=26';
 import {batch} from './batches.js'
-import {createCrystals} from './crystals.js?v=18';
+import {createCrystals} from './crystals.js?v=26';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
@@ -134,7 +135,7 @@ export async function createPlanet(){
    for(let tries=0;tries<20;tries++){
      const tx=alien.g.position.x+range(-8,8), tz=alien.g.position.z+range(-8,8);
      if(alien.home&&Math.hypot(tx-alien.home[0],tz-alien.home[1])>5)continue;
-     if(Math.abs(tx)>58||Math.abs(tz)>58) continue;
+     if(!env.clear(tx,tz)||Math.abs(tx)>58||Math.abs(tz)>58) continue;
      if(obstacles.some(o=>Math.hypot(tx-o.x,tz-o.z)<o.r+1.4)) continue;
      alien.target.set(tx,floor(tx,tz),tz); alien.timer=range(2.5,6.5); return;
    }
@@ -203,8 +204,8 @@ export async function createPlanet(){
  const rocks=animatedCrystals.map(c=>c.node);
  const titles=["AR Solar System", "Multiplayer Basketball AR", "Tiny Troops AR", "Rewind AR Tape Shelf", "Unreal Engine VR Interaction & Physics", "Unwelcome Visitors", "Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator"];
  const markers=[];
- markerSpots.forEach(([x,z],i)=>{const title=titles[i],g=new T.Group();g.position.set(x,floor(x,z),z);g.rotation.y=Math.atan2(env.spawn.x-x,env.spawn.z-z);scene.add(g);const base=new T.Mesh(new T.DodecahedronGeometry(1.2),rockPalette[i%4]);base.scale.set(1.2,.65,.85);base.position.y=.65;g.add(base);const crystalAnchor=new T.Group();crystalAnchor.position.y=1.45;g.add(crystalAnchor);if(crystalAssets.length) populateCrystalAnchor(crystalAnchor,2.15,1.5); else pendingCrystalPlacements.push({anchor:crystalAnchor,height:2.15,scaleY:1.5});
- const c=document.createElement('canvas');c.width=768;c.height=384;const ctx=c.getContext('2d');ctx.fillStyle='#172333';ctx.beginPath();ctx.roundRect(0,0,768,384,46);ctx.fill();ctx.strokeStyle='#e5c579';ctx.lineWidth=12;ctx.beginPath();ctx.roundRect(12,12,744,360,34);ctx.stroke();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#e5c579';ctx.font='700 28px Lato, Arial';ctx.fillText(videoLabels[title]?'VIDEO DEMO':'PROJECT EXHIBIT',384,62);const label=videoLabels[title]||title;const words=label.split(' ');let lines=[label];if(label.length>15){let split=Math.ceil(words.length/2);lines=[words.slice(0,split).join(' '),words.slice(split).join(' ')];}let size=78;do{ctx.font=`700 ${size}px Lato, Arial`;if(lines.every(l=>ctx.measureText(l).width<690))break;size-=2;}while(size>26);ctx.fillStyle='#fff3da';lines.forEach((l,k)=>ctx.fillText(l,384,192+(k-(lines.length-1)/2)*size*1.1));ctx.font='700 26px Lato, Arial';ctx.fillText('CLICK TO EXPLORE',384,326);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const plaque=new T.Mesh(new T.PlaneGeometry(1.8,.9),new T.MeshBasicMaterial({map:tex,alphaTest:.45,side:T.DoubleSide}));plaque.position.set(0,.85,1.05);g.add(plaque);const hit=new T.Mesh(new T.BoxGeometry(3,3.7,2.9),new T.MeshBasicMaterial({visible:false}));hit.position.y=1.55;g.add(hit);const record=window.portfolioProjectRecords?.find(r=>r.title===title);markers.push({title,label:videoLabels[title]||title,url:record?.url,g,hit,crystal:crystalAnchor});window.portfolioDiscovery.register(title,plaque);animatedCrystals.push({node:crystalAnchor, baseY:crystalAnchor.position.y, spinSpeed:range(0.28,0.58), bobPhase:range(0,Math.PI*2)});obstacles.push({x,z,r:1.3});});
+ markerSpots.forEach(([x,z],i)=>{const title=titles[i],g=new T.Group();g.position.set(x,floor(x,z),z);g.rotation.y=Math.atan2(env.spawn.x-x,env.spawn.z-z);scene.add(g);const base=new T.Mesh(new T.DodecahedronGeometry(1.2),rockPalette[i%4]);const lift=i===4?1.24:0;base.scale.set(1.2,.65+lift*.5,.85);base.position.y=.65+lift*.5;g.add(base);const crystalAnchor=new T.Group();crystalAnchor.position.y=1.45+lift;g.add(crystalAnchor);if(crystalAssets.length) populateCrystalAnchor(crystalAnchor,2.15,1.5); else pendingCrystalPlacements.push({anchor:crystalAnchor,height:2.15,scaleY:1.5});
+ const plaque=compass(videoLabels[title]||title,2.16,2.24);plaque.position.set(0,.96+lift,1.12);g.add(plaque);const hit=new T.Mesh(new T.BoxGeometry(3,3.7+lift,2.9),new T.MeshBasicMaterial({visible:false}));hit.position.y=1.55+lift*.5;g.add(hit);const record=window.portfolioProjectRecords?.find(r=>r.title===title);markers.push({title,label:videoLabels[title]||title,url:record?.url,g,hit,crystal:crystalAnchor});window.portfolioDiscovery.register(title,plaque);animatedCrystals.push({node:crystalAnchor, baseY:crystalAnchor.position.y, spinSpeed:range(0.28,0.58), bobPhase:range(0,Math.PI*2)});obstacles.push({x,z,r:1.3});});
  const ray=new T.Raycaster(),pointer=new T.Vector2();
  function pick(e,camera,canvas){const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);camera.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);return markers.map(m=>({m,p:ray.ray.intersectBox(new T.Box3().setFromObject(m.hit),new T.Vector3())})).filter(v=>v.p).sort((a,b)=>a.p.distanceTo(ray.ray.origin)-b.p.distanceTo(ray.ray.origin))[0]?.m||null;}
  function nearby(camera){return markers.filter(m=>Math.hypot(camera.position.x-m.g.position.x,camera.position.z-m.g.position.z)<5).sort((a,b)=>a.g.position.distanceTo(camera.position)-b.g.position.distanceTo(camera.position))[0]||null;}
@@ -231,21 +232,34 @@ export async function createPlanet(){
    }
    for(const alien of aliens){if(alien.float)continue;
      if(alien.anger>0){scowl(alien,dt);continue}
-     alien.timer-=dt; if(alien.timer<=0 || alien.g.position.distanceTo(alien.target)<.5) chooseTarget(alien);
+     alien.timer-=dt; if(alien.timer<=0 || (alien.timer>2.5&&alien.g.position.distanceTo(alien.target)<.5)) chooseTarget(alien);
      const pos=alien.g.position; const oldX=pos.x,oldZ=pos.z; const desired=new T.Vector3(alien.target.x-pos.x,0,alien.target.z-pos.z); const dist=desired.length();
-     if(dist>.001){ desired.normalize();
+     if(dist>.15){ desired.normalize();
        const away=new T.Vector3(pos.x-camera.position.x,0,pos.z-camera.position.z); if(away.length()<3.5) desired.addScaledVector(away.normalize(),1.2);
        for(const o of obstacles){ const d=Math.hypot(pos.x-o.x,pos.z-o.z); if(d<o.r+1.1){ desired.add(new T.Vector3(pos.x-o.x,0,pos.z-o.z).normalize().multiplyScalar(1.3)); } }
-       desired.normalize(); alien.dir = Math.atan2(desired.x, desired.z); const step=Math.min(dist, alien.speed*dt);
+       for(const b of aliens){
+         if(b===alien||b.float)continue
+         const dx=pos.x-b.g.position.x,dz=pos.z-b.g.position.z,r=Math.hypot(dx,dz)
+         if(r>.001&&r<1.65){desired.x+=dx*(1.65-r)/r;desired.z+=dz*(1.65-r)/r}
+       }
+       const turn=Math.atan2(desired.x,desired.z)-alien.g.rotation.y
+       const diff=Math.atan2(Math.sin(turn),Math.cos(turn))
+       alien.dir=alien.g.rotation.y+T.MathUtils.clamp(diff,-dt*3.5,dt*3.5)
+       const step=Math.min(dist,alien.speed*dt)*Math.max(0,Math.cos(diff));
        const nx=pos.x+Math.sin(alien.dir)*step, nz=pos.z+Math.cos(alien.dir)*step;
-       if(Math.abs(nx)<60&&Math.abs(nz)<60&&env.clear(nx,nz)&&!obstacles.some(o=>Math.hypot(nx-o.x,nz-o.z)<o.r+.5)){ pos.x=nx; pos.z=nz; pos.y += (floor(nx,nz)-pos.y)*Math.min(1,dt*8); }
+       if(Math.abs(floor(nx,nz)-pos.y)<.45&&Math.abs(nx)<60&&Math.abs(nz)<60&&env.clear(nx,nz)&&!obstacles.some(o=>Math.hypot(nx-o.x,nz-o.z)<o.r+.5)){ pos.x=nx; pos.z=nz; pos.y += (floor(nx,nz)-pos.y)*Math.min(1,dt*8); }
      }
-     alien.g.rotation.y = alien.dir;
-     const walking=Math.hypot(pos.x-oldX,pos.z-oldZ)>.0001;
-     if(alien.action) alien.action.paused = !walking;
+     if(dist>.15)alien.g.rotation.y=alien.dir
+     const speed=Math.hypot(pos.x-oldX,pos.z-oldZ)/Math.max(.001,dt)
+     alien.stuck=speed<.05?(alien.stuck||0)+dt:0
+     if(alien.stuck>1.2){alien.timer=0;alien.stuck=0}
+     if(alien.action){
+       alien.action.paused=false
+       alien.action.timeScale=T.MathUtils.damp(alien.action.timeScale,speed*1.55,10,dt)
+     }
      if(alien.model){
-       alien.model.position.y = walking ? Math.abs(Math.sin(time*6 + alien.phase))*.03 : 0;
-       alien.model.rotation.z = walking ? Math.sin(time*6 + alien.phase)*.02 : 0;
+       alien.model.position.y=T.MathUtils.damp(alien.model.position.y,0,12,dt)
+       alien.model.rotation.z=T.MathUtils.damp(alien.model.rotation.z,0,12,dt)
      }
    }
  }
@@ -256,7 +270,7 @@ export async function createPlanet(){
    for(let n=0;n<8&&!canMove(...pt);n++)pt=env.spot(...site,1.35);
    rocks.push(pt);
  }
- const crystals=createCrystals(scene,floor,canMove,rocks);
+ const crystals=createCrystals(scene,floor,canMove,rocks,markers.map(m=>m.crystal));
  const probe=new T.Raycaster();
  function redTarget(ray){
    let best=crystals.strike(ray);

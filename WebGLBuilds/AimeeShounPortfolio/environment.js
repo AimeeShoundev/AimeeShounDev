@@ -1,4 +1,5 @@
-import {layouts} from './layout.js?v=18';
+import {jungle,fitGrotto} from './trails.js?v=25'
+import {layouts} from './layout.js?v=26';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {verticalIndex} from './terrain-index.js?v=18';
@@ -59,12 +60,23 @@ export async function environment(scene,id){
   }
   p.needsUpdate=true;geo.computeBoundingBox();geo.computeBoundingSphere();
  }
- const groundAt=verticalIndex(ground),obstacleAt=verticalIndex(solid);
+ const groundAt=verticalIndex(ground)
+ let caveMesh
+ if(id==='forest'){
+  caveMesh=(await new GLTFLoader().loadAsync('./assets/world/Amethyst.glb')).scene.children[0]
+  scene.add(caveMesh)
+  fitGrotto(caveMesh,(x,z)=>groundAt(x,z,15,40)??0)
+  solid.push(caveMesh)
+ }
+ const obstacleAt=verticalIndex(solid);
+ const circleMeshes=[];if(id==='planet')root.traverse(o=>{if(o.isMesh&&/Meeting_circle/i.test(o.name))circleMeshes.push(o)});
+ const circle= circleMeshes.length?verticalIndex(circleMeshes):null;
  // The planet caves have their own sloped floors over the landscape.
  // Sample below the roof, leaving the walls and overhead rock in the obstacle index.
  const cave=id==='planet'?verticalIndex(solid.filter(o=>/grotto|cathedral|tidal_passage/i.test(o.name)&&!/crystal/i.test(o.name))):null;
  function floor(x,z){
   const base=groundAt(x,z,bounds.max.y+10,bounds.max.y-bounds.min.y+20);
+  if(base!==null&&circle){const h=circle(x,z,2,9);if(h!==null&&h>base)return h;}
   if(!cave||base===null)return base;
   let top;
   if(Math.abs(x)<3.65&&z>=2&&z<=27.8)top=Math.max(-2.8,Math.min(0,(4-z)*.24))+.56;
@@ -73,12 +85,13 @@ export async function environment(scene,id){
   return Math.max(base,cave(x,z,top,3.5)??base);
  }
  function clear(x,z,r=.45){
+  const [px,pz]=layouts[id].portals[1];if(Math.hypot(x-px-2.15,z-pz+2.5)<.83+r)return false;
   const y=floor(x,z);
   if(y===null||obstacleAt(x,z,y+2.1,1.95)!==null)return false;
   for(let i=0;i<4;i++){
    const u=x+(i===0?r:i===1?-r:0), v=z+(i===2?r:i===3?-r:0);
    const h=floor(u,v);
-   if(h===null||Math.abs(h-y)>.85||obstacleAt(u,v,y+2.1,1.95)!==null)return false;
+   if(h===null||Math.abs(h-y)>(circle&&x>8&&x<28&&z>-26&&z<-6?2.5:.85)||obstacleAt(u,v,y+2.1,1.95)!==null)return false;
   }
   return true;
  }
@@ -103,6 +116,21 @@ export async function environment(scene,id){
  for(const pt of [layout.spawn,layout.board,...layout.portals,...layout.signs,layout.chest,...(layout.extraChests||[]),...Object.values(layout.stations),...layout.finds]){
   const [x,z]=pt;reserved.push({x,z,r:layout.finds.includes(pt)?1:3.2});
  }
+ if(id==='forest'){
+  jungle(scene,floor)
+  illuminate(caveMesh,[ [23.4,1,19,2.7],[24.6,1.4,16.7,2.7],[24,1,14,2.6] ].map(([x,y,z,r])=>[x,y+floor(24,z),z,r]))
+  reserved.push({x:24,z:19,r:5})
+ }else root.traverse(o=>{
+  if(!o.isMesh)return
+  const n=o.name
+  if(/Blue_arch_passage/.test(n))illuminate(o,[[-1,1,25,4],[1,1,30,4],[-1,1,35,4]])
+  if(/The_hollow|Cave_sponges/.test(n))illuminate(o,[[23,1,34,4],[26,1,36,4],[28,1,39,4]])
+  if(/Amethyst_Grotto|Grotto_crystals/.test(n))illuminate(o,[[-1,-.5,10,3.8],[1,-1.6,17,3.7],[-1,-1.6,22,3.6]])
+  if(/Riven_Cathedral|Cathedral_crystals|Tidal_Passage|Tidal_crystals/.test(n)){
+   const s=/Riven|Cathedral/.test(n)?1:-1
+   illuminate(o,[28,34,40].map((x,i)=>[s*x,-1.8,(s>0?-13:11)+i-1,4]))
+  }
+ });
  sections(scene,root)
  return {blocked:obstacleAt.blocked,root,gltf,ground,solid,bounds,floor,clear,spot,spawn,hub,layout};
 }
@@ -164,4 +192,27 @@ function sections(scene,root){
      tile.visible=!!last
    }
  }
+}
+
+// Local pools on the inner faces only. No scene-wide lights.
+function illuminate(o,lights){
+ const g=o.geometry,p=g.attributes.position,normal=g.attributes.normal
+ const v=new T.Vector3(),n=new T.Vector3(),to=new T.Vector3(),matrix=new T.Matrix3().getNormalMatrix(o.matrixWorld)
+ const colors=[0x368aff,0xff49b5,0xa34aff].map(c=>new T.Color(c))
+ const old=g.attributes.color,c=new T.Color(),out=new Float32Array(p.count*3)
+ for(let i=0;i<p.count;i++){
+  v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld)
+  if(normal)n.fromBufferAttribute(normal,i).applyNormalMatrix(matrix)
+  if(old)c.fromBufferAttribute(old,i);else c.setRGB(1,1,1)
+  for(let j=0;j<lights.length;j++){
+   const [x,y,z,r]=lights[j],d=to.set(x,y,z).sub(v).length()
+   if(d>=r||v.y>y+2.65)continue
+   const f=(1-d*d/(r*r))**2*(normal?Math.max(0,n.dot(to.normalize())):1)
+   c.lerp(colors[j],.7*f)
+   c.r+=colors[j].r*f;c.g+=colors[j].g*f;c.b+=colors[j].b*f
+  }
+  c.toArray(out,i*3)
+ }
+ g.setAttribute('color',new T.BufferAttribute(out,3))
+ o.material=o.material.clone();o.material.vertexColors=true
 }

@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js'
-import {V,pos} from './play-kit.js?v=18'
+import {V,pos} from './play-kit.js?v=26'
 export function equipment(renderer,camera,turn,restoreView=()=>{}){
  const canvas=renderer.domElement
  let item=null,touch=false,drag=null,swallow=false,last=null

@@ -1,32 +1,32 @@
+import {jewel,rainbowColors} from './jewels.js'
 import * as T from './vendor/three.module.js'
-import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=18'
+import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=26'
 const {sin,cos,random}=Math
 const rainbow=[...colors.slice(0,6)]
 export async function finds(w,origin){
  const names={forest:'mushroom acorn flower orb leaf amber',ocean:'pearl shell star glass coin ice',planet:'crystal meteor power relic chip ufo'}[w.id].split(' ')
- await preload(names)
+
  const hues={forest:[0xff5486,0xffb836,0xff79b4,0x50ffc8,0xffcb44,0xffa622],ocean:[0xfff4dc,0xff9abc,0xff783e,0x5dfac6,0xffcd36,0x45dfff],planet:[0xffffff,0xff7738,0xb580ff,0xffce49,0x53deff,0x50f5d8]}
  names.forEach((name,i)=>{
  const p=w.anchor(w.layout.finds[i],.65)
- const o=model(w.scene,name,p.x,p.y+1,p.z);o.name=name
+ const o=add(w.scene,jewel(i,.45),p.x,p.y+1,p.z);o.name=name
  const tint=new T.Color(hues[w.id][i])
- if(name==='crystal'){
- tint.setHSL(random(),.95,.63);o.material=o.material.clone();o.material.vertexColors=false;o.material.color.copy(tint)
- }
+ const initial=o.scale.clone()
+ tint.setHex(0xc299ff)
  const glow=ball(w.scene,.225,tint);Object.assign(glow.material,{transparent:true,opacity:.14,depthWrite:false,blending:T.AdditiveBlending})
   let age=i,fade=0
  
  const collect=()=>{
  if(fade)return false
- o.userData.busy=true;fade=.001;w.spark(o.position,0xffffff,V(),.24,.17,0);w.sound(o.position);w.burst(o.position,tint);glow.visible=false
+ o.userData.busy=true;fade=.001;w.spark(o.position,0xffffff,V(),.24,.17,0);w.sound(o.position);w.burst(o.position,rainbowColors);glow.visible=false
  }
  w.on(o,collect,3.8,.23)
  w.tick(dt=>{
  if(!o.visible)return
  age+=dt;o.rotation.y+=dt*1.22;o.position.y=p.y+1+.105*sin(age*2)
  glow.position.copy(o.position);glow.material.opacity=.14+.05*sin(age*3)
- if(fade){fade+=dt;o.scale.setScalar(Math.max(0,1-fade*4));if(fade>.25)o.visible=false}
- else if(random()<dt*2)w.spark(o.position,tint,V(random()-.5,.38,random()-.5),.034,.6,0)
+ if(fade){fade+=dt;o.scale.copy(initial).multiplyScalar(Math.max(0,1-fade*4));if(fade>.25)o.visible=false}
+ else if(random()<dt*2)w.spark(o.position,rainbowColors[Math.floor(random()*rainbowColors.length)],V(random()-.5,.38,random()-.5),.034,.6,0)
  })
  })
 }

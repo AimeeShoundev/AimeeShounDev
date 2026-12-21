@@ -17,20 +17,7 @@ const sphere=new T.SphereGeometry(1,12,9)
 export function ball(parent,r,color,...xyz){
  const o=add(parent,new T.Mesh(sphere,new T.MeshBasicMaterial({color})),...xyz);o.scale.setScalar(r);return o
 }
-export function board(parent,x,y,z,width,height){
- const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*height/width)
- const ctx=c.getContext('2d'),map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
- const o=add(parent,new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map,alphaTest:.35})),x,y,z)
- o.write=(title,...lines)=>{
- ctx.clearRect(0,0,c.width,c.height);ctx.fillStyle='#12263c';ctx.strokeStyle='#ffb34f';ctx.lineWidth=12
- ctx.beginPath();ctx.roundRect(8,8,1008,c.height-16,42);ctx.fill();ctx.stroke()
- ctx.textAlign='center';ctx.textBaseline='middle'
- const h=(c.height-44)/(lines.length+1.25)
- ;[title,...lines].forEach((s,i)=>{ctx.fillStyle=i?'#e0faff':'#ffbc5b';ctx.font='800 '+Math.floor(h*(i?.76:.98))+'px Lato,Arial';ctx.fillText(s,512,22+(i+(i?.75:.61))*h,945)})
- map.needsUpdate=true;return o
- }
- return o
-}
+export {board} from './panels.js'
 export function pool(n,make){const items=Array.from({length:n},()=>{const o=make();o.visible=false;return o})
  return {items,take(){const o=items.find(m=>!m.visible);if(o)o.visible=true;return o}}}
 export function effects(scene,eye,id){

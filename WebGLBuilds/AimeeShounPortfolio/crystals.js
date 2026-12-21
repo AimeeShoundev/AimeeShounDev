@@ -1,6 +1,7 @@
+import {jewel,rainbowColors} from './jewels.js'
 import * as T from './vendor/three.module.js';
-export function createCrystals(scene,floor,clear,rocks){
- const colors=[0x83fbff,0xfe63ce,0xab79ff,0x62ffbc,0xffcc5d];
+export function createCrystals(scene,floor,clear,rocks,extra=[]){
+ const colors=rainbowColors;
  const mats=colors.map(color=>new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.58,flatShading:true,roughness:.18}));
  const starter=new T.Group();
  starter.position.set(-1.65,floor(-1.65,-4)+.06,-4);scene.add(starter);
@@ -33,8 +34,9 @@ export function createCrystals(scene,floor,clear,rocks){
    root.children.forEach((part,i)=>{part.updateMatrix();batch.setMatrixAt(i,part.matrix)});
    batch.computeBoundingSphere();root.clear();root.add(batch);
  }
+ clusters.push(...extra);
  const roots=new Set(clusters),shards=new Map(),sparks=[];
- const gem=new T.OctahedronGeometry(.155),tiny=new T.OctahedronGeometry(.035);
+ const tiny=new T.OctahedronGeometry(.035);
  let time=0;
  const label=document.createElement('canvas');label.width=512;label.height=96;
  const ctx=label.getContext('2d'),tex=new T.CanvasTexture(label);tex.colorSpace=T.SRGBColorSpace;
@@ -57,7 +59,7 @@ export function createCrystals(scene,floor,clear,rocks){
  }
  function burst(p,n){
    for(let i=0;i<n;i++){
-     const m=new T.Mesh(tiny,mats[i%5]);m.position.copy(p);scene.add(m);
+     const m=new T.Mesh(tiny,mats[i%mats.length]);m.position.copy(p);scene.add(m);
      const v=new T.Vector3(Math.random()-.5,Math.random()-.22,Math.random()-.5).normalize().multiplyScalar(1+Math.random()*3);
      sparks.push({m,v,life:.42+Math.random()*.36});
    }
@@ -75,7 +77,7 @@ export function createCrystals(scene,floor,clear,rocks){
    root.visible=false;root.userData.left=5;burst(p,24);
    tag.visible=false;until=0;
    for(let i=0;i<5;i++){
-     const m=new T.Mesh(gem,mats[i]);m.name='Prism_shard';m.userData.source=root;m.scale.y=1.55;m.position.copy(p);scene.add(m);
+     const m=jewel(i,.38);m.name='Prism_shard';m.userData.source=root;m.position.copy(p);scene.add(m);
      const end=p.clone();
      for(let j=0;j<20;j++){
        const angle=i*2*Math.PI/5+j*.29,r=1.12+j*.035;
@@ -107,7 +109,8 @@ export function createCrystals(scene,floor,clear,rocks){
    sweep.ray.copy(ray);sweep.far=55;
    let best=null;
    for(const root of roots){
-     if(ray.distanceSqToPoint(root.position)>4)continue;
+     root.updateWorldMatrix(true,true);
+     const box=new T.Box3().setFromObject(root);if(box.isEmpty()||!ray.intersectsBox(box))continue;
      root.updateWorldMatrix(true,true);
      const hit=sweep.intersectObject(root,true)[0];
      if(hit&&(!best||hit.distance<best.distance))

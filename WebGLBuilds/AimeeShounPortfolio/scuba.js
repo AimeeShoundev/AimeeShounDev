@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js'
-import {V,add,board,preload,ball,up} from './play-kit.js?v=12'
+import {V,add,board,preload,ball,up} from './play-kit.js?v=26'
 export async function scuba(w){
  await preload(['table'])
  const s=w.dive,scene=w.scene,level=11.5
