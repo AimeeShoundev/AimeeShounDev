@@ -21,7 +21,7 @@ export async function finds(w,origin){
  o.userData.busy=true;fade=.001;w.spark(o.position,0xffffff,V(),.24,.17,0);w.sound(o.position);w.burst(o.position,rainbowColors);glow.visible=false
  }
  w.on(o,collect,3.8,.23)
- w.tick(dt=>{
+ w.ambient.push(dt=>{
  if(!o.visible)return
  age+=dt;o.rotation.y+=dt*1.22;o.position.y=p.y+1+.105*sin(age*2)
  glow.position.copy(o.position);glow.material.opacity=.14+.05*sin(age*3)

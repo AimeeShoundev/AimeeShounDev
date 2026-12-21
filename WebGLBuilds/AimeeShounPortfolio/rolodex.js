@@ -6,10 +6,27 @@ const routes={intro:'rdIntro',xr:'rdProjects',web:'rdProjects',skills:'rdSkills'
 const hashes={home:'intro',main:'intro',intro:'intro',work:'web',demos:'web',about:'about',experience:'about',skills:'skills',recommendations:'references',contact:'contact'};
 let current='intro';
 const dots=document.getElementById('rdProgress');order.forEach(()=>dots.append(document.createElement('span')));
+// Create video players only when their card is on screen.
+const frames=[...document.querySelectorAll('main iframe[data-rd-source]')]
+const inView=new Set()
 function syncMedia(){
- document.querySelectorAll('main iframe').forEach(frame=>{const panel=frame.closest('.rd-panel');if(!panel)return;if(!frame.dataset.rdSource)frame.dataset.rdSource=frame.getAttribute('src')||'';if(panel.hidden)frame.removeAttribute('src');else if(!frame.getAttribute('src')&&frame.dataset.rdSource)frame.src=frame.dataset.rdSource;});
- document.querySelectorAll('main video').forEach(video=>{if(video.closest('.rd-panel')?.hidden)video.pause();});
+ const browsing=!document.body.classList.contains('is-exploring')
+ for(const frame of frames){
+  const shown=browsing&&!frame.closest('.rd-panel')?.hidden
+  if(!shown){
+   if(frame.hasAttribute('src'))frame.removeAttribute('src')
+  }else if(inView.has(frame)&&!frame.hasAttribute('src'))frame.src=frame.dataset.rdSource
+ }
+ document.querySelectorAll('main video').forEach(video=>{if(!browsing||video.closest('.rd-panel')?.hidden)video.pause()})
 }
+if('IntersectionObserver' in window){
+ const observer=new IntersectionObserver(entries=>{
+  for(const e of entries)if(e.isIntersecting)inView.add(e.target);else inView.delete(e.target)
+  syncMedia()
+ },{rootMargin:'100px'})
+ frames.forEach(f=>observer.observe(f))
+}else frames.forEach(f=>inView.add(f))
+document.addEventListener('portfolio-mode-change',()=>queueMicrotask(syncMedia))
 function select(key,{focus=false,hash=false}={}){
  if(!routes[key])return;current=key;const index=order.indexOf(key);
  panels.forEach(panel=>panel.hidden=panel.id!==routes[key]);
@@ -20,7 +37,7 @@ function select(key,{focus=false,hash=false}={}){
  if(key==='xr'||key==='web'){if(typeof setFilter==='function')setFilter(key==='xr'?'xr':'all',true);}
  document.getElementById('rdCounter').textContent=`${String(index+1).padStart(2,'0')} / ${String(order.length).padStart(2,'0')}`;
  [...dots.children].forEach((dot,i)=>dot.classList.toggle('is-current',i===index));
- content.scrollTop=0;content.classList.remove('rd-enter');void content.offsetWidth;content.classList.add('rd-enter');syncMedia();
+ content.scrollTop=0;content.classList.add('rd-enter');for(const a of content.getAnimations?.()||[])if(a.animationName)a.currentTime=0;syncMedia();
  if(focus)document.getElementById('rdTab-'+key).focus({preventScroll:true});
  if(hash)history.replaceState(null,'','#'+key);
 }

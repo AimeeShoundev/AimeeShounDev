@@ -1,7 +1,7 @@
 import {layouts} from './layout.js?v=26';
 import * as T from './vendor/three.module.js'
 import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=26'
-import {range,bubbles,finds} from './activities.js?v=26'
+import {range,bubbles,finds} from './activities.js?v=27'
 import {equipment} from './equipment.js?v=18'
 const enabled={range:true,bubbles:true,finds:true}
 export function createPlay({renderer,camera,world,blocked,protectedHit,turn,restoreView,redTarget}){
@@ -10,7 +10,7 @@ export function createPlay({renderer,camera,world,blocked,protectedHit,turn,rest
  const kit=equipment(renderer,camera,turn,restoreView);let active,mouse,consume=false
  function enter(id,scene,floor,clear,origin,aliens,avoid){
  if(worlds[id])return
- const w=worlds[id]={id,scene,floor,aliens,clear,avoid,eye,kit,redTarget,renderer,targets:[],updates:[],stops:[],spots:[],...effects(scene,eye,id)}
+ const w=worlds[id]={id,scene,floor,aliens,clear,avoid,eye,kit,redTarget,renderer,targets:[],ambient:[],updates:[],stops:[],spots:[],...effects(scene,eye,id)}
  w.on=(o,start,range=5,radius=0)=>{w.targets.push({o,start,range,radius});return o}
  w.tick=fn=>w.updates.push(fn)
  w.stop=fn=>w.stops.push(fn)
@@ -121,9 +121,11 @@ export function createPlay({renderer,camera,world,blocked,protectedHit,turn,rest
  renderer.xr.addEventListener('sessionend',reset)
  renderer.xr.addEventListener('sessionstart',reset)
  function update(dt){
- const w=blocked()?null:worlds[world()]
+ const area=worlds[world()]
+ const w=blocked()?null:area
+ if(area)for(const animate of area.ambient)animate(dt)
  if(w!==active){reset();active=w}
- if(!w)return
+ if(!w){area?.step(dt);return}
  clearHover();kit.update(dt)
  if(mouse&&!renderer.xr.isPresenting){aim(mouse);hover(hit(ray))}
  for(const [c,a] of hands){
