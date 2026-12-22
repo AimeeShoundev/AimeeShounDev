@@ -2,7 +2,7 @@ import {tower} from './beacon.js'
 import {jungleWildlife} from './wildlife.js?v=18';
 import {guide} from './guide.js?v=26';
 import {layouts} from './layout.js?v=26';
-import {environment} from './environment.js?v=26';
+import {environment} from './environment.js?v=28';
 let forestEnv,wildlife;
 import {passage,curtain} from './portal-travel.js?v=18'
 import {batch} from './batches.js'
@@ -15,8 +15,8 @@ const visits=createVisits();
 import {createTeleport} from './teleport.js?v=18';
 const teleport=createTeleport();
 
-import {createPlay} from './play.js?v=27';
-import {createTreasureSystem} from './treasure.js?v=26';
+import {createPlay} from './play.js?v=29';
+import {createTreasureSystem} from './treasure.js?v=29';
 import * as THREE from './vendor/three.module.js';
 
 
@@ -157,15 +157,26 @@ const keys=new Set(),keyExpiry=new Map(),touchKeys=new Set();let active=true,yaw
 const panel=document.getElementById('worldControls');
 let ocean=null,planet=null,currentWorld='forest';
 const shardRay=new THREE.Raycaster(),shardMouse=new THREE.Vector2();
+// A visible pickup takes priority over the padded sign box, but never the artwork.
+function visibleShard(r){
+ if(currentWorld!=='planet')return null
+ const shard=planet.crystals.pick(r)
+ if(!shard)return null
+ for(const m of planet.markers){
+  const face=r.intersectObject(m.plaque,true)[0]
+  if(face&&face.distance<shard.distance)return null
+ }
+ return shard
+}
 function shardHit(e){
  if(currentWorld!=='planet'||renderer.xr.isPresenting||!document.body.classList.contains('is-exploring')||document.querySelector('dialog[open]'))return;
  const b=renderer.domElement.getBoundingClientRect();
  shardMouse.set((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2);
  shardRay.setFromCamera(shardMouse,camera);shardRay.far=12;
- const h=planet.crystals.pick(shardRay);
+ const h=visibleShard(shardRay);
  if(!h)return;
  shardRay.far=h.distance;
- if(shardRay.intersectObjects(planet.markers.map(m=>m.hit),false).length||treasure.selectRay(shardRay,true))return;
+ if(treasure.selectRay(shardRay,true))return;
  return h;
 }
 renderer.domElement.addEventListener('click',e=>{
@@ -191,9 +202,9 @@ world:()=>currentWorld,
  blocked:()=>document.hidden||!document.body.classList.contains('is-exploring')||document.querySelector('dialog[open]')||vrProjects.active,
  protectedHit:r=>{
  const list=currentWorld==='forest'?projectSigns?.signs:currentWorld==='ocean'?ocean.markers:planet.markers;
- const items=[...(list||[]).map(m=>m.hit),...(gateways.get(currentWorld)||[]).map(g=>g.userData.disk)];
+ const shard=visibleShard(r)
+ const items=[...(shard?[]:list||[]).map(m=>m.hit),...(gateways.get(currentWorld)||[]).map(g=>g.userData.disk)];
  const distance=Math.min(r.intersectObjects(items,false)[0]?.distance??Infinity,treasure.selectRay(r,true)?.distance??Infinity)
- const shard=currentWorld==='planet'&&planet.crystals.pick(r)
  return shard&&shard.distance<distance?shard:{distance}
  }});
 
@@ -232,7 +243,7 @@ switcher.addEventListener("click",async e=>{const b=e.target.closest("[data-worl
  try{
  const clock=renderer.xr.getSession()||window;
  const init=async()=>{
- const module=next==='ocean'&&!ocean?import('./ocean.js?v=26'):next==='planet'&&!planet?import('./planet.js?v=26'):null;
+ const module=next==='ocean'&&!ocean?import('./ocean.js?v=26'):next==='planet'&&!planet?import('./planet.js?v=29'):null;
  await new Promise(r=>clock.requestAnimationFrame(()=>clock.requestAnimationFrame(r)));
  return module
  };
@@ -443,7 +454,7 @@ async function loadEditedWorld(){
  stage(100,'Ready');
  // Fetch only the two tiny portal modules when idle. Constructors and assets wait for travel.
  if(!navigator.connection?.saveData&&window.requestIdleCallback)requestIdleCallback(()=>{
- for(const url of ['./ocean.js?v=26','./planet.js?v=26']){
+ for(const url of ['./ocean.js?v=26','./planet.js?v=29']){
  const link=document.createElement('link');link.rel='modulepreload';link.href=url;link.fetchPriority='low';document.head.append(link)
  }
  });
@@ -543,14 +554,15 @@ function worldTarget(includePlay=true){
    }
  }
  const entries=currentWorld==='forest'?projectSigns?.signs:currentWorld==='ocean'?ocean?.markers:planet?.markers;
- for(const m of entries||[]){
+ const crystal=visibleShard(vrRay);
+ for(const m of crystal?[]:entries||[]){
    consider(vrRay.intersectObject(m.hit,false)[0],()=>{
      vrProjects.open(m.title||m.label,m.url,activeScene(),renderer.xr.getCamera());
      window.portfolioDiscovery?.discover(m.title||m.label);
    });
  }
  if(currentWorld==='planet'){
-   const crystal=planet.crystals.pick(vrRay);
+
    if(crystal&&(!best||crystal.distance<best.distance))best={distance:crystal.distance,action:crystal.action,crystal:true};
  }
  consider(treasure.selectRay(vrRay,true),()=>treasure.selectRay(vrRay));

@@ -1,4 +1,4 @@
-import {jewel,rainbowColors} from './jewels.js'
+import {jewel,rainbowColors} from './jewels.js?v=29'
 import * as T from './vendor/three.module.js';
 export function createCrystals(scene,floor,clear,rocks,extra=[]){
  const colors=rainbowColors;
@@ -76,10 +76,22 @@ export function createCrystals(scene,floor,clear,rocks,extra=[]){
    const p=new T.Box3().setFromObject(root).getCenter(new T.Vector3());
    root.visible=false;root.userData.left=5;burst(p,24);
    tag.visible=false;until=0;
+   const sign=extra.includes(root)?root.parent:null;
    for(let i=0;i<5;i++){
-     const m=jewel(i,.38);m.name='Prism_shard';m.userData.source=root;m.position.copy(p);scene.add(m);
+     const m=jewel(i,.38,clusters.indexOf(root));m.name='Prism_shard';m.userData.source=root;m.position.copy(p);scene.add(m);
      const end=p.clone();
-     for(let j=0;j<20;j++){
+     if(sign){
+       // Scatter toward the viewing side and keep clear of every sign's pick volume.
+       const origin=sign.position,angle=sign.rotation.y+(i-2)*.56
+       for(let j=0;j<240;j++){
+         const a=angle+((j%40)%2?1:-1)*Math.ceil((j%40)/2)*.15
+         const r=3.45+.42*Math.floor(j/40)
+         const x=origin.x+Math.sin(a)*r,z=origin.z+Math.cos(a)*r
+         if(!clear(x,z)||extra.some(c=>Math.hypot(c.parent.position.x-x,c.parent.position.z-z)<3.25))continue
+         if([...shards.values()].some(s=>Math.hypot(s.end.x-x,s.end.z-z)<.95))continue
+         end.set(x,0,z);break
+       }
+     }else for(let j=0;j<20;j++){
        const angle=i*2*Math.PI/5+j*.29,r=1.12+j*.035;
        end.set(p.x+Math.cos(angle)*r,0,p.z+Math.sin(angle)*r);
        if(clear(end.x,end.z)&&![...shards.values()].some(s=>Math.hypot(s.end.x-end.x,s.end.z-end.z)<.6))break;

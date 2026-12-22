@@ -1,4 +1,4 @@
-import {jewel,rainbowColors} from './jewels.js'
+import {jewel,rainbowColors} from './jewels.js?v=29'
 import * as T from './vendor/three.module.js'
 import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=26'
 const {sin,cos,random}=Math
@@ -9,7 +9,7 @@ export async function finds(w,origin){
  const hues={forest:[0xff5486,0xffb836,0xff79b4,0x50ffc8,0xffcb44,0xffa622],ocean:[0xfff4dc,0xff9abc,0xff783e,0x5dfac6,0xffcd36,0x45dfff],planet:[0xffffff,0xff7738,0xb580ff,0xffce49,0x53deff,0x50f5d8]}
  names.forEach((name,i)=>{
  const p=w.anchor(w.layout.finds[i],.65)
- const o=add(w.scene,jewel(i,.45),p.x,p.y+1,p.z);o.name=name
+ const o=add(w.scene,jewel(i,.45,{forest:0,ocean:1,planet:2}[w.id]),p.x,p.y+1,p.z);o.name=name
  const tint=new T.Color(hues[w.id][i])
  const initial=o.scale.clone()
  tint.setHex(0xc299ff)

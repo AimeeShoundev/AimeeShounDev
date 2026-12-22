@@ -1,4 +1,4 @@
-import {jewel,rainbowColors} from './jewels.js'
+import {jewel,rainbowColors} from './jewels.js?v=29'
 import {layouts} from './layout.js?v=26';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
@@ -25,7 +25,7 @@ function prepareChest(asset){
 }
 export function createTreasureSystem({play,canvas,camera,getWorld}){
  const loader=new GLTFLoader(), load=n=>loader.loadAsync(new URL('./assets/treasure/'+n,import.meta.url).href);
- let assets;const provision=()=>assets??=Promise.all([load('chest.glb').then(prepareChest),...Array.from({length:5},(_,i)=>jewel(i,.43))]);
+ let assets;const provision=()=>assets??=load('chest.glb').then(prepareChest);
  const total=Object.values(layouts).reduce((n,l)=>n+5*(1+(l.extraChests?.length||0)),0);
  const worlds={},ray=new T.Raycaster(),pointer=new T.Vector2();let collected={};try{collected=JSON.parse(localStorage.getItem('portfolio-treasure-v1')||'{}')||{};}catch{}
  const hud=document.createElement('div');hud.className='treasure-hud';hud.setAttribute('aria-live','polite');document.body.append(hud);
@@ -38,12 +38,12 @@ export function createTreasureSystem({play,canvas,camera,getWorld}){
   const list=worlds[id]=[], plan=layouts[id];
   play.enter(id,scene,floor,clear,play.origin(id),play.aliens(id),()=>[...list.map(w=>w.chest?.position),...play.avoid(id)]);
   try{
-   const [chest,...gems]=await provision();
+   const chest=await provision();
    [plan.chest,...(plan.extraChests||[])].forEach((pt,i)=>{
     const p=play.fx(id).anchor(pt,1.5);
     const w={id,clear,key:i?id+'-cave'+i:id,scene,floor,gems:[],particles:[],opened:false};
     list.push(w);
- const root=w.chest=chest.scene.clone(true);root.position.copy(p);if(id==="forest"&&i===1)root.position.y+=.03;root.rotation.y=id==="ocean"&&i===2?-Math.PI/2:id==="forest"?0:id==="ocean"||i===1?Math.PI:i===2?-Math.PI/2:Math.PI/2;scene.add(root);w.mixer=new T.AnimationMixer(root);w.open=w.mixer.clipAction(chest.animations.find(a=>a.name==='Open'));w.open.setLoop(T.LoopOnce,1);w.open.clampWhenFinished=true;w.assets=gems;
+ const root=w.chest=chest.scene.clone(true);root.position.copy(p);if(id==="forest"&&i===1)root.position.y+=.03;root.rotation.y=id==="ocean"&&i===2?-Math.PI/2:id==="forest"?0:id==="ocean"||i===1?Math.PI:i===2?-Math.PI/2:Math.PI/2;scene.add(root);w.mixer=new T.AnimationMixer(root);w.open=w.mixer.clipAction(chest.animations.find(a=>a.name==='Open'));w.open.setLoop(T.LoopOnce,1);w.open.clampWhenFinished=true;w.assets=Array.from({length:5},(_,j)=>jewel(j,.43,{forest:0,ocean:2,planet:5}[id]+i));
  const glow=w.glow=new T.Mesh(new T.SphereGeometry(.54,12,8),new T.MeshBasicMaterial({color:0xffce55,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));
  glow.position.y=.86;root.add(glow);glow.visible=false; if(Array.from({length:5},(_,i)=>collected[w.key+'-'+i]).every(Boolean)){w.open.play();w.mixer.update(w.open.getClip().duration);w.opened=true;}
    });

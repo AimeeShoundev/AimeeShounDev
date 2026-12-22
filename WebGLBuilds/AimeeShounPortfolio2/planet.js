@@ -1,7 +1,7 @@
 import {compass} from './compass.js?v=26'
-import {environment} from './environment.js?v=26';
+import {environment} from './environment.js?v=28';
 import {batch} from './batches.js'
-import {createCrystals} from './crystals.js?v=26';
+import {createCrystals} from './crystals.js?v=29';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
@@ -205,7 +205,7 @@ export async function createPlanet(){
  const titles=["AR Solar System", "Multiplayer Basketball AR", "Tiny Troops AR", "Rewind AR Tape Shelf", "Unreal Engine VR Interaction & Physics", "Unwelcome Visitors", "Thermo Fisher Scientific Nunc Automatic Cell Factory Manipulator"];
  const markers=[];
  markerSpots.forEach(([x,z],i)=>{const title=titles[i],g=new T.Group();g.position.set(x,floor(x,z),z);g.rotation.y=Math.atan2(env.spawn.x-x,env.spawn.z-z);scene.add(g);const base=new T.Mesh(new T.DodecahedronGeometry(1.2),rockPalette[i%4]);const lift=i===4?1.24:0;base.scale.set(1.2,.65+lift*.5,.85);base.position.y=.65+lift*.5;g.add(base);const crystalAnchor=new T.Group();crystalAnchor.position.y=1.45+lift;g.add(crystalAnchor);if(crystalAssets.length) populateCrystalAnchor(crystalAnchor,2.15,1.5); else pendingCrystalPlacements.push({anchor:crystalAnchor,height:2.15,scaleY:1.5});
- const plaque=compass(videoLabels[title]||title,2.16,2.24);plaque.position.set(0,.96+lift,1.12);g.add(plaque);const hit=new T.Mesh(new T.BoxGeometry(3,3.7+lift,2.9),new T.MeshBasicMaterial({visible:false}));hit.position.y=1.55+lift*.5;g.add(hit);const record=window.portfolioProjectRecords?.find(r=>r.title===title);markers.push({title,label:videoLabels[title]||title,url:record?.url,g,hit,crystal:crystalAnchor});window.portfolioDiscovery.register(title,plaque);animatedCrystals.push({node:crystalAnchor, baseY:crystalAnchor.position.y, spinSpeed:range(0.28,0.58), bobPhase:range(0,Math.PI*2)});obstacles.push({x,z,r:1.3});});
+ const plaque=compass(videoLabels[title]||title,2.16,2.24);plaque.position.set(0,.96+lift,1.12);g.add(plaque);const hit=new T.Mesh(new T.BoxGeometry(3,3.7+lift,2.9),new T.MeshBasicMaterial({visible:false}));hit.position.y=1.55+lift*.5;g.add(hit);const record=window.portfolioProjectRecords?.find(r=>r.title===title);markers.push({title,label:videoLabels[title]||title,url:record?.url,g,hit,plaque,crystal:crystalAnchor});window.portfolioDiscovery.register(title,plaque);animatedCrystals.push({node:crystalAnchor, baseY:crystalAnchor.position.y, spinSpeed:range(0.28,0.58), bobPhase:range(0,Math.PI*2)});obstacles.push({x,z,r:1.3});});
  const ray=new T.Raycaster(),pointer=new T.Vector2();
  function pick(e,camera,canvas){const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);camera.updateMatrixWorld(true);ray.setFromCamera(pointer,camera);return markers.map(m=>({m,p:ray.ray.intersectBox(new T.Box3().setFromObject(m.hit),new T.Vector3())})).filter(v=>v.p).sort((a,b)=>a.p.distanceTo(ray.ray.origin)-b.p.distanceTo(ray.ray.origin))[0]?.m||null;}
  function nearby(camera){return markers.filter(m=>Math.hypot(camera.position.x-m.g.position.x,camera.position.z-m.g.position.z)<5).sort((a,b)=>a.g.position.distanceTo(camera.position)-b.g.position.distanceTo(camera.position))[0]||null;}
