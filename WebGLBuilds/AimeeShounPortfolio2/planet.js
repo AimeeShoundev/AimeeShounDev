@@ -1,5 +1,5 @@
 import {compass} from './compass.js?v=26'
-import {environment} from './environment.js?v=28';
+import {environment} from './environment.js?v=30';
 import {batch} from './batches.js'
 import {createCrystals} from './crystals.js?v=29';
 import * as T from './vendor/three.module.js';

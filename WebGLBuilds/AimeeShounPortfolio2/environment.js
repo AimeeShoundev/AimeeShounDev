@@ -88,7 +88,18 @@ export async function environment(scene,id){
   fitGrotto(caveMesh,(x,z)=>groundAt(x,z,15,40)??0)
   solid.push(caveMesh)
  }
- const obstacleAt=verticalIndex(solid);
+ // Scenery rocks still exclude animal routes and item placements.
+ const isRock=o=>/outcrops|basalt|reef_foundations|limestone|^rocks?(_|$)/i.test(o.name);
+ const fixed=verticalIndex(solid.filter(o=>!isRock(o)));
+ const rocks=verticalIndex(solid.filter(isRock));
+ const blocked=(origin,dir,len)=>fixed.blocked(origin,dir,len)||rocks.blocked(origin,dir,len);
+ function occupied(x,z,y,player){
+  return fixed(x,z,y+2.1,1.95)!==null||(!player&&rocks(x,z,y+2.1,1.95)!==null);
+ }
+ function playerClear(x,z){
+  const limit=id==='ocean'?45:id==='planet'?60:Infinity;
+  return Math.abs(x)<limit&&Math.abs(z)<limit&&clear(x,z,.45,true);
+ }
  const circleMeshes=[];if(id==='planet')root.traverse(o=>{if(o.isMesh&&/Meeting_circle/i.test(o.name))circleMeshes.push(o)});
  const circle= circleMeshes.length?verticalIndex(circleMeshes):null;
  // The planet caves have their own sloped floors over the landscape.
@@ -104,14 +115,14 @@ export async function environment(scene,id){
   else return base;
   return Math.max(base,cave(x,z,top,3.5)??base);
  }
- function clear(x,z,r=.45){
+ function clear(x,z,r=.45,player=false){
   const [px,pz]=layouts[id].portals[1];if(Math.hypot(x-px-2.15,z-pz+2.5)<.83+r)return false;
   const y=floor(x,z);
-  if(y===null||obstacleAt(x,z,y+2.1,1.95)!==null)return false;
+  if(y===null||occupied(x,z,y,player))return false;
   for(let i=0;i<4;i++){
    const u=x+(i===0?r:i===1?-r:0), v=z+(i===2?r:i===3?-r:0);
    const h=floor(u,v);
-   if(h===null||Math.abs(h-y)>(circle&&x>8&&x<28&&z>-26&&z<-6?2.5:.85)||obstacleAt(u,v,y+2.1,1.95)!==null)return false;
+   if(h===null||Math.abs(h-y)>(circle&&x>8&&x<28&&z>-26&&z<-6?2.5:.85)||occupied(u,v,y,player))return false;
   }
   return true;
  }
@@ -152,7 +163,7 @@ export async function environment(scene,id){
   }
  });
  sections(scene,root)
- return {blocked:obstacleAt.blocked,root,gltf,ground,solid,bounds,floor,clear,spot,spawn,hub,layout};
+ return {blocked,playerBlocked:fixed.blocked,playerClear,root,gltf,ground,solid,bounds,floor,clear,spot,spawn,hub,layout};
 }
 
 // Keep collision geometry intact. Sections share the original vertex buffers.

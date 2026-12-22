@@ -1,5 +1,5 @@
 import {compass} from './compass.js?v=26'
-import {environment} from './environment.js?v=26';
+import {environment} from './environment.js?v=30';
 import {batch} from './batches.js'
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
