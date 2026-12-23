@@ -1,3 +1,4 @@
+import {remote} from './hands.js';
 import * as T from 'three';
 
 // The export contains several poses of the same equipment. Keep the moving
@@ -27,11 +28,11 @@ export function installMotion(lab,scene,texture,obstacles){
    tag.scale.set(width,width/4,1);tag.position.set(...position);scene.add(tag);
    let progress=0,goal=0;
    function set(value){goal=value;tag.material.map=maps[goal];}
-   const select=()=>set(1-goal);
+   const select=()=>{if(!owner&&!panel.paused)set(1-goal)};
    for(const part of [tag,...parts])part.traverse(o=>{
      if(o.isMesh||o.isSprite){o.userData.activate=select;targets.push(o);}
    });
-   motions.push({reset(){set(0);progress=0;apply(0);},update(dt){
+   motions.push({tag,select,apply,snap(value){progress=goal=value;tag.material.map=maps[value];apply(value)},reset(){set(0);progress=0;apply(0);},update(dt){
      if(progress===goal)return;
      progress=T.MathUtils.clamp(progress+(goal?1:-1)*dt/seconds,0,1);
      apply(progress*progress*(3-2*progress));
@@ -76,8 +77,8 @@ export function installMotion(lab,scene,texture,obstacles){
  const plug=pivot(scene,-.65,.57,-1.72,[find('Clear_Connector_StaticMesh_StaticMesh1')]);
  const cord=new T.Mesh(new T.BufferGeometry(),new T.MeshStandardMaterial({color:0x48b9cd,roughness:.38}));
  scene.add(cord);
- function cable(t){
-   plug.position.set(-.65-.22*t,.57+.19*t,-1.72+.23*t+.08*Math.sin(Math.PI*t));
+ function cable(t,free=false){
+   if(!free)plug.position.set(-.65-.22*t,.57+.19*t,-1.72+.23*t+.08*Math.sin(Math.PI*t));
    const points=[new T.Vector3(-.64,.8,-1.72),new T.Vector3(-.7,.76,-1.52),
      new T.Vector3(-.74-.15*t,.44+.11*t,-1.47+.18*t),plug.position.clone().add(new T.Vector3(0,0,.04))];
    cord.geometry.dispose();
@@ -85,12 +86,88 @@ export function installMotion(lab,scene,texture,obstacles){
  }
  cable(0);
  control(['Release plug','Snap plug'],[-.86,1.08,-1.7],[plug,cord],.7,cable,.42);
+ // Hide alternate export poses, including their old collision volumes.
+ const spare=find('Cell_Factories_to_Incubator_BP_C_1');
+ if(spare)spare.visible=false;
+ for(let i=obstacles.length-1;i>=0;i--){
+   if(Math.abs(obstacles[i].getCenter(new T.Vector3()).x+2.65)<.06)obstacles.splice(i,1);
+ }
+ const tint=objects.filter(o=>/^red_cell_placement/.test(o.name));
+ let colored=false,owner=null;
+ function shade(value){
+   colored=value;
+   for(const o of tint)o.visible=value;
+ }
+ shade(false);
+ const panel=remote(scene,texture,[...motions.map(m=>m.select),()=>shade(!colored)]);
+ targets.push(...panel.keys);
+ const sockets=[plug.position.clone(),new T.Vector3(-.87,.76,-1.49)];
+ const guides=sockets.map(p=>{
+   const guide=new T.Mesh(new T.TorusGeometry(.047,.004,8,40),new T.MeshBasicMaterial({color:0x138aff}));
+   scene.add(guide);guide.position.copy(p);guide.visible=false;return guide;
+ });
+ const outlines=new Map();
+ function highlight(mesh,on){
+   if(!mesh?.isMesh||panel.keys.includes(mesh))return;
+   if(!outlines.has(mesh)){
+     const edge=new T.LineSegments(new T.EdgesGeometry(mesh.geometry,43),new T.LineBasicMaterial({color:0x008aff}));
+     mesh.add(edge);outlines.set(mesh,edge);
+   }
+   outlines.get(mesh).visible=on;
+ }
+ let hover=new Set();
+ const point=r=>r.c.localToWorld(new T.Vector3(0,0,-r.drag.depth));
+ function release(r){
+   if(!r||r!==owner)return;
+   if(r.drag.index===4){
+     const near=sockets.findIndex(p=>plug.position.distanceTo(p)<.115);
+     motions[4].snap(near<0?r.drag.start:near);
+     guides.forEach(g=>g.visible=false);
+   }else motions[1].snap(cart.position.x>-.70?1:0);
+   r.drag=null;owner=null;
+   r.source?.gamepad?.hapticActuators?.[0]?.pulse(.48,55);
+ }
  return {
-   hit(ray){
-     const h=ray.intersectObjects(targets,false).find(h=>h.object.visible);
-     if(h&&h.distance<6)return {kind:'motion',dist:h.distance,activate:h.object.userData.activate};
+   hit(ray,skipPanel=false){
+     const h=ray.intersectObjects(targets,false).find(({object})=>{
+       if(skipPanel&&panel.keys.includes(object))return false;
+       for(let o=object;o;o=o.parent)if(!o.visible)return false;
+       return true;
+     });
+     if(h&&h.distance<6)return {kind:'motion',object:h.object,dist:h.distance,activate:h.object.userData.activate};
    },
-   update(dt){for(const m of motions)m.update(dt);},
-   reset(){for(const m of motions)m.reset();}
+   grab(r,a){
+     if(owner||panel.paused||a?.kind!=='motion')return;
+     const index=motions.findIndex(m=>m.select===a.activate);
+     if(index!==1&&index!==4)return;
+     owner=r;
+     r.drag={index,depth:a.dist,start:plug.position.distanceTo(sockets[0])<.2?0:1};
+     r.drag.offset=(index===1?cart:plug).position.clone().sub(point(r));
+     guides.forEach(g=>g.visible=index===4);
+   },
+   release,
+   update(dt,vr=false,hands=[]){
+     const active=vr?hands.filter(r=>r.connected):[];
+     const next=new Set(active.map(r=>r.hover).filter(Boolean));
+     for(const o of hover)if(!next.has(o))highlight(o,false);
+     for(const o of next)if(!hover.has(o))highlight(o,true);
+     hover=next;
+     panel.update(dt,active.find(r=>r.source?.handedness==='left'),hover,active.find(r=>r.source?.handedness==='right'));
+     if(owner&&(!active.includes(owner)||panel.paused))release(owner);
+     for(const m of motions){
+       m.tag.visible=!vr;
+       if(!panel.paused&&owner?.drag.index!==motions.indexOf(m))m.update(dt);
+     }
+     if(owner){
+       const p=point(owner).add(owner.drag.offset);
+       if(owner.drag.index===1)motions[1].apply(T.MathUtils.clamp((p.x+.96)/.52,0,1));
+       else {
+         plug.position.copy(p.sub(sockets[0]).clampLength(0,.51).add(sockets[0]));
+         cable(0,true);
+         guides.forEach(g=>g.material.color.set(g.position.distanceTo(plug.position)<.115?0x18edac:0x138aff));
+       }
+     }
+   },
+   reset(){release(owner);panel.reset();shade(false);for(const m of motions)m.reset();}
  };
 }

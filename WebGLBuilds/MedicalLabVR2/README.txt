@@ -49,6 +49,18 @@ EQUIPMENT DEMO
   Release plug moves a tethered connector. Snap plug returns it.
   Turn toward the incubator and select Open doors to swing both doors.
   Reset restores all poses and the starting view.
-  In WebXR use the trigger on the same labels. Headset testing is pending.
-  Motions are independent visual approximations. No process simulation,
-  guided protocol, fluid dynamics or tracked hand grabbing is included.
+
+WEBXR EQUIPMENT
+  In VR the desktop labels disappear. Aim with the blue controller pointer.
+  Trigger toggles a part. Hold grip on the cart to slide it along its rail.
+  Release to dock at the nearer end. Hold grip on the connector to move it.
+  Release at a green ring to snap, or release elsewhere to return it.
+  X on the left controller toggles the remote. Use the right trigger or
+  touch a key with the front of the right controller ring. The question
+  mark toggles help. Tint switches an alternate colored mesh on and off.
+  The red key pauses equipment animation and turns green to resume.
+  Haptic feedback depends on browser and hardware support.
+  hands.js contains the controller models and remote.
+  These independent mechanical demonstrations use scripted constraints.
+  No guided procedure or fluid simulation is included. Button assignments
+  and timing are approximate. Physical headset testing is pending.
