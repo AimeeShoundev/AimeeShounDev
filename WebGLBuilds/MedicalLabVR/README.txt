@@ -44,7 +44,8 @@ NOTES
 EQUIPMENT DEMO
   Select Equipment to move to a close view on desktop or touch.
   Select a teal label to animate a part. Select again to reverse.
-  Move cart rolls the foreground cart a short distance.
+  Load all four containers to unlock the cart. Drag up on the loaded cart
+  or select Dock cart to roll it to the machine. Reset to start again.
   Lift & turn raises and rotates the rack. Swing clamps pivots the four clamps.
   Release plug moves a tethered connector. Snap plug returns it.
   Turn toward the incubator and select Open doors to swing both doors.
@@ -53,7 +54,7 @@ EQUIPMENT DEMO
 WEBXR EQUIPMENT
   In VR the desktop labels disappear. Aim with the blue controller pointer.
   Trigger toggles a part. Hold grip on the cart to slide it along its rail.
-  Release to dock at the nearer end. Hold grip on the connector to move it.
+  Release early to stop. Contact docks automatically. Hold grip on the connector to move it.
   Release at a green ring to snap, or release elsewhere to return it.
   X on the left controller toggles the remote. Use the right trigger or
   touch a key with the front of the right controller ring. The question

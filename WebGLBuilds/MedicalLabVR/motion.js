@@ -29,7 +29,10 @@ export function installMotion(lab,scene,texture,obstacles){
    tag.scale.set(width,width/4,1);tag.position.set(...position);scene.add(tag);
    let progress=0,goal=0;
    function set(value){goal=value;tag.material.map=maps[goal];}
-   const select=()=>{if(!owner&&!panel.paused&&!bays.active)set(1-goal)};
+   const select=()=>{
+     if(tag===cartTag){if(ready()&&!owner&&!panel.paused)rolling=true;return;}
+     if((tag===motions[2].tag||tag===motions[3].tag)&&!docked)return;
+     if(!owner&&!panel.paused&&!bays.active)set(1-goal)};
    for(const part of [tag,...parts])part.traverse(o=>{
      if(o.isMesh||o.isSprite){o.userData.activate=select;targets.push(o);}
    });
@@ -51,8 +54,13 @@ export function installMotion(lab,scene,texture,obstacles){
  const wheels=objects.filter(o=>/^Wheel_StaticMesh\d*$/.test(o.name)&&o.parent===cart.children[0])
    .map(o=>pivot(cart,...new T.Box3().setFromObject(o,true).getCenter(new T.Vector3()).toArray(),[o]));
  const boxes=obstacles.filter(b=>Math.abs(b.getCenter(new T.Vector3()).x+.96)<.06);
- const cartTag=control(['Move cart','Return cart'],[-1.18,1.01,-.83],[cart],1.25,t=>{
-   const x=.52*t;
+ const dockFrame=find('Cart_Skeleton_Static_Mesh');
+ const destination=new T.Box3().setFromObject(dockFrame,true).getCenter(new T.Vector3());
+ const travel=destination.x-cart.position.x;
+ let docked=false,rolling=false,distance=0;
+ const ready=()=>!docked&&[0,1,2,3].every(bays.filled);
+ const cartTag=control(['Dock cart','Docked'],[-1.18,1.01,-.83],[cart],1.25,t=>{
+   const x=distance=travel*t;
    for(const box of boxes)box.translate(new T.Vector3(x-.96-cart.position.x,0,0));
    cart.position.x=x-.96;cartTag.position.x=x-1.18;
    for(const wheel of wheels)wheel.rotation.z=-x/.05;
@@ -63,7 +71,24 @@ export function installMotion(lab,scene,texture,obstacles){
    return pivot(scene,c.x,1.06,c.z,[o]);
  });
  const moving=objects.filter(o=>/^(visible_Moving_head[12]$|Blue_Caps_Top_|Empty_Container_Cell_|Cart_Skeleton_Static_Mesh\d*$|Cart_Base_StaticMesh001$|Wheel_base_StaticMesh|Liquid_rig_liquid_group48)/.test(o.name));
- const head=pivot(scene,.15,.62,-.83,[...moving,...clamps]);
+ const extra=objects.filter(o=>/^(Wheel_[1-4]_StaticMesh|Cell_(red|white)_[1-4]_Placement|FootLatch_Manipulator_Right|Left_FootLatch_StaticMesh|rope_connect_no_grabChildActor5)/.test(o.name)
+   &&Math.abs(new T.Box3().setFromObject(o,true).getCenter(new T.Vector3()).x-.12)<.35);
+ const head=pivot(scene,.15,.62,-.83,[...moving,...clamps,...extra]);
+ const fitted=[...moving.filter(o=>!o.name.startsWith('visible_Moving_head')),...extra];
+ function swap(value){
+   docked=value;rolling=false;cart.visible=!value;cartTag.visible=false;
+   for(const part of fitted)part.visible=value;
+ }
+ swap(false);
+ function push(x){
+   if(!ready()||panel.paused)return;
+   motions[1].apply(T.MathUtils.clamp(x/travel,0,1));
+   if(x>=travel){
+     swap(true);
+     if(owner?.drag.index===1)release(owner);
+   }
+ }
+
  control(['Swing clamps','Restore clamps'],[-.19,1.51,-1.52],clamps,.55,t=>{
    for(const c of clamps)c.rotation.z=-t*1.13;
  });
@@ -126,12 +151,18 @@ export function installMotion(lab,scene,texture,obstacles){
      const near=sockets.findIndex(p=>plug.position.distanceTo(p)<.115);
      motions[4].snap(near<0?r.drag.start:near);
      guides.forEach(g=>g.visible=false);
-   }else motions[1].snap(cart.position.x>-.70?1:0);
+   }
    r.drag=null;owner=null;
    r.source?.gamepad?.hapticActuators?.[0]?.pulse(.48,55);
  }
  return {
    bays,
+   startPush(hit){
+     if(!ready()||panel.paused||owner||hit?.activate!==motions[1].select||hit.object===cartTag)return null;
+     rolling=false;
+     const start=distance;
+     return delta=>push(start+delta*travel);
+   },
    hit(ray,skipPanel=false){
      const h=ray.intersectObjects(targets,false).find(({object})=>{
        if(skipPanel&&panel.keys.includes(object))return false;
@@ -146,8 +177,12 @@ export function installMotion(lab,scene,texture,obstacles){
      if(bays.active)return;
      const index=motions.findIndex(m=>m.select===a.activate);
      if(index!==1&&index!==4)return;
+     if(index===1){
+       if(!ready())return;
+       rolling=false;
+     }
      owner=r;
-     r.drag={index,depth:a.dist,start:plug.position.distanceTo(sockets[0])<.2?0:1};
+     r.drag={index,initial:distance,depth:a.dist,start:plug.position.distanceTo(sockets[0])<.2?0:1};
      r.drag.offset=(index===1?cart:plug).position.clone().sub(point(r));
      guides.forEach(g=>g.visible=index===4);
    },
@@ -163,11 +198,17 @@ export function installMotion(lab,scene,texture,obstacles){
      if(owner&&(!active.includes(owner)||panel.paused))release(owner);
      for(const m of motions){
        m.tag.visible=!vr&&!bays.active;
+       if(m===motions[1]){
+         if(rolling)push(distance+dt*travel/1.25);
+         m.tag.visible=m.tag.visible&&ready()&&!rolling&&!owner;
+         continue;
+       }
+       if(m===motions[2]||m===motions[3])m.tag.visible&&=docked;
        if(!panel.paused&&owner?.drag.index!==motions.indexOf(m))m.update(dt);
      }
      if(owner){
        const p=point(owner).add(owner.drag.offset);
-       if(owner.drag.index===1)motions[1].apply(T.MathUtils.clamp((p.x+.96)/.52,0,1));
+       if(owner.drag.index===1)push(owner.drag.initial+2.5*(p.x+.96-owner.drag.initial));
        else {
          plug.position.copy(p.sub(sockets[0]).clampLength(0,.51).add(sockets[0]));
          cable(0,true);
@@ -175,6 +216,6 @@ export function installMotion(lab,scene,texture,obstacles){
        }
      }
    },
-   reset(){if(bays.hand)bays.hand.drag=null;bays.reset();release(owner);panel.reset();shade(false);for(const m of motions)m.reset();}
+   reset(){if(bays.hand)bays.hand.drag=null;bays.reset();release(owner);swap(false);panel.reset();shade(false);for(const m of motions)m.reset();}
  };
 }
