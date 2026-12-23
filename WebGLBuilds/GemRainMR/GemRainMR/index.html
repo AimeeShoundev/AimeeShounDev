@@ -1,0 +1,11 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Gem Rain • Quest 3</title>
+<style>
+*{box-sizing:border-box}body{min-height:100vh;margin:0;background:radial-gradient(ellipse at 70% 55%,#302357,#09091a 68%);color:white;font:16px system-ui}canvas{position:fixed;inset:0;touch-action:none}main{position:relative;width:min(410px,90vw);margin:10vh 7vw;padding:32px;border:1px solid #ffffff24;border-radius:26px;background:#100f24ed;backdrop-filter:blur(16px)}small{color:#75f5de;font:bold 12px monospace;letter-spacing:2px}h1{font-size:clamp(48px,6vw,72px);letter-spacing:-4px;margin:12px 0}p{line-height:1.6;color:#cfcae6}button,select{font:inherit;color:white;background:#29263f;border:0;border-radius:12px;padding:13px;cursor:pointer}button{width:100%;margin-top:12px;font-weight:bold}button:hover{filter:brightness(1.15)}#enter{background:#75f5de;color:#10112a}label{display:flex;align-items:center;gap:10px;margin:14px 0;font-size:14px}select{margin-left:auto}#msg{font-size:14px;margin-bottom:0}aside{position:fixed;top:16px;left:16px}aside button{width:auto} @media(max-width:600px){main{margin:18vh auto 0;padding:20px}}
+</style>
+<canvas></canvas><main><small>◇ &nbsp; QUEST 3 &nbsp; / &nbsp; MIXED REALITY</small><h1>Gem Rain</h1>
+<p>Let 95 different gems rain into your room. Hold Grip to catch one or pull it closer. Release to throw.</p>
+<label>Gem limit<select id="limit"><option>150</option><option selected>400</option><option>800</option></select></label>
+<label><input type=checkbox id=fresh>Request Quest Space Setup first</label>
+<button id=enter disabled>Enter mixed reality</button><button id=preview disabled>Play desktop preview</button><p id=msg>Loading gems…</p></main>
+<aside hidden><button id=back>← Menu</button> <button id=pause>Pause rain</button> <button id=reset>Restart</button><p>Drag and release to throw</p></aside>
+<script src="game.js"></script></html>
