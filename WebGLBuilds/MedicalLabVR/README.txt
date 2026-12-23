@@ -67,9 +67,9 @@ WEBXR EQUIPMENT
 
 FOUR-BAY CART
   Choose Equipment for the desktop view. Drag a loose stack onto the
-  center of a bay and release when its blue outline appears.
+  center of an empty bay and release when the stack aligns.
   In VR, aim at a loose stack, hold grip, aim at a bay and release.
-  A miss or occupied bay returns the stack. Pale shapes in the remaining
-  bays are previews. Reset clears the cart and returns all four stacks.
+  A miss or occupied bay returns the stack. Only the occupied
+  bays show containers. Reset clears the cart and returns all four stacks.
   bays.js handles placement. The clip does not establish the controller
   binding or bad-drop behavior, so these are design choices.
