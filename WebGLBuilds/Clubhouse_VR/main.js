@@ -28,14 +28,14 @@ document.querySelector('#exit-world').addEventListener('click',exitToAlienWorld)
 const rig=new THREE.Group();scene.add(rig);rig.position.set(1.4546,.015,-.834);
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.045,100);camera.position.set(0,1.6,0);camera.rotation.order='YXZ';rig.add(camera);scene.userData.clubhouseCamera=camera;
 // A real 3D exit control, visible inside the headset (DOM overlays are not visible in immersive VR).
-const exitPanel=new THREE.Group();camera.add(exitPanel);exitPanel.position.set(0,-.36,-1.15);exitPanel.visible=false;
+const exitPanel=new THREE.Group();scene.add(exitPanel);exitPanel.position.set(1.18,1.72,-5.88);exitPanel.visible=false;
 const exitCanvas=document.createElement('canvas');exitCanvas.width=768;exitCanvas.height=180;
 const exitCtx=exitCanvas.getContext('2d');
-function paintExit(hover=false){exitCtx.clearRect(0,0,768,180);exitCtx.fillStyle=hover?'#287e91':'#153d58';exitCtx.beginPath();exitCtx.roundRect(6,6,756,168,40);exitCtx.fill();exitCtx.lineWidth=9;exitCtx.strokeStyle=hover?'#ffffff':'#7ee9ec';exitCtx.stroke();exitCtx.font='bold 49px system-ui, sans-serif';exitCtx.fillStyle='#ffffff';exitCtx.textAlign='center';exitCtx.textBaseline='middle';exitCtx.fillText('← BACK TO ALIEN WORLD',384,91);exitTexture.needsUpdate=true;}
+function paintExit(hover=false){exitCtx.clearRect(0,0,768,180);exitCtx.fillStyle=hover?'#287e91':'#153d58';exitCtx.beginPath();exitCtx.roundRect(6,6,756,168,40);exitCtx.fill();exitCtx.lineWidth=9;exitCtx.strokeStyle=hover?'#ffffff':'#7ee9ec';exitCtx.stroke();exitCtx.font='bold 37px system-ui, sans-serif';exitCtx.fillStyle='#ffffff';exitCtx.textAlign='center';exitCtx.textBaseline='middle';exitCtx.fillText('Back to Aimee’s Portfolio',384,91);exitTexture.needsUpdate=true;}
 const exitTexture=new THREE.CanvasTexture(exitCanvas);exitTexture.colorSpace=THREE.SRGBColorSpace;
-const exitMesh=new THREE.Mesh(new THREE.PlaneGeometry(.83,.195),new THREE.MeshBasicMaterial({map:exitTexture,transparent:true,depthTest:false,side:THREE.DoubleSide}));exitMesh.renderOrder=1000;exitPanel.add(exitMesh);paintExit();
+const exitMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.28),new THREE.MeshBasicMaterial({map:exitTexture,transparent:true,depthTest:true,side:THREE.DoubleSide}));exitMesh.renderOrder=2;exitPanel.add(exitMesh);paintExit();
 const exitRay=new THREE.Raycaster();let exitHovered=false;
-function isExitTarget(target){if(!renderer.xr.isPresenting||!exitPanel.visible)return false;target.updateWorldMatrix(true,false);exitMesh.updateWorldMatrix(true,false);exitRay.set(target.getWorldPosition(new THREE.Vector3()),new THREE.Vector3(0,0,-1).applyQuaternion(target.getWorldQuaternion(new THREE.Quaternion())));exitRay.far=3;return exitRay.intersectObject(exitMesh,false).length>0;}
+function isExitTarget(target){if(!renderer.xr.isPresenting||!exitPanel.visible)return false;target.updateWorldMatrix(true,false);exitMesh.updateWorldMatrix(true,false);exitRay.set(target.getWorldPosition(new THREE.Vector3()),new THREE.Vector3(0,0,-1).applyQuaternion(target.getWorldQuaternion(new THREE.Quaternion())));exitRay.far=12;return exitRay.intersectObject(exitMesh,false).length>0;}
 function updateExitHover(){const hovering=renderer.xr.isPresenting&&holders.some(h=>h.input&&isExitTarget(h.target));if(hovering!==exitHovered){exitHovered=hovering;paintExit(hovering);}}
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);const Q=()=>new THREE.Quaternion();
 const clamp=(v,max)=>{if(v.length()>max)v.setLength(max);return v;};
