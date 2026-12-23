@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b202a"><title>Medical Lab | VR Walkthrough</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/addons/":"./vendor/examples/jsm/"}}</script></head>
+<body><main id="view" aria-label="Interactive medical laboratory"></main>
+<header><div class="brand"><span class="cross">+</span><div><small>INTERACTIVE 3D EXPERIENCE</small><h1>Medical Laboratory</h1></div></div><div class="actions"><button id="equipment">Equipment</button><button id="stations" title="Show or hide informational markers">Stations: on</button><button id="reset">Reset</button></div></header>
+<div id="loading" class="overlay"><div class="loadcard"><div class="cross large">+</div><h2>Preparing the laboratory</h2><p id="loadtext">Loading the 3D model and textures…</p><div class="track"><div id="progress"></div></div><p class="muted">A WebGL / WebXR walkthrough</p></div></div>
+<div id="info" hidden><button id="close" aria-label="Close information">×</button><small>LAB STATION</small><h2 id="infoTitle"></h2><p id="infoText"></p></div>
+<footer><div class="controls"><span class="dot"></span><span><b>Desktop:</b> WASD / arrows to move · drag to look · select a teal label</span><span class="vrhelp"><b>VR:</b> left stick move · right stick snap turn · trigger teleport / select</span></div><div id="vrmount"></div><div id="xrstatus" role="status"></div></footer>
+<div id="touch" aria-label="Touch movement"><button data-key="KeyW">▲</button><div><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div></div>
+<script type="module" src="main.js"></script></body></html>
