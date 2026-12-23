@@ -5,3 +5,5 @@
 .playHelp,body.playing #hud small:first-of-type,body.playing #crosshair{display:none}
 body.playing #hud .playHelp{display:block}body.playing #hud{max-width:360px}
 body.playing #mobile{opacity:.38}body.playing #mobile:hover{opacity:1}
+
+#exit-world{position:fixed;right:14px;top:14px;z-index:8;background:#133b55;color:#fff;border:2px solid #79e5e6;border-radius:999px;padding:12px 17px;font-weight:700;box-shadow:0 4px 18px #0008;min-height:46px}#exit-world:hover,#exit-world:focus-visible{background:#227c8e;outline:2px solid #fff}body.in-vr #exit-world{display:none}@media(max-width:550px){#exit-world{top:auto;bottom:12px;right:12px;font-size:12px;padding:11px 13px}#mobile{bottom:75px}}

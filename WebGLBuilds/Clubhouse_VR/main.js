@@ -17,8 +17,26 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-per
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFramebufferScaleFactor(.9);
 document.body.prepend(renderer.domElement);
+const RETURN_WORLD='https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/AimeeShounPortfolio/index.html';
+let exiting=false;
+async function exitToAlienWorld(){
+ if(exiting)return;exiting=true;
+ try{const session=renderer.xr.getSession();if(session)await session.end();}catch(e){console.warn('XR session exit:',e);}
+ window.location.assign(RETURN_WORLD);
+}
+document.querySelector('#exit-world').addEventListener('click',exitToAlienWorld);
 const rig=new THREE.Group();scene.add(rig);rig.position.set(1.4546,.015,-.834);
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.045,100);camera.position.set(0,1.6,0);camera.rotation.order='YXZ';rig.add(camera);scene.userData.clubhouseCamera=camera;
+// A real 3D exit control, visible inside the headset (DOM overlays are not visible in immersive VR).
+const exitPanel=new THREE.Group();camera.add(exitPanel);exitPanel.position.set(0,-.36,-1.15);exitPanel.visible=false;
+const exitCanvas=document.createElement('canvas');exitCanvas.width=768;exitCanvas.height=180;
+const exitCtx=exitCanvas.getContext('2d');
+function paintExit(hover=false){exitCtx.clearRect(0,0,768,180);exitCtx.fillStyle=hover?'#287e91':'#153d58';exitCtx.beginPath();exitCtx.roundRect(6,6,756,168,40);exitCtx.fill();exitCtx.lineWidth=9;exitCtx.strokeStyle=hover?'#ffffff':'#7ee9ec';exitCtx.stroke();exitCtx.font='bold 49px system-ui, sans-serif';exitCtx.fillStyle='#ffffff';exitCtx.textAlign='center';exitCtx.textBaseline='middle';exitCtx.fillText('← BACK TO ALIEN WORLD',384,91);exitTexture.needsUpdate=true;}
+const exitTexture=new THREE.CanvasTexture(exitCanvas);exitTexture.colorSpace=THREE.SRGBColorSpace;
+const exitMesh=new THREE.Mesh(new THREE.PlaneGeometry(.83,.195),new THREE.MeshBasicMaterial({map:exitTexture,transparent:true,depthTest:false,side:THREE.DoubleSide}));exitMesh.renderOrder=1000;exitPanel.add(exitMesh);paintExit();
+const exitRay=new THREE.Raycaster();let exitHovered=false;
+function isExitTarget(target){if(!renderer.xr.isPresenting||!exitPanel.visible)return false;target.updateWorldMatrix(true,false);exitMesh.updateWorldMatrix(true,false);exitRay.set(target.getWorldPosition(new THREE.Vector3()),new THREE.Vector3(0,0,-1).applyQuaternion(target.getWorldQuaternion(new THREE.Quaternion())));exitRay.far=3;return exitRay.intersectObject(exitMesh,false).length>0;}
+function updateExitHover(){const hovering=renderer.xr.isPresenting&&holders.some(h=>h.input&&isExitTarget(h.target));if(hovering!==exitHovered){exitHovered=hovering;paintExit(hovering);}}
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);const Q=()=>new THREE.Quaternion();
 const clamp=(v,max)=>{if(v.length()>max)v.setLength(max);return v;};
 const finite=p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z);
@@ -95,7 +113,7 @@ function createControllers(){for(let i=0;i<2;i++){
  const shape=new THREE.Mesh(new THREE.CapsuleGeometry(.022,.075,4,8),new THREE.MeshStandardMaterial({color:i===0?0x49b8dc:0xe8ac65,roughness:.65}));shape.rotation.x=Math.PI/2;grip.add(shape);
  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(),V(0,0,-1)]),new THREE.LineBasicMaterial({color:0xa3e8ff,transparent:true,opacity:.5}));line.scale.z=2.5;target.add(line);h.line=line;
  target.addEventListener('connected',ev=>{h.input=ev.data;h.sampled=false;});target.addEventListener('disconnected',()=>{release(h);h.input=null;h.sampled=false;});
- target.addEventListener('squeezestart',()=>xrGrab(h,'squeeze'));target.addEventListener('squeezeend',()=>{if(h.source==='squeeze')release(h);});target.addEventListener('selectstart',()=>{if(!match?.select(h))xrGrab(h,'select')});target.addEventListener('selectend',()=>{if(h.source==='select')release(h);});
+ target.addEventListener('squeezestart',()=>xrGrab(h,'squeeze'));target.addEventListener('squeezeend',()=>{if(h.source==='squeeze')release(h);});target.addEventListener('selectstart',()=>{if(isExitTarget(target)){exitToAlienWorld();return;}if(!match?.select(h))xrGrab(h,'select')});target.addEventListener('selectend',()=>{if(h.source==='select')release(h);});
  }}
 function desktopPose(dt){const p=camera.getWorldPosition(V()),q=camera.getWorldQuaternion(Q());sample(desktop,p,q,dt);}
 function desktopToggle(){if(!ready||renderer.xr.isPresenting)return;if(desktop.held){release(desktop);return;}desktopPose(.016);const e=rayPick(desktop.position,V(0,0,-1).applyQuaternion(desktop.rotation),3.5);if(e){take(desktop,e,'desktop',true);desktop.offset.set(.15,-.15,-.85);}}
@@ -110,7 +128,7 @@ function locomote(dir){fall=Math.max(-5,fall-9.81*FIXED);const p=player.translat
  character.computeColliderMovement(playerCollider,wanted,undefined,GROUP_PLAYER);const m=character.computedMovement();player.setNextKinematicTranslation({x:p.x+m.x,y:p.y+m.y,z:p.z+m.z});if(character.computedGrounded()&&fall<0)fall=0;
  rig.position.x+=m.x-extra.x;rig.position.y+=m.y;rig.position.z+=m.z-extra.z;rig.updateMatrixWorld(true);
 }
-function frame(ms,xrFrame){if(xrFrame&&renderer.xr.isPresenting){const ref=renderer.xr.getReferenceSpace();const pose=ref&&xrFrame.getViewerPose(ref);if(pose){const t=pose.transform;xrHeadPos.set(t.position.x,t.position.y,t.position.z);xrHeadQuat.set(t.orientation.x,t.orientation.y,t.orientation.z,t.orientation.w);}}const dt=lastTime?Math.min((ms-lastTime)/1000,.05):1/90;lastTime=ms;if(ready){const dir=moveInput();rig.updateMatrixWorld(true);if(renderer.xr.isPresenting){for(const h of holders){if(!h.input)continue;const [p,q]=controllerPose(h);sample(h,p,q,dt);h.line.visible=!h.held;h.line.scale.z=match?.playing?3.7:2.5;}}else desktopPose(dt);
+function frame(ms,xrFrame){if(xrFrame&&renderer.xr.isPresenting){const ref=renderer.xr.getReferenceSpace();const pose=ref&&xrFrame.getViewerPose(ref);if(pose){const t=pose.transform;xrHeadPos.set(t.position.x,t.position.y,t.position.z);xrHeadQuat.set(t.orientation.x,t.orientation.y,t.orientation.z,t.orientation.w);}}updateExitHover();const dt=lastTime?Math.min((ms-lastTime)/1000,.05):1/90;lastTime=ms;if(ready){const dir=moveInput();rig.updateMatrixWorld(true);if(renderer.xr.isPresenting){for(const h of holders){if(!h.input)continue;const [p,q]=controllerPose(h);sample(h,p,q,dt);h.line.visible=!h.held;h.line.scale.z=match?.playing?3.7:2.5;}}else desktopPose(dt);
  accum=Math.min(accum+dt,.075);let steps=0;while(accum>=FIXED&&steps++<9){locomote(dir);for(const h of holders){if(h.held){h.grip.getWorldPosition(h.position);h.grip.getWorldQuaternion(h.rotation);driveHeld(h);}}if(desktop.held){camera.getWorldPosition(desktop.position);camera.getWorldQuaternion(desktop.rotation);driveHeld(desktop);}world.step();accum-=FIXED;}
  match.update(dt);for(const e of entities){if(e.inactive||(!e.owner&&e.body.isSleeping()))continue;const p=e.body.translation();if(!finite(p)||p.y<-.20||p.y>3.25||p.x<-3.3||p.x>5.1||p.z<-6.7||p.z>2.5)resetProp(e);else sync(e);}
  }renderer.render(scene,camera);}
@@ -125,8 +143,8 @@ function seat(){
  rig.updateMatrixWorld(true);player.setTranslation({x:-.24385,y:CENTER+.018,z:.885},true);
  for(const h of holders)h.sampled=false;
 }
-renderer.xr.addEventListener('sessionstart',()=>{release(desktop);document.body.classList.add('in-vr');rig.rotation.set(0,0,0);xrHeadPos.set(0,0,0);xrHeadQuat.identity();camera.position.set(0,0,0);camera.rotation.set(0,0,0);camera.updateMatrixWorld(true);for(const h of holders)h.sampled=false;});
-renderer.xr.addEventListener('sessionend',()=>{document.body.classList.remove('in-vr');for(const h of holders)release(h);yaw=rig.rotation.y;rig.rotation.set(0,0,0);camera.position.set(0,EYE,0);camera.rotation.set(0,yaw,0);});
+renderer.xr.addEventListener('sessionstart',()=>{release(desktop);document.body.classList.add('in-vr');exitPanel.visible=true;rig.rotation.set(0,0,0);xrHeadPos.set(0,0,0);xrHeadQuat.identity();camera.position.set(0,0,0);camera.rotation.set(0,0,0);camera.updateMatrixWorld(true);for(const h of holders)h.sampled=false;});
+renderer.xr.addEventListener('sessionend',()=>{document.body.classList.remove('in-vr');exitPanel.visible=false;for(const h of holders)release(h);yaw=rig.rotation.y;rig.rotation.set(0,0,0);camera.position.set(0,EYE,0);camera.rotation.set(0,yaw,0);});
 let pointer=false,lastX=0,lastY=0,downX=0,downY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(renderer.xr.isPresenting||match?.click(e))return;pointer=true;lastX=downX=e.clientX;lastY=downY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});renderer.domElement.addEventListener('pointermove',e=>{if(match?.playing&&desktop.held?.frame)match.cursor(e);if(!pointer||renderer.xr.isPresenting)return;yaw-=(e.clientX-lastX)*.003;pitch=THREE.MathUtils.clamp(pitch-(e.clientY-lastY)*.003,-1.35,1.35);camera.rotation.set(pitch,yaw,0);lastX=e.clientX;lastY=e.clientY;});renderer.domElement.addEventListener('pointerup',e=>{if(!pointer)return;pointer=false;if(Math.hypot(e.clientX-downX,e.clientY-downY)<8)desktopToggle();});renderer.domElement.addEventListener('pointercancel',()=>pointer=false);
 window.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyE','KeyF','KeyR'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.repeat)return;if(e.code==='KeyE')desktopToggle();if(e.code==='KeyF')release(desktop,true);if(e.code==='KeyR')resetAll();});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());document.querySelectorAll('[data-key]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(b.dataset.key);});for(const t of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(t,()=>keys.delete(b.dataset.key));});document.querySelector('#grab').onclick=desktopToggle;document.querySelector('#throw').onclick=()=>release(desktop,true);document.querySelector('#reset').onclick=resetAll;
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
