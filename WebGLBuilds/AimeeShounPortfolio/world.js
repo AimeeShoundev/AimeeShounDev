@@ -2,7 +2,7 @@ import {tower} from './beacon.js'
 import {jungleWildlife} from './wildlife.js?v=18';
 import {guide} from './guide.js?v=26';
 import {layouts} from './layout.js?v=26';
-import {environment} from './environment.js?v=26';
+import {environment} from './environment.js?v=30';
 let forestEnv,wildlife;
 import {passage,curtain} from './portal-travel.js?v=18'
 import {batch} from './batches.js'
@@ -15,8 +15,8 @@ const visits=createVisits();
 import {createTeleport} from './teleport.js?v=18';
 const teleport=createTeleport();
 
-import {createPlay} from './play.js?v=27';
-import {createTreasureSystem} from './treasure.js?v=26';
+import {createPlay} from './play.js?v=29';
+import {createTreasureSystem} from './treasure.js?v=29';
 import * as THREE from './vendor/three.module.js';
 
 
@@ -157,15 +157,26 @@ const keys=new Set(),keyExpiry=new Map(),touchKeys=new Set();let active=true,yaw
 const panel=document.getElementById('worldControls');
 let ocean=null,planet=null,currentWorld='forest';
 const shardRay=new THREE.Raycaster(),shardMouse=new THREE.Vector2();
+// A visible pickup takes priority over the padded sign box, but never the artwork.
+function visibleShard(r){
+ if(currentWorld!=='planet')return null
+ const shard=planet.crystals.pick(r)
+ if(!shard)return null
+ for(const m of planet.markers){
+  const face=r.intersectObject(m.plaque,true)[0]
+  if(face&&face.distance<shard.distance)return null
+ }
+ return shard
+}
 function shardHit(e){
  if(currentWorld!=='planet'||renderer.xr.isPresenting||!document.body.classList.contains('is-exploring')||document.querySelector('dialog[open]'))return;
  const b=renderer.domElement.getBoundingClientRect();
  shardMouse.set((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2);
  shardRay.setFromCamera(shardMouse,camera);shardRay.far=12;
- const h=planet.crystals.pick(shardRay);
+ const h=visibleShard(shardRay);
  if(!h)return;
  shardRay.far=h.distance;
- if(shardRay.intersectObjects(planet.markers.map(m=>m.hit),false).length||treasure.selectRay(shardRay,true))return;
+ if(treasure.selectRay(shardRay,true))return;
  return h;
 }
 renderer.domElement.addEventListener('click',e=>{
@@ -191,9 +202,9 @@ world:()=>currentWorld,
  blocked:()=>document.hidden||!document.body.classList.contains('is-exploring')||document.querySelector('dialog[open]')||vrProjects.active,
  protectedHit:r=>{
  const list=currentWorld==='forest'?projectSigns?.signs:currentWorld==='ocean'?ocean.markers:planet.markers;
- const items=[...(list||[]).map(m=>m.hit),...(gateways.get(currentWorld)||[]).map(g=>g.userData.disk)];
+ const shard=visibleShard(r)
+ const items=[...(shard?[]:list||[]).map(m=>m.hit),...(gateways.get(currentWorld)||[]).map(g=>g.userData.disk)];
  const distance=Math.min(r.intersectObjects(items,false)[0]?.distance??Infinity,treasure.selectRay(r,true)?.distance??Infinity)
- const shard=currentWorld==='planet'&&planet.crystals.pick(r)
  return shard&&shard.distance<distance?shard:{distance}
  }});
 
@@ -232,7 +243,7 @@ switcher.addEventListener("click",async e=>{const b=e.target.closest("[data-worl
  try{
  const clock=renderer.xr.getSession()||window;
  const init=async()=>{
- const module=next==='ocean'&&!ocean?import('./ocean.js?v=26'):next==='planet'&&!planet?import('./planet.js?v=26'):null;
+ const module=next==='ocean'&&!ocean?import('./ocean.js?v=30'):next==='planet'&&!planet?import('./planet.js?v=30'):null;
  await new Promise(r=>clock.requestAnimationFrame(()=>clock.requestAnimationFrame(r)));
  return module
  };
@@ -310,13 +321,13 @@ function groundAt(x,z){
 }
 function canMove(x,z){
  if(!ready||x<bounds.min.x+.5||x>bounds.max.x-.5||z<bounds.min.z+.5||z>bounds.max.z-.5)return false;
- if(forestEnv&&!forestEnv.clear(x,z))return false;
+ if(forestEnv&&!forestEnv.playerClear(x,z))return false;
  const floor=groundAt(x,z),current=groundAt(camera.position.x,camera.position.z);
  if(floor===null||current===null||Math.abs(floor-current)>1.05)return false;
  const dx=x-camera.position.x,dz=z-camera.position.z,len=Math.hypot(dx,dz);if(len<.0001)return true;
  const direction=new THREE.Vector3(dx/len,0,dz/len);
  for(const level of [.65,1.35]){
-  if(forestEnv.blocked(origin.set(camera.position.x,current+level,camera.position.z),direction,len+.3))return false;
+  if(forestEnv.playerBlocked(origin.set(camera.position.x,current+level,camera.position.z),direction,len+.3))return false;
  }
  return true;
 }
@@ -443,7 +454,7 @@ async function loadEditedWorld(){
  stage(100,'Ready');
  // Fetch only the two tiny portal modules when idle. Constructors and assets wait for travel.
  if(!navigator.connection?.saveData&&window.requestIdleCallback)requestIdleCallback(()=>{
- for(const url of ['./ocean.js?v=26','./planet.js?v=26']){
+ for(const url of ['./ocean.js?v=30','./planet.js?v=30']){
  const link=document.createElement('link');link.rel='modulepreload';link.href=url;link.fetchPriority='low';document.head.append(link)
  }
  });
@@ -543,14 +554,15 @@ function worldTarget(includePlay=true){
    }
  }
  const entries=currentWorld==='forest'?projectSigns?.signs:currentWorld==='ocean'?ocean?.markers:planet?.markers;
- for(const m of entries||[]){
+ const crystal=visibleShard(vrRay);
+ for(const m of crystal?[]:entries||[]){
    consider(vrRay.intersectObject(m.hit,false)[0],()=>{
      vrProjects.open(m.title||m.label,m.url,activeScene(),renderer.xr.getCamera());
      window.portfolioDiscovery?.discover(m.title||m.label);
    });
  }
  if(currentWorld==='planet'){
-   const crystal=planet.crystals.pick(vrRay);
+
    if(crystal&&(!best||crystal.distance<best.distance))best={distance:crystal.distance,action:crystal.action,crystal:true};
  }
  consider(treasure.selectRay(vrRay,true),()=>treasure.selectRay(vrRay));
@@ -629,7 +641,7 @@ const axes=left?.userData.source?.gamepad?.axes;
 const axis=axes?.[axes.length>=4?3:1];
 const area=currentWorld==='forest'?null:currentWorld==='ocean'?ocean:planet;
 const terrainHeight=area?area.floor:groundAt;
-const walkable=area?area.canMove:canMove;
+const walkable=area?area.env.playerClear:canMove;
 if(teleport.frame(left,axis,activeScene(),rig,pose,terrainHeight,walkable)){
  for(const c of controllers)c.userData.popupBeam.visible=c.userData.popupDot.visible=false;
  camera.position.copy(rig.position);camera.position.y+=1.7;
@@ -646,7 +658,7 @@ const right=new THREE.Vector3(-dir.z,0,dir.x);
 const delta=dir.clone().multiplyScalar(-z).addScaledVector(right,x);
 if(delta.lengthSq()>1)delta.normalize();
 delta.multiplyScalar(dt*2.5);
-const move=currentWorld==='forest'?canMove:currentWorld==='ocean'?ocean.canMove:planet.canMove;const floor=currentWorld==='forest'?groundAt:currentWorld==='ocean'?ocean.floor:planet.floor;if(delta.x&&move(rig.position.x+delta.x,rig.position.z)){rig.position.x+=delta.x;camera.position.x=rig.position.x;}if(delta.z&&move(rig.position.x,rig.position.z+delta.z)){rig.position.z+=delta.z;camera.position.z=rig.position.z;}const y=floor(rig.position.x,rig.position.z);if(y!=null)rig.position.y=y;camera.position.copy(rig.position);camera.position.y+=1.7;camera.rotation.set(0,yaw,0);trackHead(pose);if(currentWorld==='forest'){garden?.update(dt);}updatePointers();renderer.render(activeScene(),vrCamera);}
+const move=currentWorld==='forest'?canMove:currentWorld==='ocean'?ocean.env.playerClear:planet.env.playerClear;const floor=currentWorld==='forest'?groundAt:currentWorld==='ocean'?ocean.floor:planet.floor;if(delta.x&&move(rig.position.x+delta.x,rig.position.z)){rig.position.x+=delta.x;camera.position.x=rig.position.x;}if(delta.z&&move(rig.position.x,rig.position.z+delta.z)){rig.position.z+=delta.z;camera.position.z=rig.position.z;}const y=floor(rig.position.x,rig.position.z);if(y!=null)rig.position.y=y;camera.position.copy(rig.position);camera.position.y+=1.7;camera.rotation.set(0,yaw,0);trackHead(pose);if(currentWorld==='forest'){garden?.update(dt);}updatePointers();renderer.render(activeScene(),vrCamera);}
 loadEditedWorld();
 
 const instructionBoards=new Map(),navigationHubs=new Map();
@@ -739,7 +751,7 @@ function frame(now,xrFrame){
   const len=Math.hypot(forward,side)||1;forward/=len;side/=len;
   const speed=4
  const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*dt*speed,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*dt*speed;
-  const canMoveFn=currentWorld==='ocean'?ocean.canMove:currentWorld==='planet'?planet.canMove:canMove;
+  const canMoveFn=currentWorld==='ocean'?ocean.env.playerClear:currentWorld==='planet'?planet.env.playerClear:canMove;
   if(canMoveFn(camera.position.x+dx,camera.position.z))camera.position.x+=dx;
   if(canMoveFn(camera.position.x,camera.position.z+dz))camera.position.z+=dz;
   const activeFloor=currentWorld==='ocean'?ocean.floor(camera.position.x,camera.position.z):currentWorld==='planet'?planet.floor(camera.position.x,camera.position.z):groundAt(camera.position.x,camera.position.z);if(activeFloor!==null)camera.position.y+=(activeFloor+1.7-camera.position.y)*Math.min(dt*12,1);

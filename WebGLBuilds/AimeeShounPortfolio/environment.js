@@ -60,6 +60,26 @@ export async function environment(scene,id){
   }
   p.needsUpdate=true;geo.computeBoundingBox();geo.computeBoundingSphere();
  }
+ // In AlienPlanet.glb the eastern trilithon straddles the Cathedral approach.
+ // Move its two uprights and lintel together, leaving the circular platform fixed.
+ if(id==='planet'){
+  const arch=root.getObjectByName('Meeting_circle')
+  if(arch?.isMesh){
+   const p=arch.geometry.attributes.position,v=new T.Vector3(),inv=arch.matrixWorld.clone().invert()
+   const first=2422,last=3223
+   const points=[]
+   for(let i=first;i<=last&&i<p.count;i++){
+    v.fromBufferAttribute(p,i).applyMatrix4(arch.matrixWorld)
+    if(v.x<23.1||v.x>24.8||v.z< -18||v.z> -12.9)break
+    v.z-=1.55
+    points.push(v.clone().applyMatrix4(inv))
+   }
+   if(points.length===last-first+1){
+    points.forEach((v,i)=>p.setXYZ(first+i,v.x,v.y,v.z))
+    p.needsUpdate=true;arch.geometry.computeBoundingBox();arch.geometry.computeBoundingSphere()
+   }
+  }
+ }
  const groundAt=verticalIndex(ground)
  let caveMesh
  if(id==='forest'){
@@ -68,15 +88,26 @@ export async function environment(scene,id){
   fitGrotto(caveMesh,(x,z)=>groundAt(x,z,15,40)??0)
   solid.push(caveMesh)
  }
- const obstacleAt=verticalIndex(solid);
+ // Scenery rocks still exclude animal routes and item placements.
+ const isRock=o=>/outcrops|basalt|reef_foundations|limestone|^rocks?(_|$)/i.test(o.name);
+ const fixed=verticalIndex(solid.filter(o=>!isRock(o)));
+ const rocks=verticalIndex(solid.filter(isRock));
+ const blocked=(origin,dir,len)=>fixed.blocked(origin,dir,len)||rocks.blocked(origin,dir,len);
+ function occupied(x,z,y,player){
+  return fixed(x,z,y+2.1,1.95)!==null||(!player&&rocks(x,z,y+2.1,1.95)!==null);
+ }
+ function playerClear(x,z){
+  const limit=id==='ocean'?45:id==='planet'?60:Infinity;
+  return Math.abs(x)<limit&&Math.abs(z)<limit&&clear(x,z,.45,true);
+ }
  const circleMeshes=[];if(id==='planet')root.traverse(o=>{if(o.isMesh&&/Meeting_circle/i.test(o.name))circleMeshes.push(o)});
  const circle= circleMeshes.length?verticalIndex(circleMeshes):null;
  // The planet caves have their own sloped floors over the landscape.
  // Sample below the roof, leaving the walls and overhead rock in the obstacle index.
  const cave=id==='planet'?verticalIndex(solid.filter(o=>/grotto|cathedral|tidal_passage/i.test(o.name)&&!/crystal/i.test(o.name))):null;
  function floor(x,z){
-  const base=groundAt(x,z,bounds.max.y+10,bounds.max.y-bounds.min.y+20);
-  if(base!==null&&circle){const h=circle(x,z,2,9);if(h!==null&&h>base)return h;}
+  let base=groundAt(x,z,bounds.max.y+10,bounds.max.y-bounds.min.y+20);
+  if(base!==null&&circle){const h=circle(x,z,2,9);if(h!==null&&h>base){if(x<22||x>28||Math.abs(z+13)>3.85)return h;base=h;}}
   if(!cave||base===null)return base;
   let top;
   if(Math.abs(x)<3.65&&z>=2&&z<=27.8)top=Math.max(-2.8,Math.min(0,(4-z)*.24))+.56;
@@ -84,14 +115,14 @@ export async function environment(scene,id){
   else return base;
   return Math.max(base,cave(x,z,top,3.5)??base);
  }
- function clear(x,z,r=.45){
+ function clear(x,z,r=.45,player=false){
   const [px,pz]=layouts[id].portals[1];if(Math.hypot(x-px-2.15,z-pz+2.5)<.83+r)return false;
   const y=floor(x,z);
-  if(y===null||obstacleAt(x,z,y+2.1,1.95)!==null)return false;
+  if(y===null||occupied(x,z,y,player))return false;
   for(let i=0;i<4;i++){
    const u=x+(i===0?r:i===1?-r:0), v=z+(i===2?r:i===3?-r:0);
    const h=floor(u,v);
-   if(h===null||Math.abs(h-y)>(circle&&x>8&&x<28&&z>-26&&z<-6?2.5:.85)||obstacleAt(u,v,y+2.1,1.95)!==null)return false;
+   if(h===null||Math.abs(h-y)>(circle&&x>8&&x<28&&z>-26&&z<-6?2.5:.85)||occupied(u,v,y,player))return false;
   }
   return true;
  }
@@ -132,7 +163,7 @@ export async function environment(scene,id){
   }
  });
  sections(scene,root)
- return {blocked:obstacleAt.blocked,root,gltf,ground,solid,bounds,floor,clear,spot,spawn,hub,layout};
+ return {blocked,playerBlocked:fixed.blocked,playerClear,root,gltf,ground,solid,bounds,floor,clear,spot,spawn,hub,layout};
 }
 
 // Keep collision geometry intact. Sections share the original vertex buffers.
