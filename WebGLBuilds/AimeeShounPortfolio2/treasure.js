@@ -1,4 +1,4 @@
-import {jewel,rainbowColors} from './jewels.js?v=29'
+import {jewel,rainbowColors} from './jewels.js?v=31'
 import {layouts} from './layout.js?v=26';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
