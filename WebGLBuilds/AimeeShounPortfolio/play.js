@@ -1,7 +1,7 @@
 import {layouts} from './layout.js?v=26';
 import * as T from './vendor/three.module.js'
 import {V,pos,add,model,board,preload,effects} from './play-kit.js?v=26'
-import {range,bubbles,finds} from './activities.js?v=29'
+import {range,bubbles,finds} from './activities.js?v=31'
 import {equipment} from './equipment.js?v=18'
 const enabled={range:true,bubbles:true,finds:true}
 export function createPlay({renderer,camera,world,blocked,protectedHit,turn,restoreView,redTarget}){

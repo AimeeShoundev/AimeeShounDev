@@ -1,4 +1,4 @@
-import {jewel,rainbowColors} from './jewels.js?v=29'
+import {jewel,rainbowColors} from './jewels.js?v=31'
 import * as T from './vendor/three.module.js'
 import {V,pos,up,tau,colors,add,model,ball,board,pool,bubble,preload} from './play-kit.js?v=26'
 const {sin,cos,random}=Math

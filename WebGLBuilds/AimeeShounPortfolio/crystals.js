@@ -1,4 +1,4 @@
-import {jewel,rainbowColors} from './jewels.js?v=29'
+import {jewel,rainbowColors} from './jewels.js?v=31'
 import * as T from './vendor/three.module.js';
 export function createCrystals(scene,floor,clear,rocks,extra=[]){
  const colors=rainbowColors;
