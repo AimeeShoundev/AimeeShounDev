@@ -49,7 +49,8 @@ export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIE
  const panel=document.createElement('canvas');panel.width=1024;panel.height=768;
  const ctx=panel.getContext('2d'),tex=new T.CanvasTexture(panel);tex.colorSpace=T.SRGBColorSpace;
  const board=new T.Mesh(new T.PlaneGeometry(1.48,1.11),new T.MeshBasicMaterial({map:tex,toneMapped:false,transparent:true,side:T.DoubleSide,depthWrite:false}));
- board.position.set(1.16,1.62,-1.94);board.rotation.y=-.32;scene.add(board);
+ // Keep the menu left of the table, away from the doorway exit control.
+ board.position.set(-1.72,1.58,-1.32);board.rotation.y=.48;scene.add(board);
  const sprites={};
  const names=['logo_ping_pong_practice','panel_background_blank','scoreboard_you_vs_rival','stats_rally_longest'];
  const buttonsDef=[
@@ -68,7 +69,7 @@ export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIE
  function print(s,x,y,size,col='#fff'){ctx.fillStyle=col;ctx.font='800 '+size+'px system-ui';ctx.textAlign='center';ctx.fillText(String(s),x,y)}
  let lastUI='';
  function draw(force=false){
-  const info=playing?(c.done?c.note:!c.live&&!hasBat()?'Grab a paddle':!c.live&&c.delay<=0&&!c.server?(vr()?'Trigger to toss':'Click to serve'):c.note):'Choose a mode';
+  const info=playing?(c.done?c.note:!c.live&&!hasBat()?'Grab a paddle':!c.live&&c.delay<=0&&!c.server?(vr()?'Trigger to auto-serve':'Click to auto-serve'):c.note):'Choose a mode';
   const sig=[info,c.score[0],c.score[1],c.rally,c.best,c.practice,c.server,c.done,playing,activeTab,hoverId,pressedId,readyImages].join('|');
   if(!force&&lastUI===sig)return;lastUI=sig;
   ctx.clearRect(0,0,1024,768);
@@ -179,6 +180,14 @@ export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIE
   cursor(e);if(!c.live&&!c.server&&c.delay<=0){serve=autoServe=true;stroke=1}
   else if(!autoServe&&stroke>.33)stroke=0;return true
  }
+ function automaticPlayerServe(x){
+  // One-click/trigger serve: bounce on the player's half, clear the net,
+  // then land on the rival's half for the AI to return.
+  c.toss(x);c.hit(0);
+  c.b.p.set(clamp(x,X-.35,X+.35),Y+.27,Z+1.07);
+  c.b.v.set((X-c.b.p.x)*.65,-.42,-3.8);c.b.w.set(0,0,0);
+  c.timer=.12;c.lock=0;autoServe=false;stroke=1;
+ }
  function update(seconds){
   if(pressedId&&performance.now()>=pressedUntil){pressedId='';draw(true)}
   if(playing){
@@ -205,7 +214,7 @@ export function setup({scene,model,holders,desktop,entities,renderer,world,RAPIE
      if(hasBat())c.delay-=dt;
      if(c.delay<=0&&hasBat()&&(c.server||serve)){
       const h=c.hands[0].active?c.hands[0]:c.hands[1];
-      c.toss(vr()?h.p.x:X+mouseX);serve=false
+      if(c.server===0)automaticPlayerServe(vr()?h.p.x:X+mouseX);else c.toss(vr()?h.p.x:X+mouseX);serve=false
      }
     }
     c.step();acc-=dt
