@@ -67,7 +67,7 @@ export function installLatches(cart,targets,enabled){
          pose(a,T.MathUtils.clamp(a.t+Math.sign(a.goal-a.t)*speed*dt,0,1));
          a.locked=a.t===1;
        }
-       a.pick.visible=a.cue.visible=enabled()&&!a.locked;
+       a.pick.visible=a.cue.visible=enabled()&&!a.locked&&a.goal===0;
      }
    },
    reset(){

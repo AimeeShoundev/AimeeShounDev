@@ -137,15 +137,6 @@ export function installMotion(lab,scene,texture,obstacles){
    const guide=new T.Mesh(new T.TorusGeometry(.047,.004,8,40),new T.MeshBasicMaterial({color:0x138aff}));
    scene.add(guide);guide.position.copy(p);guide.visible=false;return guide;
  });
- const outlines=new Map();
- function highlight(mesh,on){
-   if(mesh?.material?.colorWrite===false||!mesh?.isMesh||panel.keys.includes(mesh))return;
-   if(!outlines.has(mesh)){
-     const edge=new T.LineSegments(new T.EdgesGeometry(mesh.geometry,43),new T.LineBasicMaterial({color:0x008aff}));
-     mesh.add(edge);outlines.set(mesh,edge);
-   }
-   outlines.get(mesh).visible=on;
- }
  let hover=new Set();
  const point=r=>r.c.localToWorld(new T.Vector3(0,0,-r.drag.depth));
  function release(r){
@@ -195,13 +186,12 @@ export function installMotion(lab,scene,texture,obstacles){
    },
    release,
    update(dt,vr=false,hands=[]){
-     if(!panel.paused)latches.update(dt);
-     bays.outlineCart(ready());jaws.update(dt);
+     latches.update(panel.paused?0:dt);
+     bays.outlineCart(ready()&&!panel.paused&&!rolling);jaws.update(dt);
      bays.update(dt);if(colored)shade(true);
      const active=vr?hands.filter(r=>r.connected):[];
      const next=new Set(active.map(r=>r.hover).filter(Boolean));
-     for(const o of hover)if(!next.has(o))highlight(o,false);
-     for(const o of next)if(!hover.has(o))highlight(o,true);
+
      hover=next;
      panel.update(dt,active.find(r=>r.source?.handedness==='left'),hover,active.find(r=>r.source?.handedness==='right'));
      if(owner&&(!active.includes(owner)||panel.paused))release(owner);

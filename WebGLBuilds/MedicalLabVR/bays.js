@@ -1,3 +1,4 @@
+import {stroke} from './outline.js';
 import * as T from 'three';
 
 export function installBays(scene,cart,targets){
@@ -9,7 +10,7 @@ export function installBays(scene,cart,targets){
  };
  const meshes=[];
  cart.getObjectByName('Cart_Skeleton_StaticMesh').traverse(o=>{if(o.isMesh)meshes.push(o)});
- const frame=meshes.map(outline);
+ const frame=meshes.map(o=>stroke(o,new T.EdgesGeometry(o.geometry,65),1.05));
  const slots=[],items=[];
  let held=null,over=null,filled=0;
  for(let i=1;i<=4;i++){
