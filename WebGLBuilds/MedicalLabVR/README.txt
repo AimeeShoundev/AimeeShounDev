@@ -44,7 +44,9 @@ NOTES
 EQUIPMENT DEMO
   Select Equipment to move to a close view on desktop or touch.
   Select a teal label to animate a part. Select again to reverse.
-  Load all four containers to unlock the cart. Drag up on the loaded cart
+  Load all four containers. Drag each blue latch down or click it to close.
+  In VR, hold grip and pull down or inward, or use the trigger. Both
+  latches must snap shut before the cart unlocks. Drag up on the cart
   or select Dock cart to roll it to the machine. Reset to start again.
   Lift & turn raises and rotates the rack. Swing clamps pivots the four clamps.
   Release plug moves a tethered connector. Snap plug returns it.
