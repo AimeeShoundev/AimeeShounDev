@@ -23,7 +23,7 @@ export function installBays(scene,cart,targets){
    targets.push(source);
  }
  function reset(){
-   held=over=null;filled=0;frame.forEach(e=>e.visible=true);
+   held=over=null;filled=0;frame.forEach(e=>e.visible=false);
    for(const s of slots){
      s.full=false;s.body.visible=false;
    }
@@ -56,7 +56,7 @@ export function installBays(scene,cart,targets){
    if(over&&!cancel){
      item.source.visible=false;over.full=true;over.body.visible=true;
 
-     filled++;frame.forEach(e=>e.visible=filled<4);
+     filled++;
      hand?.source?.gamepad?.hapticActuators?.[0]?.pulse(.55,65);
    }
    item.edge.visible=false;item.group.position.copy(item.home);held=over=null;
@@ -68,5 +68,5 @@ export function installBays(scene,cart,targets){
      else move(new T.Ray(r.c.getWorldPosition(new V()),r.c.getWorldDirection(new V()).negate()));
    }
  }
- return {reset,begin,move,end,update,filled:i=>slots[i]?.full,get active(){return !!held},get hand(){return held?.hand}};
+ return {outlineCart(on){frame.forEach(e=>e.visible=on)},reset,begin,move,end,update,filled:i=>slots[i]?.full,get active(){return !!held},get hand(){return held?.hand}};
 }

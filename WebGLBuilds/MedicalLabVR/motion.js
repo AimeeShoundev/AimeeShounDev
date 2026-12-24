@@ -1,3 +1,4 @@
+import {installClamps} from './clamps.js';
 import {installLatches} from './latches.js';
 import {installBays} from './bays.js';
 import {remote} from './hands.js';
@@ -32,7 +33,8 @@ export function installMotion(lab,scene,texture,obstacles){
    function set(value){goal=value;tag.material.map=maps[goal];}
    const select=()=>{
      if(tag===cartTag){if(ready()&&!owner&&!panel.paused)rolling=true;return;}
-     if((tag===motions[2].tag||tag===motions[3].tag)&&!docked)return;
+     if(tag===motions[2].tag){jaws.next();return;}
+     if(tag===motions[3].tag&&(!docked||!jaws.done))return;
      if(!owner&&!panel.paused&&!bays.active)set(1-goal)};
    for(const part of [tag,...parts])part.traverse(o=>{
      if(o.isMesh||o.isSprite){o.userData.activate=select;targets.push(o);}
@@ -92,9 +94,8 @@ export function installMotion(lab,scene,texture,obstacles){
    }
  }
 
- control(['Swing clamps','Restore clamps'],[-.19,1.51,-1.52],clamps,.55,t=>{
-   for(const c of clamps)c.rotation.z=-t*1.13;
- });
+ const jaws=installClamps(clamps,targets,()=>docked&&!panel.paused);
+ control(['Open next clamp','Open next clamp'],[-.19,1.51,-1.52],[],.38,()=>{});
  const button=find('Manipulator_button');
  const press=button.position.clone();
  control(['Lift & turn','Lower rack'],[-.14,1.51,-.13],[button,head.getObjectByName('visible_Moving_head2')],3.2,t=>{
@@ -195,6 +196,7 @@ export function installMotion(lab,scene,texture,obstacles){
    release,
    update(dt,vr=false,hands=[]){
      if(!panel.paused)latches.update(dt);
+     bays.outlineCart(ready());jaws.update(dt);
      bays.update(dt);if(colored)shade(true);
      const active=vr?hands.filter(r=>r.connected):[];
      const next=new Set(active.map(r=>r.hover).filter(Boolean));
@@ -210,7 +212,8 @@ export function installMotion(lab,scene,texture,obstacles){
          m.tag.visible=m.tag.visible&&ready()&&!rolling&&!owner;
          continue;
        }
-       if(m===motions[2]||m===motions[3])m.tag.visible&&=docked;
+       if(m===motions[2])m.tag.visible&&=docked&&!jaws.done;
+       if(m===motions[3])m.tag.visible&&=docked&&jaws.done;
        if(!panel.paused&&owner?.drag.index!==motions.indexOf(m))m.update(dt);
      }
      if(owner){
@@ -223,6 +226,6 @@ export function installMotion(lab,scene,texture,obstacles){
        }
      }
    },
-   reset(){latches.reset();if(bays.hand)bays.hand.drag=null;bays.reset();release(owner);swap(false);panel.reset();shade(false);for(const m of motions)m.reset();}
+   reset(){latches.reset();if(bays.hand)bays.hand.drag=null;bays.reset();release(owner);swap(false);jaws.reset();panel.reset();shade(false);for(const m of motions)m.reset();}
  };
 }
