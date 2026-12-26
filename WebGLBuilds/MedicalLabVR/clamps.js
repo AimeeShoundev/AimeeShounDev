@@ -11,13 +11,13 @@ export function installClamps(groups,targets,enabled){
    });
    const center=new T.Box3().setFromObject(mesh,true).getCenter(new T.Vector3());
    const edge=stroke(mesh,mesh.geometry,2.4,true);
-   const hit=new T.Mesh(new T.BoxGeometry(.095,.112,.112),
+   const hit=new T.Mesh(new T.BoxGeometry(.095,.112,.158),
      new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
    hit.position.copy(group.worldToLocal(center));group.add(hit);hit.visible=false;
-   const unit={jaws,edge,hit,t:0,started:false,open(){
-     if(enabled()){unit.started=true;edge.visible=hit.visible=false;}
+   const unit={jaws,edge,hit,t:0,started:false,close(){
+     if(enabled()&&!unit.started){unit.started=true;edge.visible=hit.visible=false;}
    }};
-   hit.userData.activate=unit.open;targets.push(hit);
+   hit.userData.activate=unit.close;targets.push(hit);
    return unit;
  });
  function update(dt){
@@ -25,11 +25,11 @@ export function installClamps(groups,targets,enabled){
      if(u.started&&enabled())u.t=Math.min(1,u.t+dt/.38);
      u.hit.visible=enabled()&&!u.started;
      u.edge.visible=u.hit.visible;
-     const angle=.82*u.t*u.t*(3-2*u.t);
+     const angle=.82*(1-u.t*u.t*(3-2*u.t));
      for(const j of u.jaws)j.b.quaternion.copy(j.rest).multiply(new T.Quaternion().setFromAxisAngle(j.axis,angle*j.sign));
    }
  }
- return {update,next(){units.find(u=>!u.started)?.open()},
+ return {update,next(){units.find(u=>!u.started)?.close()},
    get done(){return units.every(u=>u.t===1)},
    reset(){for(const u of units){u.started=false;u.t=0}update(0)}};
 }

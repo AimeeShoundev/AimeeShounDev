@@ -48,7 +48,7 @@ EQUIPMENT DEMO
   In VR, hold grip and pull down or inward, or use the trigger. Both
   latches must snap shut before the cart unlocks. Drag up on the cart
   or select Dock cart to roll it to the machine. Reset to start again.
-  Lift & turn raises and rotates the rack. Select each outlined clamp after docking to open it.
+  Lift & turn raises and rotates the rack. After docking, point at each open clamp and press the trigger once to close it.
   Release plug moves a tethered connector. Snap plug returns it.
   Turn toward the incubator and select Open doors to swing both doors.
   Reset restores all poses and the starting view.

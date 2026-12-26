@@ -95,7 +95,7 @@ export function installMotion(lab,scene,texture,obstacles){
  }
 
  const jaws=installClamps(clamps,targets,()=>docked&&!panel.paused);
- control(['Open next clamp','Open next clamp'],[-.19,1.51,-1.52],[],.38,()=>{});
+ control(['Close next clamp','Close next clamp'],[-.19,1.51,-1.52],[],.38,()=>{});
  const button=find('Manipulator_button');
  const press=button.position.clone();
  control(['Lift & turn','Lower rack'],[-.14,1.51,-.13],[button,head.getObjectByName('visible_Moving_head2')],3.2,t=>{
