@@ -1,5 +1,5 @@
 import {hand} from './hands.js';
-import {createTeleport} from './teleport.js';
+import {createTeleport} from './teleport.js?v=2';
 import {installMotion} from './motion.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -206,22 +206,34 @@ for(let i=0;i<2;i++){
 function axes(src){
  const a=src?.gamepad?.axes;
  if(!a||a.length<2)return [0,0];
- return a.length>=4?[a[2],a[3]]:[a[0],a[1]];
+ // XR Standard reserves the first pair for a touchpad. Some controllers
+ // report the stick there even when they expose a second, idle pair.
+ if(a.length>=4&&Math.hypot(a[2],a[3])>.18)return [a[2],a[3]];
+ return [a[0],a[1]];
 }
 function dead(x){return Math.abs(x)<.18?0:x;}
 function updateVR(dt,xrFrame){
  const left=controllers.find(r=>r.source?.handedness==='left');
  const right=controllers.find(r=>r.source?.handedness==='right');
- const [turn,aimAxis]=axes(left?.source);
- const [strafe,walk]=axes(right?.source);
+ const sources=Array.from(renderer.xr.getSession()?.inputSources??[]);
+ const leftInput=sources.find(s=>s.handedness==='left'&&s.gamepad)??left?.source;
+ const rightInput=sources.find(s=>s.handedness==='right'&&s.gamepad)??right?.source;
+ const [turn,aimAxis]=axes(leftInput);
+ const [strafe,walk]=axes(rightInput);
  const ref=renderer.xr.getReferenceSpace();
- const pose=xrFrame&&ref?xrFrame.getViewerPose(ref):null;
- const head=pose?.transform.position;
- const offset=new THREE.Vector3(head?.x??0,0,head?.z??0).applyQuaternion(rig.quaternion);
+ const frame=xrFrame??renderer.xr.getFrame();
+ const pose=frame&&ref?frame.getViewerPose(ref):null;
+ // The camera is a child of the rig, so its transform is also in tracking space.
+ const head=pose?.transform.position??camera.position;
+ const facing=pose?.transform.orientation??camera.quaternion;
+ const offset=new THREE.Vector3(head.x,0,head.z).applyQuaternion(rig.quaternion);
  const origin=rig.position.clone().add(offset);
- const clear=(x,z)=>valid(x,z)&&!crossesWall(origin.x,origin.z,x,z,.12);
+ const clear=(x,z)=>valid(x,z)&&!crossesWall(origin.x,origin.z,x,z);
+ const pad=leftInput?.gamepad;
+ const stickPressed=pad?.buttons[pad.axes.length>=4?3:2]?.pressed;
+ const pointer=left?.c.visible?left.c:left?.grip;
 
- if(!controllers.some(r=>r.drag)&&teleport.frame(left?.c,aimAxis,scene,rig,pose,()=>0,clear)){
+ if(!controllers.some(r=>r.drag)&&teleport.frame(pointer,stickPressed?-1:aimAxis,scene,rig,offset,clear)){
    for(const rec of controllers){
      rec.hover=null;
      rec.line.visible=rec.dot.visible=false;
@@ -237,8 +249,7 @@ function updateVR(dt,xrFrame){
    turnLatch=true;
  }
  if(Math.abs(turn)<.3)turnLatch=false;
- const dir=new THREE.Vector3(0,0,-1);
- if(pose)dir.applyQuaternion(new THREE.Quaternion().copy(pose.transform.orientation));
+ const dir=new THREE.Vector3(0,0,-1).applyQuaternion(facing);
  dir.y=0;
  if(dir.lengthSq()<.0001)dir.set(0,0,-1);
  dir.normalize().applyQuaternion(rig.quaternion);

@@ -14,18 +14,18 @@ export function createTeleport(){
  const tube=new T.CylinderGeometry(.012,.012,1,8);
  const arc=new T.InstancedMesh(tube,bright,48);
  arc.frustumCulled=false;visual.add(arc);
- const segment=new T.Object3D(),up=new T.Vector3(0,1,0),start=new T.Vector3(),dir=start.clone(),prev=start.clone(),point=start.clone(),step=start.clone(),offset=start.clone();
+ const segment=new T.Object3D(),up=new T.Vector3(0,1,0),start=new T.Vector3(),dir=start.clone(),prev=start.clone(),point=start.clone(),step=start.clone();
  let aiming=false,lock=false,scene=null;
  function cancel(){
    lock=aiming||lock;aiming=false;visual.removeFromParent();scene=null;
  }
- function frame(controller,axis,world,rig,pose,floor,clear){
-   if(!controller?.visible||!pose||axis==null||(aiming&&scene!==world)){
+ function frame(controller,axis,world,rig,offset,clear){
+   if(!controller?.visible||axis==null||(aiming&&scene!==world)){
      cancel();return false;
    }
    if(lock){if(Math.abs(axis)<.25)lock=false;return false;}
    if(!aiming){
-     if(axis>-.72)return false;
+     if(axis>-.45)return false;
      aiming=true;scene=world;scene.add(visual);
    }
    controller.updateWorldMatrix(true,false);
@@ -37,12 +37,10 @@ export function createTeleport(){
      const t=i*.035;
      point.copy(start).addScaledVector(dir,8*t);
      point.y-=5.5*t*t;
-     const h=floor(point.x,point.z);
-     if(Number.isFinite(h)&&point.y<=h&&prev.y>=h-.12){
-       const f=T.MathUtils.clamp((prev.y-h)/Math.max(.00001,prev.y-point.y),0,1);
-       point.lerp(prev,1-f);
-       const y=floor(point.x,point.z);
-       if(Number.isFinite(y)){point.y=y;landed=true;}
+     if(point.y<=0&&prev.y>=0){
+       point.lerp(prev,-point.y/Math.max(.00001,prev.y-point.y));
+       point.y=0;
+       landed=true;
      }
      step.subVectors(point,prev);
      if(step.lengthSq()>1e-9){
@@ -57,23 +55,12 @@ export function createTeleport(){
    arc.instanceMatrix.needsUpdate=true;
    ring.visible=landed;
    ring.position.copy(point);ring.position.y+=.035;
-   const p=pose.transform.position;
-   offset.set(p.x,0,p.z).applyQuaternion(rig.quaternion);
-   const x=point.x-offset.x,z=point.z-offset.z;
-   let valid=landed&&clear(point.x,point.z)&&clear(x,z)&&Math.abs(floor(x,z)-point.y)<.35;
-   if(valid){
-     const heights=[];
-     for(const [dx,dz] of [[.32,0],[-.32,0],[0,.32],[0,-.32]]){
-       const h=floor(point.x+dx,point.z+dz);
-       if(!Number.isFinite(h)||Math.abs(h-point.y)>.22||!clear(point.x+dx,point.z+dz)){valid=false;break;}
-       heights.push(h);
-     }
-     if(valid)ring.quaternion.setFromUnitVectors(up,step.set(heights[1]-heights[0],.64,heights[3]-heights[2]).normalize());
-   }
-   if(!valid)ring.quaternion.identity();
+   // Only the head lands on the floor marker. The rig origin is an offset
+   // in tracking space and may be outside the walkable area.
+   const valid=landed&&clear(point.x,point.z);
    bright.color.setHex(valid?cyan:red);soft.color.copy(bright.color);
    if(axis>=-.25){
-     if(valid&&axis<.35)rig.position.set(x,point.y,z);
+     if(valid&&axis<.35)rig.position.set(point.x-offset.x,0,point.z-offset.z);
      cancel();lock=axis>=.35;
    }
    return true;

@@ -26,9 +26,10 @@ CONTROLS
   Desktop: WASD to walk and strafe. Q/E or left/right arrows to turn.
     Up/down arrows walk forward/back. Drag to look.
   Touch: drag to look. Use the arrows to walk and turn.
-  Quest: use the right stick to walk and strafe. Flick the left stick
-    left or right to turn 30 degrees. Push it forward to aim the arc
-    with the left controller. Release over a cyan ring to teleport.
+  Quest: the right stick moves in any direction relative to where you
+    look. Flick the left stick sideways to turn 30 degrees. Push it
+    forward or hold it down to aim the arc with the left controller.
+    Release over a cyan ring to teleport.
     A red ring marks a blocked destination. Squeeze grip to cancel.
     Point at an information marker and pull trigger to read.
     Point at the open information panel and pull trigger to dismiss.
