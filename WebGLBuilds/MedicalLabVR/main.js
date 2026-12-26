@@ -1,11 +1,13 @@
 import {hand} from './hands.js';
+import {createTeleport} from './teleport.js';
 import {installMotion} from './motion.js';
-let motion,guideText;
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
+const teleport=createTeleport();
+let motion,guideText,turnLatch=false;
 const $=id=>document.getElementById(id);
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0xe9edf2);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -40,7 +42,7 @@ function addPortfolioSign(){
  scene.add(portfolioSign);
 }
 const spawn=new THREE.Vector3(-4.16385,0,-.95005); const spawnYaw=-Math.PI/2;let pitch=0,loaded=false,showStations=true;
-function reset(){motion?.reset();rig.position.copy(spawn);rig.rotation.set(0,spawnYaw,0);pitch=0;camera.rotation.set(0,0,0);camera.position.set(0,renderer.xr.isPresenting?0:1.65,0);hideInfo();}
+function reset(){teleport.cancel();turnLatch=false;motion?.reset();rig.position.copy(spawn);rig.rotation.set(0,spawnYaw,0);pitch=0;camera.rotation.set(0,0,0);camera.position.set(0,renderer.xr.isPresenting?0:1.65,0);hideInfo();}
 reset();
 const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();const env=pmrem.fromScene(room,.04);scene.environment=env.texture;scene.environmentIntensity=.85;room.dispose();pmrem.dispose();
 scene.add(new THREE.HemisphereLight(0xf5f8ff,0xbda48d,2.1));
@@ -132,12 +134,18 @@ if(!window.isSecureContext)$('xrstatus').textContent='VR requires HTTPS or local
 else if(!navigator.xr)$('xrstatus').textContent='WebXR is not available in this browser';
 renderer.xr.addEventListener('sessionstart',()=>{hideInfo();camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.position.copy(spawn);rig.rotation.y=spawnYaw;keys.clear();});
 renderer.xr.addEventListener('sessionend',()=>{reset();});
-const keys=new Set();window.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();keys.add(e.code);}if(e.code==='Escape')hideInfo();});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
+const keys=new Set();window.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();keys.add(e.code);}if(e.code==='Escape')hideInfo();});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
 for(const b of document.querySelectorAll('[data-key]')){b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(b.dataset.key);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>keys.delete(b.dataset.key));}
 const ray=new THREE.Raycaster();const moveRay=new THREE.Raycaster();const v=new THREE.Vector3();const radius=.18;
 function valid(x,z){if(x< -6.23||x>6.23||z< -7.75||z>7.75)return false;return !obstacles.some(b=>x>b.min.x-radius&&x<b.max.x+radius&&z>b.min.z-radius&&z<b.max.z+radius);}
 function crossesWall(x,z,nx,nz,padding=radius){const dx=nx-x,dz=nz-z,len=Math.hypot(dx,dz);if(len<1e-6)return false;const dir=new THREE.Vector3(dx/len,0,dz/len);for(const offset of [-padding,0,padding])for(const y of [.55,1.22]){moveRay.set(new THREE.Vector3(x-dir.z*offset,y,z+dir.x*offset),dir);moveRay.far=len+padding;if(moveRay.intersectObjects(shellColliders,false).length)return true;}return false;}
-function step(dx,dz){if(!loaded)return;const x=rig.position.x,z=rig.position.z;if(valid(x+dx,z)&&!crossesWall(x,z,x+dx,z))rig.position.x+=dx;if(valid(rig.position.x,z+dz)&&!crossesWall(rig.position.x,z,rig.position.x,z+dz))rig.position.z+=dz;}
+function step(dx,dz,offset){
+ if(!loaded)return;
+ const x=rig.position.x+(offset?.x??0),z=rig.position.z+(offset?.z??0);
+ const nextX=valid(x+dx,z)&&!crossesWall(x,z,x+dx,z)?x+dx:x;
+ rig.position.x+=nextX-x;
+ if(valid(nextX,z+dz)&&!crossesWall(nextX,z,nextX,z+dz))rig.position.z+=dz;
+}
 function stackRay(e){
  const b=canvas.getBoundingClientRect();
  ray.setFromCamera(new THREE.Vector2(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height),camera);
@@ -148,14 +156,14 @@ canvas.addEventListener('pointerdown',e=>{if(renderer.xr.isPresenting)return;dra
 canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16));return;}if(drag.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22));return;}if(drag.stack){motion.bays.move(stackRay(e));return;}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.dist+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY;rig.rotation.y-=dx*.003;pitch=THREE.MathUtils.clamp(pitch-dy*.003,-1.3,1.3);camera.rotation.x=pitch;});
 canvas.addEventListener('pointerup',e=>{if(drag?.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16),true);drag=null;return;}if(drag?.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22),true);drag=null;return;}if(drag?.stack){motion.bays.move(stackRay(e));motion.bays.end();drag=null;return;}if(drag&&drag.id===e.pointerId&&drag.dist<7){const rect=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);const action=motion?.hit(ray);if(action){drag=null;action.activate();return;}if(portfolioSign&&ray.intersectObject(portfolioSign,false).length){returnToPortfolio();return;}const hit=ray.intersectObjects(stations,false)[0];if(hit)openInfo(hit.object.userData.station);}drag=null;});canvas.addEventListener('pointercancel',()=>{drag?.latch?.(0,true,true);if(drag?.stack)motion.bays.end(true);drag=null});
 // VR controllers and left-stick teleport marker.
-const controllers=[];const ring=new THREE.Mesh(new THREE.RingGeometry(.01,.17,32),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
+const controllers=[];
 function aim(c){const origin=c.getWorldPosition(new THREE.Vector3()),dir=new THREE.Vector3(0,0,-1).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion())).normalize();ray.set(origin,dir);ray.camera=renderer.xr.getCamera();ray.far=12;
  if(portfolioSign){const h=ray.intersectObject(portfolioSign,false)[0];if(h)return {kind:'portfolio',dist:h.distance};}
  if(vrPanel){const h=ray.intersectObject(vrPanel,false)[0];if(h)return {kind:'close',dist:h.distance};}
  const grip=controllers.find(r=>r.c===c)?.grip;
  const action=motion?.hit(ray,grip?.visible?grip:undefined);if(action)return action;
  if(showStations){const h=ray.intersectObjects(stations,false)[0];if(h)return {kind:'station',dist:h.distance,station:h.object.userData.station};}
- if(dir.y>=-.05)return null;const t=(.025-origin.y)/dir.y;if(t<=0||t>10)return null;const p=origin.clone().addScaledVector(dir,t);if(!valid(p.x,p.z)||crossesWall(rig.position.x,rig.position.z,p.x,p.z,.12))return null;return {kind:'floor',dist:t,point:p};}
+}
 for(let i=0;i<2;i++){
  const c=renderer.xr.getController(i);
  rig.add(c);
@@ -176,11 +184,12 @@ for(let i=0;i<2;i++){
    rec.dragInput=null;
  }
  c.addEventListener('squeezestart',()=>{
+   if(teleport.active){teleport.cancel();return;}
    if(!rec.drag&&motion?.grab(rec,aim(c)))rec.dragInput='grip';
  });
  c.addEventListener('squeezeend',()=>release('grip'));
  c.addEventListener('selectstart',()=>{
-   if(!loaded||rec.drag)return;
+   if(!loaded||rec.drag||teleport.active)return;
    const a=aim(c);
    if(!a)return;
    if(a.kind==='motion'){
@@ -200,55 +209,68 @@ function axes(src){
  return a.length>=4?[a[2],a[3]]:[a[0],a[1]];
 }
 function dead(x){return Math.abs(x)<.18?0:x;}
-let teleportHeld=false;
-function updateVR(dt){
+function updateVR(dt,xrFrame){
  const left=controllers.find(r=>r.source?.handedness==='left');
  const right=controllers.find(r=>r.source?.handedness==='right');
- const [turn]=axes(left?.source),[,walk]=axes(right?.source);
- const head=renderer.xr.getCamera();
- if(dead(turn)){
-   const before=head.getWorldPosition(new THREE.Vector3());
-   rig.rotation.y-=dead(turn)*dt*1.8;
-   rig.updateMatrixWorld(true);
-   const after=head.getWorldPosition(new THREE.Vector3());
-   rig.position.x+=before.x-after.x;
-   rig.position.z+=before.z-after.z;
- }
- head.getWorldDirection(v);
- v.y=0;v.normalize();
- const travel=-dead(walk)*dt*1.45;
- step(v.x*travel,v.z*travel);
+ const [turn,aimAxis]=axes(left?.source);
+ const [strafe,walk]=axes(right?.source);
+ const ref=renderer.xr.getReferenceSpace();
+ const pose=xrFrame&&ref?xrFrame.getViewerPose(ref):null;
+ const head=pose?.transform.position;
+ const offset=new THREE.Vector3(head?.x??0,0,head?.z??0).applyQuaternion(rig.quaternion);
+ const origin=rig.position.clone().add(offset);
+ const clear=(x,z)=>valid(x,z)&&!crossesWall(origin.x,origin.z,x,z,.12);
 
- const pad=left?.source.gamepad;
- const pressed=!!pad?.buttons[pad.axes.length>=4?3:2]?.pressed;
- ring.visible=false;
+ if(!controllers.some(r=>r.drag)&&teleport.frame(left?.c,aimAxis,scene,rig,pose,()=>0,clear)){
+   for(const rec of controllers){
+     rec.hover=null;
+     rec.line.visible=rec.dot.visible=false;
+   }
+   return;
+ }
+ if(Math.abs(turn)>.7&&!turnLatch){
+   const angle=-Math.sign(turn)*Math.PI/6;
+   rig.rotation.y+=angle;
+   // Keep the player's head at the pivot when standing off-center.
+   offset.applyAxisAngle(new THREE.Vector3(0,1,0),angle);
+   rig.position.copy(origin).sub(offset);
+   turnLatch=true;
+ }
+ if(Math.abs(turn)<.3)turnLatch=false;
+ const dir=new THREE.Vector3(0,0,-1);
+ if(pose)dir.applyQuaternion(new THREE.Quaternion().copy(pose.transform.orientation));
+ dir.y=0;
+ if(dir.lengthSq()<.0001)dir.set(0,0,-1);
+ dir.normalize().applyQuaternion(rig.quaternion);
+ const side=new THREE.Vector3(-dir.z,0,dir.x);
+ const delta=dir.multiplyScalar(-dead(walk)).addScaledVector(side,dead(strafe));
+ delta.clampLength(0,1).multiplyScalar(dt*2.5);
+ step(delta.x,delta.z,offset);
+
  for(const rec of controllers){
    if(!rec.connected)continue;
    const a=rec.drag?null:aim(rec.c);
    rec.hover=a?.object;
-   const floor=a?.kind==='floor';
-   const pointed=!!a&&(!floor||rec===left);
-   rec.dot.visible=pointed&&a.dist>0;
+   rec.dot.visible=!!a&&a.dist>0;
    rec.dot.position.z=-(a?.dist||1);
    rec.dot.scale.setScalar(Math.max(.36,a?.dist||1));
    rec.line.visible=!rec.drag;
-   rec.line.scale.z=pointed?Math.min(a.dist,10):3;
-   rec.line.material.color.set(pointed?0x178cff:0xc1e5eb);
-   if(rec===left&&floor){
-     ring.position.copy(a.point);
-     ring.visible=true;
-     if(pressed&&!teleportHeld&&!controllers.some(r=>r.drag)){
-       const pos=head.getWorldPosition(new THREE.Vector3());
-       rig.position.x+=a.point.x-pos.x;
-       rig.position.z+=a.point.z-pos.z;
-       ring.visible=false;
-       hideInfo();
-     }
-   }
+   rec.line.scale.z=a?Math.min(a.dist,10):3;
+   rec.line.material.color.set(a?0x178cff:0xc1e5eb);
  }
- teleportHeld=pressed;
 }
-let last=performance.now();renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;if(loaded){
+
+function updateDesktop(dt){
+ const forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
+ const side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+ const turn=Number(keys.has('KeyQ')||keys.has('ArrowLeft'))-Number(keys.has('KeyE')||keys.has('ArrowRight'));
+ rig.rotation.y+=turn*dt*1.5;
+ if(forward||side){
+   const d=new THREE.Vector3(side,0,-forward).normalize().applyQuaternion(rig.quaternion).multiplyScalar(dt*4);
+   step(d.x,d.z);
+ }
+}
+let last=performance.now();renderer.setAnimationLoop((now,xrFrame)=>{const dt=Math.min((now-last)/1000,.05);last=now;if(loaded){
  const guide=$('guide');
  guide.hidden=renderer.xr.isPresenting;
  if(!guide.hidden&&guideText!==motion.desktopInstruction){
@@ -256,8 +278,9 @@ let last=performance.now();renderer.setAnimationLoop(now=>{const dt=Math.min((no
    $('stepNumber').textContent=motion.step<=17?'Step '+motion.step+' of 17':'Complete';
    $('instruction').textContent=guideText.replace('\n',' ');
  }
- if(renderer.xr.isPresenting)updateVR(dt);
- else{ring.visible=false;teleportHeld=false;const f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);const s=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);if(f||s){const d=new THREE.Vector3(s,0,-f).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),rig.rotation.y).multiplyScalar(dt*2.1);step(d.x,d.z);}}motion.update(dt,renderer.xr.isPresenting,controllers);
+ if(renderer.xr.isPresenting)updateVR(dt,xrFrame);
+ else updateDesktop(dt);
+ motion.update(dt,renderer.xr.isPresenting,controllers);
  }renderer.render(scene,camera);});
 window.addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 

@@ -23,11 +23,13 @@ LOCAL DESKTOP PREVIEW
   index.html: browser file restrictions may prevent module/model loading.
 
 CONTROLS
-  Desktop: WASD or arrows to move, drag to look, click information icons.
-  Touch: drag to look; directional buttons to move.
-  Quest: push the right stick forward or back to walk. Move the left
-    stick left or right to turn smoothly. Point the left controller at
-    the floor and click the left stick to teleport to the white ring.
+  Desktop: WASD to walk and strafe. Q/E or left/right arrows to turn.
+    Up/down arrows walk forward/back. Drag to look.
+  Touch: drag to look. Use the arrows to walk and turn.
+  Quest: use the right stick to walk and strafe. Flick the left stick
+    left or right to turn 30 degrees. Push it forward to aim the arc
+    with the left controller. Release over a cyan ring to teleport.
+    A red ring marks a blocked destination. Squeeze grip to cancel.
     Point at an information marker and pull trigger to read.
     Point at the open information panel and pull trigger to dismiss.
 
