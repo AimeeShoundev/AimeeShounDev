@@ -193,8 +193,8 @@ export function installMotion(lab,scene,texture,obstacles){
  function instruction(desktop=false){
    switch(step){
      case 1:return 'Load all four stacks ('+bays.count+'/4).\n'+(desktop?'Drag each stack to an empty bay.':'Grip a stack and release over a bay.');
-     case 2:return 'Close both blue safety latches.\n'+(desktop?'Click or drag each latch down.':'Pull down or press the trigger.');
-     case 3:return 'Grip the cart and push it\nonto the manipulator.';
+     case 2:return 'Hover over each safety latch.\n'+(desktop?'Click or drag each latch down.':'Hold trigger and pull down.');
+     case 3:return 'Hold trigger on the cart.\nPush it toward the manipulator.';
      case 4:return 'Keep the clamps open. Select\nthe tube on the right to connect it.';
      case 5:return 'Press the blue button on the\nright to lock the stacks.';
      case 6:return 'The rack is lifting and turning.';
@@ -236,7 +236,24 @@ export function installMotion(lab,scene,texture,obstacles){
  }
  reset();
 
- const point=r=>r.c.localToWorld(vec(0,0,-r.drag.depth));
+ function point(r){
+   if(r.drag.near)return (r.grip?.visible?r.grip:r.c).getWorldPosition(vec());
+   return r.c.localToWorld(vec(0,0,-r.drag.depth));
+ }
+ function nearby(ray,grip,available){
+   if(step!==2&&step!==3)return;
+   const origin=ray.ray.origin;
+   const tip=grip?.localToWorld(vec(0,.04,-.095))??origin;
+   const center=grip?.getWorldPosition(vec())??origin;
+   const box=new T.Box3();
+   for(const object of available){
+     box.setFromObject(object);
+     if(object===pushTarget)box.expandByScalar(.12);
+     if(box.containsPoint(tip)||box.containsPoint(center)||box.containsPoint(origin)){
+       return {object,distance:0};
+     }
+   }
+ }
  function release(r){
    if(latches.release(r))return;
    if(r&&bays.hand===r){bays.end(!r.connected);r.drag=null;return;}
@@ -273,7 +290,9 @@ export function installMotion(lab,scene,texture,obstacles){
      if(owner){
        const displacement=point(owner).sub(owner.drag.origin);
        const direction=route.to.clone().sub(route.from);
-       move(owner.drag.start+2.5*displacement.dot(direction)/direction.lengthSq());
+       const gain=step===3?3.6:2.5;
+       const next=owner.drag.start+gain*displacement.dot(direction)/direction.lengthSq();
+       move(step===3&&next>=.88?1:next);
      }
    }
  }
@@ -307,24 +326,26 @@ export function installMotion(lab,scene,texture,obstacles){
      };
    },
    hit(ray,grip){
-     const h=jaws.hit(ray,grip)??ray.intersectObjects(targets.filter(o=>o.visible),false)[0];
+     const available=targets.filter(o=>o.visible);
+     const h=jaws.hit(ray,grip)??nearby(ray,grip,available)??ray.intersectObjects(available,false)[0];
      if(h&&h.distance<6)return {kind:'motion',object:h.object,dist:h.distance,activate:h.object.userData.activate};
    },
-   grab(r,a){
-     if(owner||a?.kind!=='motion'||rolling)return;
-     if(step===1&&bays.begin(a.object,r)){r.drag={bay:true};return;}
-     if(step===2&&latches.begin(a,r))return;
-     if(a.object!==pushTarget||!routes[step])return;
+   grab(r,a,trigger=false){
+     if(r.drag||owner||a?.kind!=='motion'||rolling)return false;
+     if(!trigger&&step===1&&bays.begin(a.object,r)){r.drag={bay:true};return true;}
+     if(step===2&&latches.begin(a,r))return true;
+     if(a.object!==pushTarget||!routes[step])return false;
      owner=r;
-     r.drag={depth:a.dist,start:progress};
+     r.drag={near:a.dist===0,depth:a.dist,start:progress};
      r.drag.origin=point(r);
+     return true;
    },
    update(dt,vr=false,hands=[]){
      const active=vr?hands.filter(r=>r.connected):[];
      if(owner&&!active.includes(owner))release(owner);
      bays.update(dt);
      if(step===1&&bays.full)advance();
-     latches.update(dt);
+     latches.update(dt,active);
      if(step===2&&latches.closed)advance();
      animate(dt);
      updateTargets();

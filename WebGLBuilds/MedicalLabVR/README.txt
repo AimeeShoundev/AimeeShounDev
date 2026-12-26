@@ -25,9 +25,10 @@ LOCAL DESKTOP PREVIEW
 CONTROLS
   Desktop: WASD or arrows to move, drag to look, click information icons.
   Touch: drag to look; directional buttons to move.
-  Quest: left thumbstick to move; right thumbstick for 30-degree snap turn;
-    point a controller down at a valid floor location, then pull trigger
-    to teleport. Point at an information marker and pull trigger to read.
+  Quest: push the right stick forward or back to walk. Move the left
+    stick left or right to turn smoothly. Point the left controller at
+    the floor and click the left stick to teleport to the white ring.
+    Point at an information marker and pull trigger to read.
     Point at the open information panel and pull trigger to dismiss.
 
 NOTES
@@ -49,8 +50,8 @@ CELL FACTORY HANDBOOK
 
   1. Grip each loose stack, aim at an empty bay and release. A missed or
      occupied bay returns the stack. On desktop, drag the stack to the bay.
-  2. Close both safety latches with the trigger or grip and pull down.
-  3. Hold grip on the cart and push toward the manipulator.
+  2. Hover over each latch until it turns blue. Hold trigger and pull down.
+  3. Hold trigger over the cart and push toward the manipulator.
   4. Leave the clamps open. Select the right tubing to connect the stacks.
   5. Press the blue button on the right console to lock the stacks.
   6. Wait for the rack to lift and turn.
@@ -68,8 +69,8 @@ CELL FACTORY HANDBOOK
  17. Use the up and down buttons to set 33°C, then press ON.
 
   Use the trigger to select highlighted equipment. For cart or stack
-  transfers, hold grip and move toward the destination. Release to stop
-  and grip again to continue. On desktop, click to move along the route
+  transfers, hold trigger or grip and move toward the destination.
+  Release to stop and grab again to continue. On desktop, click to move along the route
   or drag up to control the movement. Click highlighted parts to interact.
 
   The fill and equipment animations use scripted timing. The starting

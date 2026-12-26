@@ -147,7 +147,7 @@ const canvas=renderer.domElement;let drag=null;
 canvas.addEventListener('pointerdown',e=>{if(renderer.xr.isPresenting)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0};canvas.setPointerCapture(e.pointerId);stackRay(e);const hit=motion?.hit(ray);drag.stack=motion?.bays.begin(hit?.object);drag.latch=motion?.startLatch(hit);drag.push=motion?.startPush(hit);});
 canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16));return;}if(drag.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22));return;}if(drag.stack){motion.bays.move(stackRay(e));return;}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.dist+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY;rig.rotation.y-=dx*.003;pitch=THREE.MathUtils.clamp(pitch-dy*.003,-1.3,1.3);camera.rotation.x=pitch;});
 canvas.addEventListener('pointerup',e=>{if(drag?.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16),true);drag=null;return;}if(drag?.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22),true);drag=null;return;}if(drag?.stack){motion.bays.move(stackRay(e));motion.bays.end();drag=null;return;}if(drag&&drag.id===e.pointerId&&drag.dist<7){const rect=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);const action=motion?.hit(ray);if(action){drag=null;action.activate();return;}if(portfolioSign&&ray.intersectObject(portfolioSign,false).length){returnToPortfolio();return;}const hit=ray.intersectObjects(stations,false)[0];if(hit)openInfo(hit.object.userData.station);}drag=null;});canvas.addEventListener('pointercancel',()=>{drag?.latch?.(0,true,true);if(drag?.stack)motion.bays.end(true);drag=null});
-// VR controllers: thumbstick locomotion, snap turn and an aim ray for floor teleport / info selection.
+// VR controllers and left-stick teleport marker.
 const controllers=[];const ring=new THREE.Mesh(new THREE.RingGeometry(.01,.17,32),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
 function aim(c){const origin=c.getWorldPosition(new THREE.Vector3()),dir=new THREE.Vector3(0,0,-1).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion())).normalize();ray.set(origin,dir);ray.camera=renderer.xr.getCamera();ray.far=12;
  if(portfolioSign){const h=ray.intersectObject(portfolioSign,false)[0];if(h)return {kind:'portfolio',dist:h.distance};}
@@ -156,10 +156,99 @@ function aim(c){const origin=c.getWorldPosition(new THREE.Vector3()),dir=new THR
  const action=motion?.hit(ray,grip?.visible?grip:undefined);if(action)return action;
  if(showStations){const h=ray.intersectObjects(stations,false)[0];if(h)return {kind:'station',dist:h.distance,station:h.object.userData.station};}
  if(dir.y>=-.05)return null;const t=(.025-origin.y)/dir.y;if(t<=0||t>10)return null;const p=origin.clone().addScaledVector(dir,t);if(!valid(p.x,p.z)||crossesWall(rig.position.x,rig.position.z,p.x,p.z,.12))return null;return {kind:'floor',dist:t,point:p};}
-for(let i=0;i<2;i++){const c=renderer.xr.getController(i);rig.add(c);const geom=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]);const line=new THREE.Line(geom,new THREE.LineBasicMaterial({color:0x8fe6de,transparent:true,opacity:.8}));line.scale.z=3;line.visible=false;c.add(line);const rec={...hand(rig,renderer.xr.getControllerGrip(i),c),c,line,source:null,connected:false};controllers.push(rec);c.addEventListener('connected',e=>{rec.source=e.data;rec.connected=true;line.visible=true;});c.addEventListener('disconnected',()=>{rec.connected=false;motion?.release(rec);rec.source=null;rec.connected=false;line.visible=false;});c.addEventListener('squeezestart',()=>motion?.grab(rec,aim(c)));c.addEventListener('squeezeend',()=>motion?.release(rec));c.addEventListener('selectstart',()=>{if(!loaded||rec.drag)return;const a=aim(c);if(!a)return;if(a.kind==='motion'){a.activate();rec.source?.gamepad?.hapticActuators?.[0]?.pulse(.42,45);}else if(a.kind==='portfolio')returnToPortfolio();else if(a.kind==='close')hideInfo();else if(a.kind==='station')openInfo(a.station);else if(a.kind==='floor'){const head=renderer.xr.getCamera().getWorldPosition(new THREE.Vector3());rig.position.x+=a.point.x-head.x;rig.position.z+=a.point.z-head.z;hideInfo();}});}
-let turnReady=true;function axes(src){const a=src?.gamepad?.axes;if(!a||a.length<2)return [0,0];return a.length>=4?[a[2],a[3]]:[a[0],a[1]];}
+for(let i=0;i<2;i++){
+ const c=renderer.xr.getController(i);
+ rig.add(c);
+ const geom=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]);
+ const line=new THREE.Line(geom,new THREE.LineBasicMaterial({color:0x8fe6de,transparent:true,opacity:.8}));
+ line.scale.z=3;line.visible=false;c.add(line);
+ const rec={...hand(rig,renderer.xr.getControllerGrip(i),c),c,line,source:null,connected:false};
+ controllers.push(rec);
+ c.addEventListener('connected',e=>{rec.source=e.data;rec.connected=true;line.visible=true;});
+ c.addEventListener('disconnected',()=>{
+   rec.connected=false;
+   motion?.release(rec);
+   rec.source=null;rec.hover=null;rec.dragInput=null;line.visible=false;
+ });
+ function release(input){
+   if(rec.dragInput!==input)return;
+   motion?.release(rec);
+   rec.dragInput=null;
+ }
+ c.addEventListener('squeezestart',()=>{
+   if(!rec.drag&&motion?.grab(rec,aim(c)))rec.dragInput='grip';
+ });
+ c.addEventListener('squeezeend',()=>release('grip'));
+ c.addEventListener('selectstart',()=>{
+   if(!loaded||rec.drag)return;
+   const a=aim(c);
+   if(!a)return;
+   if(a.kind==='motion'){
+     if(motion.grab(rec,a,true))rec.dragInput='trigger';
+     else a.activate();
+     rec.source?.gamepad?.hapticActuators?.[0]?.pulse(.42,45);
+   }else if(a.kind==='portfolio')returnToPortfolio();
+   else if(a.kind==='close')hideInfo();
+   else if(a.kind==='station')openInfo(a.station);
+ });
+ c.addEventListener('selectend',()=>release('trigger'));
+}
+
+function axes(src){
+ const a=src?.gamepad?.axes;
+ if(!a||a.length<2)return [0,0];
+ return a.length>=4?[a[2],a[3]]:[a[0],a[1]];
+}
 function dead(x){return Math.abs(x)<.18?0:x;}
-let last=performance.now();renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;motion?.update(dt,renderer.xr.isPresenting,controllers);if(loaded){
+let teleportHeld=false;
+function updateVR(dt){
+ const left=controllers.find(r=>r.source?.handedness==='left');
+ const right=controllers.find(r=>r.source?.handedness==='right');
+ const [turn]=axes(left?.source),[,walk]=axes(right?.source);
+ const head=renderer.xr.getCamera();
+ if(dead(turn)){
+   const before=head.getWorldPosition(new THREE.Vector3());
+   rig.rotation.y-=dead(turn)*dt*1.8;
+   rig.updateMatrixWorld(true);
+   const after=head.getWorldPosition(new THREE.Vector3());
+   rig.position.x+=before.x-after.x;
+   rig.position.z+=before.z-after.z;
+ }
+ head.getWorldDirection(v);
+ v.y=0;v.normalize();
+ const travel=-dead(walk)*dt*1.45;
+ step(v.x*travel,v.z*travel);
+
+ const pad=left?.source.gamepad;
+ const pressed=!!pad?.buttons[pad.axes.length>=4?3:2]?.pressed;
+ ring.visible=false;
+ for(const rec of controllers){
+   if(!rec.connected)continue;
+   const a=rec.drag?null:aim(rec.c);
+   rec.hover=a?.object;
+   const floor=a?.kind==='floor';
+   const pointed=!!a&&(!floor||rec===left);
+   rec.dot.visible=pointed&&a.dist>0;
+   rec.dot.position.z=-(a?.dist||1);
+   rec.dot.scale.setScalar(Math.max(.36,a?.dist||1));
+   rec.line.visible=!rec.drag;
+   rec.line.scale.z=pointed?Math.min(a.dist,10):3;
+   rec.line.material.color.set(pointed?0x178cff:0xc1e5eb);
+   if(rec===left&&floor){
+     ring.position.copy(a.point);
+     ring.visible=true;
+     if(pressed&&!teleportHeld&&!controllers.some(r=>r.drag)){
+       const pos=head.getWorldPosition(new THREE.Vector3());
+       rig.position.x+=a.point.x-pos.x;
+       rig.position.z+=a.point.z-pos.z;
+       ring.visible=false;
+       hideInfo();
+     }
+   }
+ }
+ teleportHeld=pressed;
+}
+let last=performance.now();renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;if(loaded){
  const guide=$('guide');
  guide.hidden=renderer.xr.isPresenting;
  if(!guide.hidden&&guideText!==motion.desktopInstruction){
@@ -167,10 +256,9 @@ let last=performance.now();renderer.setAnimationLoop(now=>{const dt=Math.min((no
    $('stepNumber').textContent=motion.step<=17?'Step '+motion.step+' of 17':'Complete';
    $('instruction').textContent=guideText.replace('\n',' ');
  }
- if(renderer.xr.isPresenting){const session=renderer.xr.getSession();let left,right;for(const src of session.inputSources){if(src.handedness==='left')left=src;if(src.handedness==='right')right=src;}const [lx,ly]=axes(left),[rx]=axes(right);const head=renderer.xr.getCamera();head.getWorldDirection(v);v.y=0;v.normalize();const side=new THREE.Vector3(-v.z,0,v.x);step((v.x*-dead(ly)+side.x*dead(lx))*dt*1.45,(v.z*-dead(ly)+side.z*dead(lx))*dt*1.45);
- if(Math.abs(rx)>.7&&turnReady){const before=head.getWorldPosition(new THREE.Vector3());rig.rotation.y-=Math.sign(rx)*Math.PI/6;rig.updateMatrixWorld(true);const after=head.getWorldPosition(new THREE.Vector3());rig.position.x+=before.x-after.x;rig.position.z+=before.z-after.z;turnReady=false;}if(Math.abs(rx)<.3)turnReady=true;
- ring.visible=false;for(const rec of controllers){if(!rec.connected)continue;const a=rec.drag?null:aim(rec.c);rec.dot.visible=!!a;rec.dot.position.z=-(a?.dist||1);rec.dot.scale.setScalar(Math.max(.36,a?.dist||1));rec.line.visible=!rec.drag; rec.line.scale.z=a?Math.min(a.dist,10):3;rec.line.material.color.set(a?0x178cff:0xc1e5eb);if(a?.kind==='floor'){ring.position.copy(a.point);ring.visible=true;}}
- }else{ring.visible=false;const f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);const s=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);if(f||s){const d=new THREE.Vector3(s,0,-f).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),rig.rotation.y).multiplyScalar(dt*2.1);step(d.x,d.z);}}}renderer.render(scene,camera);});
+ if(renderer.xr.isPresenting)updateVR(dt);
+ else{ring.visible=false;teleportHeld=false;const f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);const s=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);if(f||s){const d=new THREE.Vector3(s,0,-f).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),rig.rotation.y).multiplyScalar(dt*2.1);step(d.x,d.z);}}motion.update(dt,renderer.xr.isPresenting,controllers);
+ }renderer.render(scene,camera);});
 window.addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 
 $('equipment').onclick=()=>{
