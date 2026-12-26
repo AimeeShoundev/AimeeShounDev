@@ -1,7 +1,7 @@
 import {stroke} from './outline.js';
 import * as T from 'three';
 
-export function installClamps(groups,enabled,complete){
+export function installClamps(groups,enabled){
  function pose(jaws,t){
    const angle=.82*(1-t*t*(3-2*t));
    for(const j of jaws)j.b.quaternion.copy(j.rest).multiply(new T.Quaternion().setFromAxisAngle(j.axis,angle*j.sign));
@@ -23,7 +23,7 @@ export function installClamps(groups,enabled,complete){
      new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
    hit.position.copy(group.worldToLocal(center));group.add(hit);hit.visible=false;
    const unit={jaws,edge,hit,index,t:0,started:false,close(){
-     if(enabled()&&edge.visible&&!unit.started){unit.started=true;edge.visible=hit.visible=false;}
+     if(enabled(index)&&edge.visible&&!unit.started){unit.started=true;edge.visible=hit.visible=false;}
    }};
    hit.userData.activate=unit.close;
    return unit;
@@ -33,16 +33,15 @@ export function installClamps(groups,enabled,complete){
      if(u.started&&u.t<1){
        u.t=Math.min(1,u.t+dt/.38);
        pose(u.jaws,u.t);
-       if(u.t===1)complete('Clamp '+(u.index+1)+' closed');
      }
-     u.hit.visible=enabled()&&!u.started;
+     u.hit.visible=enabled(u.index)&&!u.started;
      u.edge.visible=u.hit.visible;
    }
  }
  return {update,
    hit(ray,grip){
-     if(!enabled())return;
      const active=units.filter(u=>u.edge.visible).map(u=>u.hit);
+     if(!active.length)return;
      // Check the controller ring and grip before the distant pointer.
      if(grip){
        const tip=grip.localToWorld(new T.Vector3(0,.04,-.095));
@@ -55,6 +54,6 @@ export function installClamps(groups,enabled,complete){
      }
      return ray.intersectObjects(active,false)[0];
    },
-   get done(){return units.every(u=>u.t===1)},
+   get closed(){return units.filter(u=>u.t===1).length},
    reset(){for(const u of units){u.started=false;u.t=0;pose(u.jaws,0)}update(0)}};
 }

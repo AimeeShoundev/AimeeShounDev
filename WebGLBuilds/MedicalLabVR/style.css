@@ -5,3 +5,22 @@
  .actions{gap:4px}
  .actions button{padding:8px;font-size:11px}
 }
+#guide {
+ position:absolute;
+ top:90px;
+ left:22px;
+ width:min(320px,calc(100% - 44px));
+ background:#f6f9fc;
+ box-shadow:0 4px 18px #102e3833;
+ color:#123757;
+ border-radius:10px;
+ overflow:hidden;
+ font-size:14px;
+ line-height:1.4;
+ pointer-events:none;
+}
+#guide strong {display:block;background:#b71f35;color:white;padding:7px 14px}
+#guide span {display:block;padding:10px 14px}
+@media(max-width:600px){
+ #guide {top:100px;left:10px;font-size:12px;width:calc(100% - 20px)}
+}

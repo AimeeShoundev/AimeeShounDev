@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-export function installLatches(cart,targets,enabled,complete){
+export function installLatches(cart,targets,enabled){
  const arms=['Left','Right'].map((side,i)=>{
    const part=cart.getObjectByName(side+'_Latch_StaticMesh1');
    const joint=new T.Group();
@@ -13,7 +13,7 @@ export function installLatches(cart,targets,enabled,complete){
    const cue=new T.Mesh(new T.CylinderGeometry(.014,.014,.14,16),
      new T.MeshBasicMaterial({color:0x169aff}));
    cue.position.y=.406;joint.add(cue);cue.visible=false;
-   const arm={side,joint,part,pick,cue,sign:i?-1:1,t:0,goal:0,locked:false};
+   const arm={joint,part,pick,cue,sign:i?-1:1,t:0,goal:0,locked:false};
    arm.close=()=>{if(enabled()&&!arm.locked&&!arm.drag)arm.goal=1};
    joint.traverse(o=>{if(o.isMesh)o.userData.activate=arm.close});
    return arm;
@@ -66,7 +66,6 @@ export function installLatches(cart,targets,enabled,complete){
          const speed=a.t>.77?6:2.6;
          pose(a,T.MathUtils.clamp(a.t+Math.sign(a.goal-a.t)*speed*dt,0,1));
          a.locked=a.t===1;
-         if(a.locked)complete(a.side+' latch closed');
        }
        a.pick.visible=a.cue.visible=enabled()&&!a.locked&&a.goal===0;
      }

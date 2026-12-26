@@ -16,64 +16,70 @@ export function hand(rig,grip,c){
  return {grip,shell,dot};
 }
 
+const steps=[
+ 'Four stacks loaded','Both safety latches closed','Cart docked','Tubing connected to stacks',
+ 'Stacks locked','Rack raised and turned','Main tube connected','Pump started',
+ 'Four stacks filled and clamped','Stacks unlocked','Rack lowered','Cart at center circle',
+ 'Cart at incubator','Left door opened','Stacks inside incubator','Left door closed','Incubator on at 33°C'
+];
+
 export function checklist(scene,texture){
- const width=960,height=1200;
+ const width=960,height=1280;
  const map=texture(width,height,()=>{});
- const panel=new T.Mesh(new T.PlaneGeometry(.32,.4),new T.MeshBasicMaterial({
+ const panel=new T.Mesh(new T.PlaneGeometry(.32,.427),new T.MeshBasicMaterial({
    map,toneMapped:false,depthTest:false,depthWrite:false
  }));
  panel.renderOrder=10;
  panel.visible=false;
  scene.add(panel);
- const completed=new Set();
- let prompt='',shown=true,held=false,dirty=true;
+ let prompt='',current=0,shown=true,held=false;
 
- function draw(){
+ function draw(step,next){
    const g=map.image.getContext('2d');
-   const rows=completed.size;
-   const used=244+rows*64;
-   g.fillStyle='#0c2436';
+   const used=234+(step-1)*60;
+   g.fillStyle='#f6f9fc';
    g.fillRect(0,0,width,used);
-   g.fillStyle='#83dfff';
-   g.font='bold 36px system-ui';
-   g.fillText('LAB CHECKLIST',42,59);
-   g.fillStyle='#153f63';
-   g.fillRect(24,82,912,134);
-   g.fillStyle='#ffffff';
-   g.font='bold 44px system-ui';
-   prompt.split('\n').forEach((line,i)=>g.fillText(line,46,137+i*55,866));
-   g.font='42px system-ui';
-   let y=272;
-   for(const label of completed){
+   g.fillStyle='#b71f35';
+   g.fillRect(0,0,width,78);
+   g.fillStyle='white';
+   g.font='bold 40px system-ui';
+   g.fillText('Cell Factory Handbook',36,53);
+   g.textAlign='right';
+   g.fillText(step>steps.length?'Complete':step+' / '+steps.length,924,53);
+   g.textAlign='left';
+   g.fillStyle='#dbeeff';
+   g.fillRect(22,94,916,126);
+   g.fillStyle='#123757';
+   g.font='bold 43px system-ui';
+   next.split('\n').forEach((line,i)=>g.fillText(line,44,148+i*51,872));
+   g.font='40px system-ui';
+   for(let i=0;i<step-1;i++){
+     const y=274+i*60;
      g.lineWidth=6;
-     g.strokeStyle='#6ce5bc';
+     g.strokeStyle='#008358';
      g.beginPath();
      g.moveTo(45,y-14);g.lineTo(57,y-2);g.lineTo(82,y-31);g.stroke();
-     g.fillStyle='#e4f5f8';
-     g.fillText(label,112,y);
-     y+=64;
+     g.fillStyle='#253448';
+     g.fillText(steps[i],112,y);
    }
    map.repeat.y=used/height;
    map.offset.y=1-map.repeat.y;
    panel.scale.y=map.repeat.y;
    map.needsUpdate=true;
-   dirty=false;
  }
 
  return {
-   has(label){return completed.has(label);},
-   complete(label){
-     if(!completed.has(label)){completed.add(label);dirty=true;}
-   },
-   reset(){completed.clear();shown=true;held=false;dirty=true;},
-   update(left,next){
+   reset(){shown=true;held=false;current=0;},
+   update(left,step,next){
      const down=!!left?.source.gamepad?.buttons[4]?.pressed;
      if(down&&!held)shown=!shown;
      held=down;
      panel.visible=!!left&&shown;
      if(!panel.visible)return;
-     if(prompt!==next){prompt=next;dirty=true;}
-     if(dirty)draw();
+     if(current!==step||prompt!==next){
+       draw(step,next);
+       current=step;prompt=next;
+     }
      panel.position.copy(left.grip.localToWorld(new T.Vector3(0,.12,-.15)));
      left.grip.getWorldQuaternion(panel.quaternion);
      panel.rotateX(-.65);

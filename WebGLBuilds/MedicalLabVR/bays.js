@@ -1,7 +1,7 @@
 import {stroke} from './outline.js';
 import * as T from 'three';
 
-export function installBays(scene,cart,targets,complete){
+export function installBays(scene,cart,targets){
  const V=T.Vector3;
  const center=o=>new T.Box3().setFromObject(o,true).getCenter(new V());
  const outline=o=>{
@@ -29,7 +29,7 @@ export function installBays(scene,cart,targets,complete){
      s.full=false;s.body.visible=false;
    }
    for(const i of items){
-     i.group.position.copy(i.home);i.source.visible=true;i.edge.visible=false;
+     i.group.position.copy(i.home);i.source.visible=true;i.edge.visible=true;
    }
  }
  reset();
@@ -57,10 +57,9 @@ export function installBays(scene,cart,targets,complete){
    if(over&&!cancel){
      item.source.visible=false;over.full=true;over.body.visible=true;
 
-     complete('Bay '+(slots.indexOf(over)+1)+' loaded');
      hand?.source?.gamepad?.hapticActuators?.[0]?.pulse(.55,65);
    }
-   item.edge.visible=false;item.group.position.copy(item.home);held=over=null;
+   item.edge.visible=item.source.visible;item.group.position.copy(item.home);held=over=null;
  }
  function update(dt){
    if(held?.hand){
@@ -70,5 +69,5 @@ export function installBays(scene,cart,targets,complete){
    }
  }
  return {outlineCart(on){frame.forEach(e=>e.visible=on)},reset,begin,move,end,update,
-   filled:i=>slots[i]?.full,get full(){return slots.every(s=>s.full)},get active(){return !!held},get hand(){return held?.hand}};
+   get count(){return slots.filter(s=>s.full).length},get full(){return slots.every(s=>s.full)},get active(){return !!held},get hand(){return held?.hand}};
 }

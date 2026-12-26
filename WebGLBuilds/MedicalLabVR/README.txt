@@ -41,39 +41,36 @@ NOTES
   Original Unreal gameplay/Blueprints and animations were not included
   in the source GLB. Interactive info panels are generic descriptions.
 
-EQUIPMENT DEMO
-  Select Equipment to move to a close view on desktop or touch.
-  Select a teal label to animate a part. Select again to reverse.
-  Load all four containers. Drag each blue latch down or click it to close.
-  In VR, hold grip and pull down or inward, or use the trigger. Both
-  latches must snap shut before the cart unlocks. Drag up on the cart
-  or select Dock cart to roll it to the machine. Reset to start again.
-  After docking, click each blue clamp to close it. Lift & turn raises
-  and rotates the rack once all four clamps have closed.
-  Release plug moves a tethered connector. Snap plug returns it.
-  Turn toward the incubator and select Open doors to swing both doors.
-  Reset restores all poses and the starting view.
+CELL FACTORY HANDBOOK
+  The left controller shows the current instruction and adds a checkmark
+  for each finished step. Press X to show or hide the handbook.
+  On desktop or touch, Equipment centers the camera on the current task.
+  Reset restores the equipment and clears the checklist.
 
-WEBXR EQUIPMENT
-  In VR the desktop labels disappear. Aim with the blue controller pointer.
-  Trigger toggles a part. Hold grip on the cart to slide it along its rail.
-  Release early to stop. Contact docks automatically. Hold grip on the connector to move it.
-  Release at a green ring to snap, or release elsewhere to return it.
-  The left controller displays the next instruction and checks off completed
-  steps in order. Press X to hide or show the checklist. After docking,
-  point at a blue clamp or hover the controller tip over it and pull the
-  trigger. Close all four clamps in any order before lifting the rack.
-  Haptic feedback depends on browser and hardware support.
-  hands.js contains the controller models and checklist.
-  These independent mechanical demonstrations use scripted constraints.
-  The checklist guides the equipment demo. Button assignments
-  and timing are approximate. Physical headset testing is pending.
+  1. Grip each loose stack, aim at an empty bay and release. A missed or
+     occupied bay returns the stack. On desktop, drag the stack to the bay.
+  2. Close both safety latches with the trigger or grip and pull down.
+  3. Hold grip on the cart and push toward the manipulator.
+  4. Leave the clamps open. Select the right tubing to connect the stacks.
+  5. Press the blue button on the right console to lock the stacks.
+  6. Wait for the rack to lift and turn.
+  7. Select the main tube on the left to connect the liquid supply.
+  8. Select the pump to start filling.
+  9. Wait until the bottom stack fills. Hover over its blue clamp or aim
+     at it and pull the trigger. Each closure starts the next fill.
+ 10. Press the same blue button to unlock the stacks.
+ 11. Wait for the rack to lower.
+ 12. Pull the cart to the first white circle. The transfer cart takes over.
+ 13. Move the cart to the white circle in front of the incubator.
+ 14. Open the left door.
+ 15. Grip the filled stacks and push them onto the shelf.
+ 16. Close the left door.
+ 17. Use the up and down buttons to set 33°C, then press ON.
 
-FOUR-BAY CART
-  Choose Equipment for the desktop view. Drag a loose stack onto the
-  center of an empty bay and release when the stack aligns.
-  In VR, aim at a loose stack, hold grip, aim at a bay and release.
-  A miss or occupied bay returns the stack. Only the occupied
-  bays show containers. Reset clears the cart and returns all four stacks.
-  bays.js handles placement. The clip does not establish the controller
-  binding or bad-drop behavior, so these are design choices.
+  Use the trigger to select highlighted equipment. For cart or stack
+  transfers, hold grip and move toward the destination. Release to stop
+  and grip again to continue. On desktop, click to move along the route
+  or drag up to control the movement. Click highlighted parts to interact.
+
+  The fill and equipment animations use scripted timing. The starting
+  temperature is 30°C. Physical headset testing is pending.

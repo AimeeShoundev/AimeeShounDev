@@ -2,231 +2,333 @@ import {installClamps} from './clamps.js';
 import {installLatches} from './latches.js';
 import {installBays} from './bays.js';
 import {checklist} from './hands.js';
+import {bounds,center,highlight,installLiquid,installThermostat,floorMarker} from './equipment.js';
+import {installTubing} from './tubing.js';
 import * as T from 'three';
 
-// The export contains several poses of the same equipment. Keep the moving
-// parts in world-space pivot groups to preserve their imported transforms.
 export function installMotion(lab,scene,texture,obstacles){
- const objects=[];
- lab.traverse(o=>objects.push(o));
+ scene.updateMatrixWorld(true);
  const find=name=>lab.getObjectByName(name);
- function pivot(parent,x,y,z,parts){
+ const machine=find('Manipulator_Component_Bp_C_3');
+ const parts=machine.children.slice();
+ const panel=checklist(scene,texture);
+ const targets=[],switches=[];
+ let step=1,elapsed=0,owner=null,rolling=false,progress=0;
+ const vec=(x,y,z)=>new T.Vector3(x,y,z);
+ function pivot(parent,position,objects){
    const group=new T.Group();
-   group.position.set(x,y,z);
+   group.position.copy(position);
    scene.add(group);
-   for(const part of parts) group.attach(part);
-   if(parent!==scene) parent.attach(group);
+   for(const part of objects)group.attach(part);
+   if(parent!==scene)parent.attach(group);
    return group;
  }
- const targets=[],motions=[];
- const panel=checklist(scene,texture);
- const complete=panel.complete;
- function control(labels,position,parts,seconds,apply,width=.48,completedLabel){
-   const maps=labels.map((label,i)=>texture(512,128,(g,w,h)=>{
-     g.fillStyle=i?'#8df5da':'#103444';
-     g.beginPath();g.roundRect(4,4,w-8,h-8,32);g.fill();
-     g.strokeStyle='#76e9da';g.lineWidth=6;g.stroke();
-     g.fillStyle=i?'#103444':'#f6ffff';g.font='bold 49px system-ui';
-     g.textAlign='center';g.textBaseline='middle';g.fillText(label,256,63,460);
-   }));
-   const tag=new T.Sprite(new T.SpriteMaterial({map:maps[0],transparent:true,depthWrite:false,toneMapped:false}));
-   tag.scale.set(width,width/4,1);tag.position.set(...position);scene.add(tag);
-   let progress=0,goal=0;
-   function set(value){goal=value;tag.material.map=maps[goal];}
-   function finish(){
-     if(goal===1&&completedLabel)complete(completedLabel);
-   }
-   const select=()=>{
-     if(tag===cartControl.tag){if(ready()&&!owner)rolling=true;return;}
-     if(tag===rackControl.tag&&(!docked||!jaws.done))return;
-     if(!owner&&!bays.active)set(1-goal);
-   };
-   for(const part of [tag,...parts])part.traverse(o=>{
-     if(o.isMesh||o.isSprite){o.userData.activate=select;targets.push(o);}
-   });
-   const action={tag,select,apply,
-     get finished(){return panel.has(completedLabel)},
-     snap(value){set(value);progress=value;apply(value);finish()},
-     reset(){set(0);progress=0;apply(0);},
-     update(dt){
-       if(progress===goal)return;
-       progress=T.MathUtils.clamp(progress+(goal?1:-1)*dt/seconds,0,1);
-       apply(progress*progress*(3-2*progress));
-       if(progress===goal)finish();
-     }
-   };
-   motions.push(action);
-   return action;
+
+ const cart=pivot(scene,vec(-.96,0,-.83),[find('Cell_Factories_BP_aimee_C_1')]);
+ const home=cart.position.clone();
+ const bays=installBays(scene,cart,targets);
+ const latches=installLatches(cart,targets,()=>step===2);
+ const wheels=cart.children[0].children.filter(o=>/^Wheel_StaticMesh\d*$/.test(o.name))
+   .map(o=>pivot(cart,center(o),[o]));
+ const redStacks=cart.children[0].children.filter(o=>o.name.startsWith('red_cell_placement'));
+
+ const frame=find('Cart_Skeleton_Static_Mesh');
+ const dock=vec(center(frame).x,0,home.z);
+ const clampGroups=parts.filter(o=>/GEN_VARIABLE_Clamp_[1-4]_Bp/.test(o.name))
+   .sort((a,b)=>center(a).z-center(b).z)
+   .map(o=>pivot(scene,center(o),[o]));
+ const stacks=parts.filter(o=>o.name.startsWith('Empty_Container_Cell_')).sort((a,b)=>center(a).z-center(b).z);
+ const fitted=parts.filter(o=>/^(Blue_Caps_Top_|Empty_Container_Cell_|Cart_Skeleton_Static_Mesh\d*$|Cart_Base_StaticMesh001$|Wheel_base_StaticMesh|Wheel_[1-4]_StaticMesh|FootLatch_Manipulator_Right|Left_FootLatch_StaticMesh|StaticMesh17$|rope_connect_no_grabChildActor5)/.test(o.name));
+ const head=pivot(scene,vec(.15,.62,-.83),[find('visible_Moving_head1'),find('visible_Moving_head2'),...fitted,...clampGroups]);
+ // The exported liquid rigs are unposed. Use the tray geometry for the fill.
+ for(const o of parts)if(o.name.startsWith('Liquid_Interaction_ChildActor'))o.visible=false;
+ const fill=installLiquid(head,stacks);
+ const fillSeconds=2.4;
+ const jaws=installClamps(clampGroups,i=>step===9&&i===jaws.closed&&elapsed>=fillSeconds);
+ const tubing=installTubing(scene,find,head);
+ const button=machine.getObjectByName('StaticMesh14');
+ const buttonTop=button.children.find(o=>o.material.name==='MI_White_Plastic')||button.children[1];
+ buttonTop.material=new T.MeshStandardMaterial({color:0x168cf4,roughness:.4});
+ const buttonRest=button.position.clone();
+ const pump=find('Manipulator_Pump_Base_StaticMesh1');
+ const doorPart=find('Incubator_Left_Door');
+ const door=pivot(scene,vec(-2.35,.7,2.4),[doorPart]);
+ // Clear the receiving bay while keeping the other incubator shelves loaded.
+ const incubator=find('Incubator_BP_C_3');
+ for(const part of incubator.children){
+   if(/^Cell_Factory_(Stack|Connector)_(9|10|11|12)(_|$)/.test(part.name)||
+      /^Safety_Latch_(Left|Right)2$/.test(part.name))part.visible=false;
  }
- const doors=[pivot(scene,-2.35,.7,2.4,[find('Incubator_Left_Door')]),
-              pivot(scene,-4.2,.7,2.4,[find('Incubator_Right_Door')])];
- const doorControl=control(['Open doors','Close doors'],[-3.26,1.46,2.23],doors,.95,t=>{
-   doors[0].rotation.y=-t*1.48;doors[1].rotation.y=t*1.48;
- },.67,'Incubator doors opened');
+ const shelf=find('Cell_Factory_Housing_3');
+ const shelfCenter=center(shelf);
+ shelf.position.add(shelf.parent.worldToLocal(vec(-2.81,shelfCenter.y,shelfCenter.z))
+   .sub(shelf.parent.worldToLocal(shelfCenter)));
+ const thermostat=installThermostat(scene,find,texture);
+ const marker=floorMarker(scene);
+ const centerStop=vec(-1.66,0,-.83),incubatorStop=vec(-2.84,0,1.73);
+ const spare=find('Cell_Factories_to_Incubator_BP_C_1');
+ const transfer=pivot(scene,vec(-2.655,0,-.848),[spare]);
+ const cargo=pivot(transfer,transfer.position.clone(),spare.children.filter(o=>/^(Cell_Factory_Stack|Tube_Connector)/.test(o.name)));
+ const rack=spare.getObjectByName('Cart_Housing');
+ const outlineCart=highlight(rack);
+ const outlineCargo=highlight(cargo);
+ const cargoHome=cargo.position.clone();
+ const interior=vec(-2.81,.035,3.01);
+ for(let i=obstacles.length-1;i>=0;i--){
+   const x=obstacles[i].getCenter(vec()).x;
+   if(Math.abs(x+.96)<.06||Math.abs(x+2.65)<.06)obstacles.splice(i,1);
+ }
+ const cartBox=new T.Box3();
+ obstacles.push(cartBox);
+ function setCart(position){
+   cart.position.copy(position);
+   const distance=position.x-home.x;
+   for(const wheel of wheels)wheel.rotation.z=-distance/.05;
+   const pos=step>=13?transfer.position:position;
+   const size=step>=13?vec(.88,1,.38):vec(.39,1,1);
+   if(step===13)size.lerpVectors(vec(.39,1,1),size,progress);
+   cartBox.setFromCenterAndSize(pos.clone().add(vec(0,.5,0)),size);
+ }
 
- const cart=pivot(scene,-.96,0,-.83,[find('Cell_Factories_BP_aimee_C_1')]);
- const bays=installBays(scene,cart,targets,complete);
- const wheels=objects.filter(o=>/^Wheel_StaticMesh\d*$/.test(o.name)&&o.parent===cart.children[0])
-   .map(o=>pivot(cart,...new T.Box3().setFromObject(o,true).getCenter(new T.Vector3()).toArray(),[o]));
- const boxes=obstacles.filter(b=>Math.abs(b.getCenter(new T.Vector3()).x+.96)<.06);
- const dockFrame=find('Cart_Skeleton_Static_Mesh');
- const destination=new T.Box3().setFromObject(dockFrame,true).getCenter(new T.Vector3());
- const travel=destination.x-cart.position.x;
- let docked=false,rolling=false,distance=0;
- const loadedCart=()=>!docked&&bays.full;
- const ready=()=>loadedCart()&&latches.closed;
- const cartControl=control(['Dock cart','Docked'],[-1.18,1.01,-.83],[cart],1.25,t=>{
-   const x=distance=travel*t;
-   for(const box of boxes)box.translate(new T.Vector3(x-.96-cart.position.x,0,0));
-   cart.position.x=x-.96;cartControl.tag.position.x=x-1.18;
-   for(const wheel of wheels)wheel.rotation.z=-x/.05;
- },.39);
- const latches=installLatches(cart,targets,loadedCart,complete);
-
- const clamps=objects.filter(o=>/GEN_VARIABLE_Clamp_[1-4]_Bp/.test(o.name))
-   .sort((a,b)=>a.name.match(/Clamp_(\d)/)[1]-b.name.match(/Clamp_(\d)/)[1])
-   .map(o=>{
-   const c=new T.Box3().setFromObject(o,true).getCenter(new T.Vector3());
-   return pivot(scene,c.x,1.06,c.z,[o]);
- });
- const moving=objects.filter(o=>/^(visible_Moving_head[12]$|Blue_Caps_Top_|Empty_Container_Cell_|Cart_Skeleton_Static_Mesh\d*$|Cart_Base_StaticMesh001$|Wheel_base_StaticMesh|Liquid_rig_liquid_group48)/.test(o.name));
- const extra=objects.filter(o=>/^(Wheel_[1-4]_StaticMesh|Cell_(red|white)_[1-4]_Placement|FootLatch_Manipulator_Right|Left_FootLatch_StaticMesh|rope_connect_no_grabChildActor5)/.test(o.name)
-   &&Math.abs(new T.Box3().setFromObject(o,true).getCenter(new T.Vector3()).x-.12)<.35);
- const head=pivot(scene,.15,.62,-.83,[...moving,...clamps,...extra]);
- const fitted=[...moving.filter(o=>!o.name.startsWith('visible_Moving_head')),...extra];
- function swap(value){
-   docked=value;rolling=false;cart.visible=!value;cartControl.tag.visible=false;
+ function showDocked(value){
+   cart.visible=!value;
    for(const part of fitted)part.visible=value;
  }
- swap(false);
- function push(x){
-   if(!ready())return;
-   cartControl.apply(T.MathUtils.clamp(x/travel,0,1));
-   if(x>=travel){
-     swap(true);
-     complete('Cart docked');
-     if(owner?.drag.action===cartControl)release(owner);
-   }
- }
-
- const jaws=installClamps(clamps,()=>docked,complete);
- const button=find('Manipulator_button');
- const press=button.position.clone();
- const rackControl=control(['Lift & turn','Lower rack'],[-.14,1.51,-.13],[button,head.getObjectByName('visible_Moving_head2')],3.2,t=>{
+ function rotateRack(t){
    const lift=Math.min(1,t*2.1),turn=Math.max(0,(t-.34)/.66);
    head.position.y=.62+.46*lift*(2-lift);
    head.rotation.x=-Math.PI*.5*turn*turn*(3-2*turn);
-   button.position.copy(press);
-   button.translateX(.008*Math.sin(Math.PI*t));
- },.48,'Rack lifted and turned');
- const plug=pivot(scene,-.65,.57,-1.72,[find('Clear_Connector_StaticMesh_StaticMesh1')]);
- const cord=new T.Mesh(new T.BufferGeometry(),new T.MeshStandardMaterial({color:0x48b9cd,roughness:.38}));
- scene.add(cord);
- function cable(t,free=false){
-   if(!free)plug.position.set(-.65-.22*t,.57+.19*t,-1.72+.23*t+.08*Math.sin(Math.PI*t));
-   const points=[new T.Vector3(-.64,.8,-1.72),new T.Vector3(-.7,.76,-1.52),
-     new T.Vector3(-.74-.15*t,.44+.11*t,-1.47+.18*t),plug.position.clone().add(new T.Vector3(0,0,.04))];
-   cord.geometry.dispose();
-   cord.geometry=new T.TubeGeometry(new T.CatmullRomCurve3(points),24,.009,8);
+   head.updateMatrixWorld(true);
  }
- cable(0);
- const plugControl=control(['Release plug','Snap plug'],[-.86,1.08,-1.7],[plug,cord],.7,cable,.42,'Connector released');
- // Hide alternate export poses, including their old collision volumes.
- const spare=find('Cell_Factories_to_Incubator_BP_C_1');
- if(spare)spare.visible=false;
- for(let i=obstacles.length-1;i>=0;i--){
-   if(Math.abs(obstacles[i].getCenter(new T.Vector3()).x+2.65)<.06)obstacles.splice(i,1);
+ function switchTarget(part,enabled,activate,size){
+   const outline=highlight(part);
+   const pick=new T.Mesh(new T.BoxGeometry(...size),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
+   pick.position.copy(center(part));
+   scene.add(pick);
+   pick.userData.activate=()=>{if(enabled())activate()};
+   targets.push(pick);
+   switches.push(()=>{
+     pick.visible=enabled();
+     if(pick.visible&&(part===doorPart||part===tubing.left)){
+       pick.position.copy(center(part));
+       if(part===doorPart)pick.rotation.y=door.rotation.y;
+     }
+     outline(pick.visible);
+   });
  }
- let owner=null;
- function instruction(){
-   if(!bays.full)return 'Hold grip on a loose stack.\nAim at an empty bay and release.';
-   if(!latches.closed)return 'Close both blue latches.\nPull the trigger on each latch.';
-   if(!docked)return 'Hold grip on the cart.\nSlide it toward the machine.';
-   if(!jaws.done)return 'Aim at each blue clamp.\nPull the trigger to close it.';
-   if(!rackControl.finished)return 'Point at the manipulator button.\nPull the trigger to lift and turn.';
-   if(!plugControl.finished)return 'Point at the connector.\nPull the trigger to release it.';
-   if(!doorControl.finished)return 'Point at the incubator doors.\nPull the trigger to open them.';
-   return 'All steps complete';
+ function advance(){
+   step++;
+   elapsed=progress=0;
+   rolling=false;
+   if(owner){owner.drag=null;owner=null;}
+   if(step===4)showDocked(true);
+   if(step===12){
+     showDocked(false);
+     for(const stack of redStacks)stack.visible=true;
+   }
+   if(step===13){
+     cart.visible=false;
+     transfer.visible=true;
+     transfer.position.copy(centerStop);
+     transfer.rotation.y=0;
+     transfer.scale.set(1,1,1);
+     setCart(cart.position);
+   }
+   tubing.update(step);
  }
- const sockets=[plug.position.clone(),new T.Vector3(-.87,.76,-1.49)];
- const guides=sockets.map(p=>{
-   const guide=new T.Mesh(new T.TorusGeometry(.047,.004,8,40),new T.MeshBasicMaterial({color:0x138aff}));
-   scene.add(guide);guide.position.copy(p);guide.visible=false;return guide;
- });
- const point=r=>r.c.localToWorld(new T.Vector3(0,0,-r.drag.depth));
+ switchTarget(tubing.right,()=>step===4,advance,[.15,.21,.15]);
+ switchTarget(button,()=>step===5||step===10,advance,[.062,.078,.062]);
+ switchTarget(tubing.left,()=>step===7,advance,[.16,.16,.16]);
+ switchTarget(pump,()=>step===8,advance,[.33,.2,.36]);
+ switchTarget(doorPart,()=>!rolling&&(step===14||step===16),()=>{rolling=true},[.82,1.1,.18]);
+ switchTarget(thermostat.up,()=>step===17,()=>thermostat.adjust(1),[.072,.029,.045]);
+ switchTarget(thermostat.down,()=>step===17,()=>thermostat.adjust(-1),[.072,.029,.045]);
+ switchTarget(thermostat.power,()=>step===17&&thermostat.temperature===33,()=>{
+   if(thermostat.start())advance();
+ },[.045,.044,.045]);
+ const routes={
+   3:{from:home,to:dock,part:cart},
+   12:{from:dock,to:centerStop,part:cart},
+   13:{from:centerStop,to:incubatorStop,part:transfer},
+   15:{from:incubatorStop,to:interior,part:cargo}
+ };
+ const pushTarget=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
+ scene.add(pushTarget);
+ targets.push(pushTarget);
+ function startRolling(){if(!owner&&routes[step])rolling=true;}
+ pushTarget.userData.activate=startRolling;
+ function move(value){
+   const route=routes[step];
+   if(!route)return;
+   progress=T.MathUtils.clamp(value,0,1);
+   const point=route.from.clone().lerp(route.to,progress);
+   if(route.part===cart)setCart(point);
+   if(route.part===transfer){
+     transfer.position.copy(point);
+     transfer.rotation.y=progress*Math.PI/2;
+     transfer.scale.set(1,1,1-.15*progress);
+     setCart(cart.position);
+   }
+   if(route.part===cargo){
+     cargo.position.copy(transfer.worldToLocal(point));
+   }
+   if(progress===1)advance();
+ }
+ function updateTargets(){
+   const route=routes[step];
+   pushTarget.visible=!!route&&!rolling&&!owner;
+   if(route){
+     const b=bounds(route.part===cart?cart:route.part);
+     b.getCenter(pushTarget.position);
+     b.getSize(pushTarget.scale);
+     pushTarget.scale.y=Math.max(.85,pushTarget.scale.y);
+   }
+   bays.outlineCart(step===1||step===3||step===12);
+   outlineCart(step===13);
+   outlineCargo(step===15);
+   marker.visible=step===12||step===13;
+   if(marker.visible)marker.position.copy(route.to);
+   for(const refresh of switches)refresh();
+ }
+ function instruction(desktop=false){
+   switch(step){
+     case 1:return 'Load all four stacks ('+bays.count+'/4).\n'+(desktop?'Drag each stack to an empty bay.':'Grip a stack and release over a bay.');
+     case 2:return 'Close both blue safety latches.\n'+(desktop?'Click or drag each latch down.':'Pull down or press the trigger.');
+     case 3:return 'Grip the cart and push it\nonto the manipulator.';
+     case 4:return 'Keep the clamps open. Select\nthe tube on the right to connect it.';
+     case 5:return 'Press the blue button on the\nright to lock the stacks.';
+     case 6:return 'The rack is lifting and turning.';
+     case 7:return 'Select the main tube on the left\nto connect it to the red supply.';
+     case 8:return 'Press the pump on the left\nto start filling the stacks.';
+     case 9:
+       if(elapsed<fillSeconds)return 'Filling stack '+(jaws.closed+1)+' of 4.\nWait for the clamp to turn blue.';
+       return 'Close blue clamp '+(jaws.closed+1)+' of 4.\n'+(desktop?'Click the highlighted clamp.':'Point at it and pull the trigger.');
+     case 10:return 'Press the blue button again\nto unlock the stacks.';
+     case 11:return 'The rack is lowering.';
+     case 12:return 'Grip the cart and pull it back\nto the white circle.';
+     case 13:return 'Move the filled cart to the\nwhite circle by the incubator.';
+     case 14:return 'Open the incubator’s left door.';
+     case 15:return 'Grip the stacks and push them\ninto the incubator.';
+     case 16:return 'Close the incubator’s left door.';
+     case 17:return thermostat.temperature===33?'33°C reached. Press ON.':'Set the incubator to 33°C.\nCurrent setting '+thermostat.temperature+'°C.';
+     default:return 'Incubator on at 33°C.\nAll 17 steps complete.';
+   }
+ }
+ function reset(){
+   if(owner)owner.drag=null;
+   if(bays.hand)bays.hand.drag=null;
+   step=1;elapsed=progress=0;owner=null;rolling=false;
+   panel.reset();latches.reset();bays.reset();jaws.reset();thermostat.reset();
+   rotateRack(0);
+   door.rotation.y=0;
+   button.position.copy(buttonRest);
+   transfer.visible=false;
+   transfer.scale.set(1,1,1);
+   transfer.rotation.y=0;
+   transfer.position.copy(centerStop);
+   cargo.position.copy(cargoHome);
+   setCart(home);
+   showDocked(false);
+   for(const stack of redStacks)stack.visible=false;
+   for(let i=0;i<stacks.length;i++)fill(i,0);
+   tubing.update(step);
+   updateTargets();
+ }
+ reset();
+
+ const point=r=>r.c.localToWorld(vec(0,0,-r.drag.depth));
  function release(r){
    if(latches.release(r))return;
    if(r&&bays.hand===r){bays.end(!r.connected);r.drag=null;return;}
    if(!r||r!==owner)return;
-   if(r.drag.action===plugControl){
-     const near=sockets.findIndex(p=>plug.position.distanceTo(p)<.115);
-     plugControl.snap(near<0?r.drag.start:near);
-     guides.forEach(g=>g.visible=false);
-   }
    r.drag=null;owner=null;
-   r.source?.gamepad?.hapticActuators?.[0]?.pulse(.48,55);
+ }
+ function animate(dt){
+   elapsed+=dt;
+   if(step===6||step===11){
+     const t=Math.min(1,elapsed/3.2);
+     const ease=t*t*(3-2*t);
+     rotateRack(step===6?ease:1-ease);
+     button.position.copy(buttonRest);
+     button.translateZ(.006*Math.sin(Math.PI*Math.min(1,elapsed/.22)));
+     if(t===1)advance();
+   }
+   if(step===9){
+     fill(jaws.closed,Math.min(1,elapsed/fillSeconds));
+     const before=jaws.closed;
+     jaws.update(dt);
+     if(jaws.closed!==before)elapsed=0;
+     if(jaws.closed===4)advance();
+   }
+   if(rolling&&(step===14||step===16)){
+     const t=Math.min(1,progress+dt/1.05);
+     progress=t;
+     const ease=t*t*(3-2*t);
+     door.rotation.y=-1.55*(step===14?ease:1-ease);
+     if(t===1)advance();
+   }
+   if(routes[step]){
+     const route=routes[step];
+     if(rolling)move(progress+dt/route.from.distanceTo(route.to));
+     if(owner){
+       const displacement=point(owner).sub(owner.drag.origin);
+       const direction=route.to.clone().sub(route.from);
+       move(owner.drag.start+2.5*displacement.dot(direction)/direction.lengthSq());
+     }
+   }
  }
  return {
-   bays,
+   bays,reset,release,
+   get step(){return step},
+   get desktopInstruction(){
+     if(step===3)return 'Click the cart or drag up to dock it.';
+     if(step===12)return 'Click the cart or drag up to move it to the center circle.';
+     if(step===13)return 'Click the cart or drag up to move it to the incubator.';
+     if(step===15)return 'Click the stacks or drag up to slide them into the incubator.';
+     return instruction(true);
+   },
+   focus(){
+     if(step===1)return vec(-1.46,.63,-.49);
+     if(step===2||step===3||step===12)return cart.position.clone().setY(.74);
+     if(step===6||step===9||step===11)return vec(-.05,1.1,-1.16);
+     if(step===13||step===15)return transfer.position.clone().setY(.68);
+     if(step===17)return vec(-2.79,1.39,2.36);
+     if(step>=14)return vec(-2.81,.8,2.4);
+     return targets.find(o=>o.visible)?.position.clone();
+   },
    startLatch:hit=>latches.begin(hit),
    startPush(hit){
-     if(!ready()||owner||hit?.activate!==cartControl.select||hit.object===cartControl.tag)return null;
-     rolling=false;
-     const start=distance;
-     return delta=>push(start+delta*travel);
+     if(hit?.object!==pushTarget||!routes[step]||owner)return null;
+     const start=progress,current=step;
+     return (delta,end=false)=>{
+       if(current!==step)return;
+       if(end&&Math.abs(delta)<.02)startRolling();
+       else move(start+delta);
+     };
    },
    hit(ray,grip){
-     const h=jaws.hit(ray,grip)??ray.intersectObjects(targets,false).find(({object})=>{
-       for(let o=object;o;o=o.parent)if(!o.visible)return false;
-       return true;
-     });
+     const h=jaws.hit(ray,grip)??ray.intersectObjects(targets.filter(o=>o.visible),false)[0];
      if(h&&h.distance<6)return {kind:'motion',object:h.object,dist:h.distance,activate:h.object.userData.activate};
    },
    grab(r,a){
-     if(owner||a?.kind!=='motion')return;
-     if(bays.begin(a.object,r)){r.drag={bay:true};return;}
-     if(bays.active)return;
-     if(latches.begin(a,r))return;
-     const action=motions.find(m=>m.select===a.activate);
-     if(action!==cartControl&&action!==plugControl)return;
-     if(action===cartControl){
-       if(!ready())return;
-       rolling=false;
-     }
+     if(owner||a?.kind!=='motion'||rolling)return;
+     if(step===1&&bays.begin(a.object,r)){r.drag={bay:true};return;}
+     if(step===2&&latches.begin(a,r))return;
+     if(a.object!==pushTarget||!routes[step])return;
      owner=r;
-     r.drag={action,initial:distance,depth:a.dist,start:plug.position.distanceTo(sockets[0])<.2?0:1};
-     r.drag.offset=(action===cartControl?cart:plug).position.clone().sub(point(r));
-     guides.forEach(g=>g.visible=action===plugControl);
+     r.drag={depth:a.dist,start:progress};
+     r.drag.origin=point(r);
    },
-   release,
    update(dt,vr=false,hands=[]){
-     latches.update(dt);
-     bays.outlineCart(ready()&&!rolling);
-     bays.update(dt);
      const active=vr?hands.filter(r=>r.connected):[];
      if(owner&&!active.includes(owner))release(owner);
-     for(const m of motions){
-       m.tag.visible=!vr&&!bays.active;
-       if(m===cartControl){
-         if(rolling)push(distance+dt*travel/1.25);
-         m.tag.visible=m.tag.visible&&ready()&&!rolling&&!owner;
-         continue;
-       }
-       if(m.tag===rackControl.tag)m.tag.visible&&=docked&&jaws.done;
-       if(owner?.drag.action!==m)m.update(dt);
-     }
-     if(owner){
-       const p=point(owner).add(owner.drag.offset);
-       if(owner.drag.action===cartControl)push(owner.drag.initial+2.5*(p.x+.96-owner.drag.initial));
-       else {
-         plug.position.copy(p.sub(sockets[0]).clampLength(0,.51).add(sockets[0]));
-         cable(0,true);
-         guides.forEach(g=>g.material.color.set(g.position.distanceTo(plug.position)<.115?0x18edac:0x138aff));
-       }
-     }
-     jaws.update(dt);
-     panel.update(active.find(r=>r.source?.handedness==='left'),instruction());
-   },
-   reset(){latches.reset();if(bays.hand)bays.hand.drag=null;bays.reset();release(owner);swap(false);jaws.reset();panel.reset();for(const m of motions)m.reset();}
+     bays.update(dt);
+     if(step===1&&bays.full)advance();
+     latches.update(dt);
+     if(step===2&&latches.closed)advance();
+     animate(dt);
+     updateTargets();
+     panel.update(active.find(r=>r.source?.handedness==='left'),step,instruction());
+   }
  };
 }

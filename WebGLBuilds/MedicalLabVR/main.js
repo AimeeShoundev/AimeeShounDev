@@ -1,6 +1,6 @@
 import {hand} from './hands.js';
 import {installMotion} from './motion.js';
-let motion;
+let motion,guideText;
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
@@ -146,7 +146,7 @@ function stackRay(e){
 const canvas=renderer.domElement;let drag=null;
 canvas.addEventListener('pointerdown',e=>{if(renderer.xr.isPresenting)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0};canvas.setPointerCapture(e.pointerId);stackRay(e);const hit=motion?.hit(ray);drag.stack=motion?.bays.begin(hit?.object);drag.latch=motion?.startLatch(hit);drag.push=motion?.startPush(hit);});
 canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16));return;}if(drag.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22));return;}if(drag.stack){motion.bays.move(stackRay(e));return;}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.dist+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY;rig.rotation.y-=dx*.003;pitch=THREE.MathUtils.clamp(pitch-dy*.003,-1.3,1.3);camera.rotation.x=pitch;});
-canvas.addEventListener('pointerup',e=>{if(drag?.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16),true);drag=null;return;}if(drag?.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22));drag=null;return;}if(drag?.stack){motion.bays.move(stackRay(e));motion.bays.end();drag=null;return;}if(drag&&drag.id===e.pointerId&&drag.dist<7){const rect=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);const action=motion?.hit(ray);if(action){drag=null;action.activate();return;}if(portfolioSign&&ray.intersectObject(portfolioSign,false).length){returnToPortfolio();return;}const hit=ray.intersectObjects(stations,false)[0];if(hit)openInfo(hit.object.userData.station);}drag=null;});canvas.addEventListener('pointercancel',()=>{drag?.latch?.(0,true,true);if(drag?.stack)motion.bays.end(true);drag=null});
+canvas.addEventListener('pointerup',e=>{if(drag?.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16),true);drag=null;return;}if(drag?.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22),true);drag=null;return;}if(drag?.stack){motion.bays.move(stackRay(e));motion.bays.end();drag=null;return;}if(drag&&drag.id===e.pointerId&&drag.dist<7){const rect=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);const action=motion?.hit(ray);if(action){drag=null;action.activate();return;}if(portfolioSign&&ray.intersectObject(portfolioSign,false).length){returnToPortfolio();return;}const hit=ray.intersectObjects(stations,false)[0];if(hit)openInfo(hit.object.userData.station);}drag=null;});canvas.addEventListener('pointercancel',()=>{drag?.latch?.(0,true,true);if(drag?.stack)motion.bays.end(true);drag=null});
 // VR controllers: thumbstick locomotion, snap turn and an aim ray for floor teleport / info selection.
 const controllers=[];const ring=new THREE.Mesh(new THREE.RingGeometry(.01,.17,32),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
 function aim(c){const origin=c.getWorldPosition(new THREE.Vector3()),dir=new THREE.Vector3(0,0,-1).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion())).normalize();ray.set(origin,dir);ray.camera=renderer.xr.getCamera();ray.far=12;
@@ -159,7 +159,15 @@ function aim(c){const origin=c.getWorldPosition(new THREE.Vector3()),dir=new THR
 for(let i=0;i<2;i++){const c=renderer.xr.getController(i);rig.add(c);const geom=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-1)]);const line=new THREE.Line(geom,new THREE.LineBasicMaterial({color:0x8fe6de,transparent:true,opacity:.8}));line.scale.z=3;line.visible=false;c.add(line);const rec={...hand(rig,renderer.xr.getControllerGrip(i),c),c,line,source:null,connected:false};controllers.push(rec);c.addEventListener('connected',e=>{rec.source=e.data;rec.connected=true;line.visible=true;});c.addEventListener('disconnected',()=>{rec.connected=false;motion?.release(rec);rec.source=null;rec.connected=false;line.visible=false;});c.addEventListener('squeezestart',()=>motion?.grab(rec,aim(c)));c.addEventListener('squeezeend',()=>motion?.release(rec));c.addEventListener('selectstart',()=>{if(!loaded||rec.drag)return;const a=aim(c);if(!a)return;if(a.kind==='motion'){a.activate();rec.source?.gamepad?.hapticActuators?.[0]?.pulse(.42,45);}else if(a.kind==='portfolio')returnToPortfolio();else if(a.kind==='close')hideInfo();else if(a.kind==='station')openInfo(a.station);else if(a.kind==='floor'){const head=renderer.xr.getCamera().getWorldPosition(new THREE.Vector3());rig.position.x+=a.point.x-head.x;rig.position.z+=a.point.z-head.z;hideInfo();}});}
 let turnReady=true;function axes(src){const a=src?.gamepad?.axes;if(!a||a.length<2)return [0,0];return a.length>=4?[a[2],a[3]]:[a[0],a[1]];}
 function dead(x){return Math.abs(x)<.18?0:x;}
-let last=performance.now();renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;motion?.update(dt,renderer.xr.isPresenting,controllers);if(loaded){if(renderer.xr.isPresenting){const session=renderer.xr.getSession();let left,right;for(const src of session.inputSources){if(src.handedness==='left')left=src;if(src.handedness==='right')right=src;}const [lx,ly]=axes(left),[rx]=axes(right);const head=renderer.xr.getCamera();head.getWorldDirection(v);v.y=0;v.normalize();const side=new THREE.Vector3(-v.z,0,v.x);step((v.x*-dead(ly)+side.x*dead(lx))*dt*1.45,(v.z*-dead(ly)+side.z*dead(lx))*dt*1.45);
+let last=performance.now();renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;motion?.update(dt,renderer.xr.isPresenting,controllers);if(loaded){
+ const guide=$('guide');
+ guide.hidden=renderer.xr.isPresenting;
+ if(!guide.hidden&&guideText!==motion.desktopInstruction){
+   guideText=motion.desktopInstruction;
+   $('stepNumber').textContent=motion.step<=17?'Step '+motion.step+' of 17':'Complete';
+   $('instruction').textContent=guideText.replace('\n',' ');
+ }
+ if(renderer.xr.isPresenting){const session=renderer.xr.getSession();let left,right;for(const src of session.inputSources){if(src.handedness==='left')left=src;if(src.handedness==='right')right=src;}const [lx,ly]=axes(left),[rx]=axes(right);const head=renderer.xr.getCamera();head.getWorldDirection(v);v.y=0;v.normalize();const side=new THREE.Vector3(-v.z,0,v.x);step((v.x*-dead(ly)+side.x*dead(lx))*dt*1.45,(v.z*-dead(ly)+side.z*dead(lx))*dt*1.45);
  if(Math.abs(rx)>.7&&turnReady){const before=head.getWorldPosition(new THREE.Vector3());rig.rotation.y-=Math.sign(rx)*Math.PI/6;rig.updateMatrixWorld(true);const after=head.getWorldPosition(new THREE.Vector3());rig.position.x+=before.x-after.x;rig.position.z+=before.z-after.z;turnReady=false;}if(Math.abs(rx)<.3)turnReady=true;
  ring.visible=false;for(const rec of controllers){if(!rec.connected)continue;const a=rec.drag?null:aim(rec.c);rec.dot.visible=!!a;rec.dot.position.z=-(a?.dist||1);rec.dot.scale.setScalar(Math.max(.36,a?.dist||1));rec.line.visible=!rec.drag; rec.line.scale.z=a?Math.min(a.dist,10):3;rec.line.material.color.set(a?0x178cff:0xc1e5eb);if(a?.kind==='floor'){ring.position.copy(a.point);ring.visible=true;}}
  }else{ring.visible=false;const f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);const s=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);if(f||s){const d=new THREE.Vector3(s,0,-f).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),rig.rotation.y).multiplyScalar(dt*2.1);step(d.x,d.z);}}}renderer.render(scene,camera);});
@@ -168,7 +176,11 @@ window.addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;camera.
 $('equipment').onclick=()=>{
  if(!loaded||renderer.xr.isPresenting)return;
  hideInfo();
- rig.position.set(-2.94,0,-.49);
- rig.rotation.y=-Math.PI/2;
- camera.rotation.x=pitch=-.64;
+ const target=motion.focus();
+ const incubator=motion.step>=14;
+ const close=motion.step===17;
+ const offset=incubator?new THREE.Vector3(0,0,close?-.55:-1.85):new THREE.Vector3(motion.step===1?-1.65:-1.3,0,.12);
+ rig.position.copy(target).add(offset).setY(0);
+ rig.rotation.y=Math.atan2(offset.x,offset.z);
+ camera.rotation.x=pitch=Math.atan2(target.y-camera.position.y,offset.length());
 };
