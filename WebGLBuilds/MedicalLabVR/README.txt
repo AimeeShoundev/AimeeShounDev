@@ -48,7 +48,8 @@ EQUIPMENT DEMO
   In VR, hold grip and pull down or inward, or use the trigger. Both
   latches must snap shut before the cart unlocks. Drag up on the cart
   or select Dock cart to roll it to the machine. Reset to start again.
-  Lift & turn raises and rotates the rack. After docking, point at each open clamp and press the trigger once to close it.
+  After docking, click each blue clamp to close it. Lift & turn raises
+  and rotates the rack once all four clamps have closed.
   Release plug moves a tethered connector. Snap plug returns it.
   Turn toward the incubator and select Open doors to swing both doors.
   Reset restores all poses and the starting view.
@@ -58,14 +59,14 @@ WEBXR EQUIPMENT
   Trigger toggles a part. Hold grip on the cart to slide it along its rail.
   Release early to stop. Contact docks automatically. Hold grip on the connector to move it.
   Release at a green ring to snap, or release elsewhere to return it.
-  X on the left controller toggles the remote. Use the right trigger or
-  touch a key with the front of the right controller ring. The question
-  mark toggles help. Tint switches an alternate colored mesh on and off.
-  The red key pauses equipment animation and turns green to resume.
+  The left controller displays the next instruction and checks off completed
+  steps in order. Press X to hide or show the checklist. After docking,
+  point at a blue clamp or hover the controller tip over it and pull the
+  trigger. Close all four clamps in any order before lifting the rack.
   Haptic feedback depends on browser and hardware support.
-  hands.js contains the controller models and remote.
+  hands.js contains the controller models and checklist.
   These independent mechanical demonstrations use scripted constraints.
-  No guided procedure or fluid simulation is included. Button assignments
+  The checklist guides the equipment demo. Button assignments
   and timing are approximate. Physical headset testing is pending.
 
 FOUR-BAY CART
