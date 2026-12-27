@@ -62,7 +62,8 @@ CELL FACTORY HANDBOOK
   5. Push the blue button down with the controller tip or aim at it
      and pull the trigger to lock the stacks.
   6. Wait for the rack to lift and turn.
-  7. Select the main tube on the left to connect the liquid supply.
+  7. Drag the white main tube and red supply together on the left.
+     Release when the rings turn green. You can also tap either end.
   8. Select the pump to start filling.
   9. Wait until the bottom stack fills. Hover over its blue clamp or aim
      at it and pull the trigger. Each closure starts the next fill.

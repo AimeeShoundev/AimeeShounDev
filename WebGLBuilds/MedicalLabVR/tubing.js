@@ -85,32 +85,63 @@ export function installTubing(scene,find,head,clamps){
    leadStripe.geometry=new T.TubeGeometry(curve,32,.006,8,false);
    leadStripe.position.x=-.016;
  }
- const left=find('Clear_Connector_StaticMesh_StaticMesh1');
- const socket=center(find('Main_Bottom_Connector_StaticMesh'));
- const leftHome=left.position.clone();
- const leftStart=center(left);
- const loose=vec(-.81,.63,-1.55);
- const reservoir=center(find('Liquid_Red_StaticMesh20'));
- reservoir.y=.88;
- function segment(){
-   const mesh=new T.Mesh(new T.CylinderGeometry(.009,.009,1,12),hose);
-   scene.add(mesh);return mesh;
+ // The supply has two visible free ends. The player can bring either
+ // one to the other, and the other hose stays attached to its fitting.
+ find('Clear_Connector_StaticMesh_StaticMesh1').visible=false;
+ const pumpPort=bounds(find('Main_Bottom_Connector_StaticMesh'));
+ const outlet=pumpPort.getCenter(vec());
+ outlet.y=pumpPort.max.y;
+ const reservoir=bounds(find('Liquid_Red_StaticMesh20'));
+ const tank=reservoir.getCenter(vec());
+ tank.y=reservoir.max.y;
+ const red=new T.MeshStandardMaterial({color:0xdf3348,roughness:.45});
+ const supply=new T.Group();
+ supply.name='Red supply connection';
+ scene.add(supply);
+ function end(name,home,material){
+   const connector=new T.Group();
+   connector.name=name;
+   connector.position.copy(home);
+   supply.add(connector);
+   const body=cylinder(connector,material,.033,.09,0);
+   body.rotation.set(Math.PI/2,0,0);
+   const cuff=cylinder(connector,hose,.038,.016,0);
+   cuff.rotation.copy(body.rotation);
+   const ring=new T.Mesh(new T.TorusGeometry(.06,.006,10,36),rim);
+   connector.add(ring);
+   const target=new T.Mesh(new T.BoxGeometry(.19,.19,.18),
+     new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
+   connector.add(target);
+   const line=new T.Mesh(new T.BufferGeometry(),material);
+   supply.add(line);
+   return {home,connector,target,line,ring};
  }
- function connect(mesh,a,b){
-   mesh.position.lerpVectors(a,b,.5);
-   const direction=b.clone().sub(a);
-   mesh.scale.y=direction.length();
-   mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),direction.normalize());
+ const main=end('Main tube end',vec(-.93,.94,-1.51),hose);
+ const liquid=end('Red tube end',vec(-.92,.94,-2.1),red);
+ const ends=[main,liquid];
+ function route(line,points){
+   line.geometry.dispose();
+   line.geometry=new T.TubeGeometry(new T.CatmullRomCurve3(points),32,.014,12,false);
  }
- const feed=segment(),supply=segment();
+ function positionEnd(end,position){
+   end.connector.position.copy(position);
+   if(end===main)route(main.line,[outlet,vec(-.68,.81,-1.61),vec(-.86,.73,-1.52),position]);
+   else route(liquid.line,[tank,vec(.38,1,-2.7),vec(-.42,1.02,-2.33),vec(-.88,.81,-2.19),position]);
+ }
+ function snap(end,other){
+   const offset=end===main ? .085 : -.085;
+   return other.connector.position.clone().add(vec(0,0,offset));
+ }
  function move(ray){
-   const distance=ray.origin.distanceTo(port);
-   const point=drag.grip?drag.grip.getWorldPosition(vec()).add(drag.offset):ray.at(drag.depth,vec());
-   const near=point.distanceTo(port)<.18;
-   const aimed=!drag.grip&&distance<4&&ray.distanceToPoint(port)<.15;
-   drag.snapped=near||aimed;
+   const {target,grip,depth,offset}=drag;
+   const point=grip?grip.getWorldPosition(vec()).add(offset):ray.at(depth,vec());
+   const aimed=!grip&&ray.origin.distanceTo(target)<4&&ray.distanceToPoint(target)<.15;
+   drag.snapped=point.distanceTo(target)<.18||aimed;
+   drag.moved||=point.distanceTo(drag.start)>.04;
    rim.color.setHex(drag.snapped?0x00ec9e:0x159dff);
-   positionHandle(drag.snapped?port:point);
+   const position=drag.snapped?target:point;
+   if(drag.end)positionEnd(drag.end,position);
+   else positionHandle(position);
  }
  function update(step,open){
    ready=step===4&&open;
@@ -118,49 +149,49 @@ export function installTubing(scene,find,head,clamps){
    handle.visible=lead.visible=manifold.visible=ready||connected;
    stripe.visible=leadStripe.visible=ready;
    blue.color.setHex(ready?0x0878db:0xf8faff);
-   pick.visible=ready;
-   ring.visible=ready;
+   pick.visible=ring.visible=ready;
    for(const line of branches)line.visible=connected;
    if(drag?.hand)drag.hand.drag=null;
    drag=null;
    rim.color.setHex(0x159dff);
    if(ready||connected)positionHandle(ready?home:manifold.getWorldPosition(socketPosition));
-   left.visible=step>=7;
-   feed.visible=step>=7;
-   supply.visible=step>=8;
-   if(step>=7){
-     const end=step===7?loose:socket;
-     left.position.copy(leftHome).add(left.parent.worldToLocal(end.clone()).sub(left.parent.worldToLocal(leftStart.clone())));
-     const pumpPort=vec(-.64,.74,-1.74);
-     connect(feed,pumpPort,end);
-     connect(supply,pumpPort,reservoir);
+   supply.visible=step>=7;
+   for(const end of ends){
+     end.target.visible=end.ring.visible=step===7;
+     if(step===7)positionEnd(end,end.home);
    }
  }
  return {
-   left,pick,update,
+   targets:[pick,main.target,liquid.target],update,
    get hand(){return drag?.hand},
    get active(){return !!drag},
    focus:()=>home.clone().lerp(port,.5),
+   supplyFocus:()=>main.home.clone().lerp(liquid.home,.5),
    follow(){if(handle.visible&&!ready)positionHandle(manifold.getWorldPosition(socketPosition));},
-   begin(ray,hand,near){
-     if(!ready||drag)return false;
+   begin(object,ray,hand,near){
+     if(drag||!object?.visible)return false;
+     const end=ends.find(e=>e.target===object);
+     if(!end&&object!==pick)return false;
+     const start=end?end.home:home;
+     const target=end?snap(end,end===main?liquid:main):port;
      const grip=near?(hand.grip?.visible?hand.grip:hand.c):null;
-     drag={hand,grip,depth:ray.origin.distanceTo(home),snapped:false};
-     if(grip)drag.offset=home.clone().sub(grip.getWorldPosition(vec()));
+     const depth=ray.origin.distanceTo(start);
+     drag={hand,grip,end,start:grip?start:ray.at(depth,vec()),target,depth,snapped:false,moved:false};
+     if(grip)drag.offset=start.clone().sub(grip.getWorldPosition(vec()));
      if(hand)hand.drag={tube:true};
      return true;
    },
    move(ray){if(drag)move(ray);},
    release(cancel=false){
      if(!drag)return false;
-     const connected=drag.snapped&&!cancel;
-     if(drag.hand)drag.hand.drag=null;
+     const {hand,end,snapped,moved,target}=drag;
+     const connected=!cancel&&(snapped||(end&&!moved));
+     if(hand)hand.drag=null;
      drag=null;
-     if(!connected){
-       rim.color.setHex(0x159dff);
-       positionHandle(home);
-     }
-     return connected;
+     rim.color.setHex(0x159dff);
+     if(end)positionEnd(end,connected?target:end.home);
+     else if(!connected)positionHandle(home);
+     return !!connected;
    }
  };
 }
