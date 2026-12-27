@@ -68,6 +68,7 @@ export function installTubing(scene,find,head,clamps){
  scene.add(lead,leadStripe);
  const socketPosition=vec(0,0,0);
  let drag=null,ready=false;
+ function rackSocket(){return manifold.getWorldPosition(socketPosition);}
  function positionHandle(position){
    handle.position.copy(position);
    const start=handle.localToWorld(vec(-.096,0,0));
@@ -172,8 +173,8 @@ export function installTubing(scene,find,head,clamps){
    else positionHandle(position);
  }
  function update(step,open){
-   ready=step===4&&open;
-   const connected=step>=5&&step<=11;
+   ready=(step===4&&open)||step===24;
+   const connected=(step>=5&&step<=11)||step>=25;
    handle.visible=lead.visible=manifold.visible=ready||connected;
    stripe.visible=leadStripe.visible=ready;
    blue.color.setHex(ready?0x0878db:0xf8faff);
@@ -182,8 +183,8 @@ export function installTubing(scene,find,head,clamps){
    if(drag?.hand)drag.hand.drag=null;
    drag=null;
    rim.color.setHex(0x159dff);
-   if(ready||step===5)positionHandle(ready?home:manifold.getWorldPosition(socketPosition));
-   if(step===1){
+   if(ready||step===5||step===25)positionHandle(ready?home:rackSocket());
+   if(step===1||step===12){
      lead.material=hose;
      headerFlow(0);
      for(const draw of branchFlows)draw(0);
@@ -203,7 +204,7 @@ export function installTubing(scene,find,head,clamps){
      stream.geometry.dispose();
      lead.remove(stream);
    }
-   supply.visible=step>=7;
+   supply.visible=step>=7&&step<=11;
    for(const end of ends){
      end.target.visible=end.ring.visible=step===7;
      if(step===7)positionEnd(end,end.home);
@@ -213,7 +214,7 @@ export function installTubing(scene,find,head,clamps){
    targets:[pick,main.target,liquid.target],update,flow,
    get hand(){return drag?.hand},
    get active(){return !!drag},
-   focus:()=>home.clone().lerp(port,.5),
+   focus:()=>home.clone().lerp(rackSocket(),.5),
    supplyFocus:()=>main.home.clone().lerp(liquid.home,.5),
    follow(){if(handle.visible&&!ready)positionHandle(manifold.getWorldPosition(socketPosition));},
    begin(object,ray,hand,near){
@@ -221,7 +222,7 @@ export function installTubing(scene,find,head,clamps){
      const end=ends.find(e=>e.target===object);
      if(!end&&object!==pick)return false;
      const start=end?end.home:home;
-     const target=end?snap(end,end===main?liquid:main):port;
+     const target=end?snap(end,end===main?liquid:main):rackSocket().clone();
      const grip=near?(hand.grip?.visible?hand.grip:hand.c):null;
      const depth=ray.origin.distanceTo(start);
      drag={hand,grip,end,start:grip?start:ray.at(depth,vec()),target,depth,snapped:false,moved:false};

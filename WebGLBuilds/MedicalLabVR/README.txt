@@ -79,6 +79,15 @@ CELL FACTORY HANDBOOK
      incubator. The frame, wheels and stacks enter together.
  16. Close the left door.
  17. Use the up and down buttons to set 33°C, then press ON.
+ 18. Wait for the 10-second demonstration timer to finish.
+ 19. Open the left door again.
+ 20. Pull the entire cart out to the white circle.
+ 21. Drag the cart back to the manipulator.
+ 22. Press the blue lock button on the right stand.
+ 23. Wait for the rack to rise and turn.
+ 24. Drag the pump hose to the ring on the raised rack and release.
+ 25. Press the adjacent SHAKE button on the right stand.
+ 26. Wait for the 33-second rocking and turning cycle to finish.
 
   Use the trigger to select highlighted equipment. For cart or stack
   transfers, hold trigger or grip and move toward the destination.

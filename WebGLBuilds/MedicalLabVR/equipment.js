@@ -41,13 +41,15 @@ export function installLiquid(head,stacks){
 }
 
 export function installThermostat(scene,find,texture){
+ const duration=10;
+ let audio,temperature,remaining=null;
  const display=texture(960,320,()=>{});
  const screen=new T.Mesh(new T.PlaneGeometry(.24,.08),new T.MeshBasicMaterial({map:display,toneMapped:false}));
  screen.position.set(-2.787,1.378,2.33);
  screen.rotation.y=Math.PI;
  scene.add(screen);
  const power=new T.Mesh(new T.BoxGeometry(.04,.035,.008),new T.MeshBasicMaterial({color:0xe9f4fa}));
- power.position.set(-2.769,1.39,2.325);
+ power.position.set(-2.785,1.39,2.325);
  const label=texture(160,120,g=>{
    g.fillStyle='#16364b';g.font='bold 72px system-ui';g.textAlign='center';
    g.fillText('ON',80,86);
@@ -61,6 +63,7 @@ export function installThermostat(scene,find,texture){
    const button=find(name);
    const arrow=new T.Mesh(new T.ConeGeometry(.007,.011,3),new T.MeshBasicMaterial({color:0x135891,toneMapped:false}));
    arrow.position.copy(center(button));
+   arrow.position.x=-2.854;
    arrow.position.z=2.317;
    arrow.rotation.z=sign===1?0:Math.PI;
    scene.add(arrow);
@@ -73,7 +76,6 @@ export function installThermostat(scene,find,texture){
  }
  const light=find('Control_Panel_4');
  light.material=light.material.clone();
- let temperature;
  function draw(){
    const g=display.image.getContext('2d');
    g.fillStyle='#c7e4f2';g.fillRect(0,0,960,320);
@@ -81,10 +83,11 @@ export function installThermostat(scene,find,texture){
    g.fillStyle='#effc7a';g.font='bold 82px monospace';
    g.fillText(temperature.toFixed(1)+' °C',40,142);
    g.fillStyle='#184465';g.font='bold 44px system-ui';
-   g.fillText('Target 33°C',42,265);
+   g.fillText(remaining===null?'Target 33°C':remaining>0?'00:'+String(remaining).padStart(2,'0'):'READY',42,265);
    display.needsUpdate=true;
  }
  return {
+   duration,
    up:temperatureButton('Temp_UP_Button',1),down:temperatureButton('Temp_DOWN_Button',-1),power,
    get temperature(){return temperature},
    adjust(delta){
@@ -93,12 +96,39 @@ export function installThermostat(scene,find,texture){
    },
    start(){
      if(temperature!==33)return false;
+     if(typeof AudioContext!=='undefined'){
+       audio??=new AudioContext();
+       audio.resume().catch(()=>{});
+     }
+     remaining=duration;
+     draw();
      power.material.color.set(0x21ce85);
      light.material.color.set(0x00ee88);
      light.material.emissive?.set(0x00aa55);
      return true;
    },
+   tick(elapsed){
+     const seconds=Math.max(0,Math.ceil(duration-elapsed));
+     if(remaining!==seconds){
+       remaining=seconds;
+       draw();
+       if(seconds===0){
+         power.material.color.set(0xf2ba35);
+         light.material.color.set(0xf2ba35);
+         if(audio?.state==='running'){
+           const tone=audio.createOscillator(),gain=audio.createGain();
+           tone.frequency.value=880;
+           gain.gain.setValueAtTime(.09,audio.currentTime);
+           gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.4);
+           tone.connect(gain).connect(audio.destination);
+           tone.start();tone.stop(audio.currentTime+.4);
+         }
+       }
+     }
+     return seconds;
+   },
    reset(){
+     remaining=null;
      temperature=30;
      power.material.color.set(0xe9f4fa);
      light.material.color.set(0x324544);

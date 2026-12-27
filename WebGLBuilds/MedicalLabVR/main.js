@@ -1,6 +1,6 @@
-import {hand} from './hands.js';
+import {hand} from './hands.js?v=4';
 import {createTeleport} from './teleport.js?v=2';
-import {installMotion} from './motion.js?v=8';
+import {installMotion} from './motion.js?v=9';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
@@ -287,7 +287,7 @@ let last=performance.now();renderer.setAnimationLoop((now,xrFrame)=>{const dt=Ma
  guide.hidden=renderer.xr.isPresenting;
  if(!guide.hidden&&guideText!==motion.desktopInstruction){
    guideText=motion.desktopInstruction;
-   $('stepNumber').textContent=motion.step<=17?'Step '+motion.step+' of 17':'Complete';
+   $('stepNumber').textContent=motion.step<=motion.stepCount?'Step '+motion.step+' of '+motion.stepCount:'Complete';
    $('instruction').textContent=guideText.replace('\n',' ');
  }
  if(renderer.xr.isPresenting)updateVR(dt,xrFrame);
@@ -300,11 +300,13 @@ $('equipment').onclick=()=>{
  if(!loaded||renderer.xr.isPresenting)return;
  hideInfo();
  const target=motion.focus();
- const incubator=motion.step>=14&&motion.step!==15;
- const close=motion.step===17;
+ const incubator=motion.step>=14&&motion.step<=20;
+ const close=motion.step===17||motion.step===18;
  const offset=incubator?new THREE.Vector3(0,0,close?-.55:-1.85):new THREE.Vector3(motion.step===1?-1.65:-1.3,0,.12);
  if(motion.step===13)offset.set(-2.75,0,.15);
- if(motion.step===15)offset.set(-.5,0,-2);
+ if(motion.step===15||motion.step===20)offset.set(-.5,0,-2);
+ if(motion.step===21)offset.set(-2.75,0,.15);
+ if(motion.step>=26)offset.set(-2.1,0,.56);
  rig.position.copy(target).add(offset).setY(0);
  rig.rotation.y=Math.atan2(offset.x,offset.z);
  camera.rotation.x=pitch=Math.atan2(target.y-camera.position.y,offset.length());

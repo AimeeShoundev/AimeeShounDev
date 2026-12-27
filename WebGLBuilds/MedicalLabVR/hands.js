@@ -20,8 +20,11 @@ const steps=[
  'Four stacks loaded','Both safety latches closed','Cart docked','Clamps opened and tubing connected',
  'Stacks locked','Rack raised and turned','Main tube connected','Pump started',
  'Four stacks filled and clamped','Stacks unlocked','Rack lowered','Cart at center circle',
- 'Cart at second circle','Left door opened','Cart inside incubator','Left door closed','Incubator on at 33°C'
+ 'Cart at second circle','Left door opened','Cart inside incubator','Left door closed','Incubator on at 33°C',
+ 'Incubation complete','Left door reopened','Cart removed from incubator','Cart returned to manipulator',
+ 'Cart locked again','Rack raised and turned','Tubing reconnected','Shake started','Shake complete'
 ];
+export const stepCount=steps.length;
 
 export function checklist(scene,texture){
  const width=960,height=1280;
@@ -36,7 +39,9 @@ export function checklist(scene,texture){
 
  function draw(step,next){
    const g=map.image.getContext('2d');
-   const used=234+(step-1)*60;
+   const columns=step>18?2:1;
+   const rows=Math.ceil((step-1)/columns);
+   const used=234+rows*60;
    g.fillStyle='#f6f9fc';
    g.fillRect(0,0,width,used);
    g.fillStyle='#b71f35';
@@ -52,19 +57,20 @@ export function checklist(scene,texture){
    g.fillStyle='#123757';
    g.font='bold 43px system-ui';
    next.split('\n').forEach((line,i)=>g.fillText(line,44,148+i*51,872));
-   g.font='40px system-ui';
+   g.font=columns===1?'40px system-ui':'32px system-ui';
    for(let i=0;i<step-1;i++){
-     const y=274+i*60;
+     const x=Math.floor(i/rows)*468;
+     const y=274+(i%rows)*60;
      g.lineWidth=6;
      g.strokeStyle='#008358';
      g.beginPath();
-     g.moveTo(45,y-14);g.lineTo(57,y-2);g.lineTo(82,y-31);g.stroke();
+     g.moveTo(x+35,y-14);g.lineTo(x+47,y-2);g.lineTo(x+72,y-31);g.stroke();
      g.fillStyle='#253448';
-     g.fillText(steps[i],112,y);
+     g.fillText(steps[i],x+90,y,columns===1?830:370);
    }
    map.repeat.y=used/height;
    map.offset.y=1-map.repeat.y;
-   panel.scale.y=map.repeat.y;
+   panel.scale.y=used/1280;
    map.needsUpdate=true;
  }
 
