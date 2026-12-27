@@ -1,7 +1,7 @@
 import {installClamps} from './clamps.js?v=3';
 import {installLatches} from './latches.js?v=2';
 import {installBays} from './bays.js';
-import {checklist} from './hands.js?v=2';
+import {checklist} from './hands.js?v=3';
 import {bounds,center,highlight,installLiquid,installThermostat,floorMarker} from './equipment.js';
 import {installTubing} from './tubing.js?v=6';
 import * as T from 'three';
@@ -63,21 +63,20 @@ export function installMotion(lab,scene,texture,obstacles){
    if(/^Cell_Factory_(Stack|Connector)_(9|10|11|12)(_|$)/.test(part.name)||
       /^Safety_Latch_(Left|Right)2$/.test(part.name))part.visible=false;
  }
- const shelf=find('Cell_Factory_Housing_3');
- const shelfCenter=center(shelf);
- shelf.position.add(shelf.parent.worldToLocal(vec(-2.81,shelfCenter.y,shelfCenter.z))
-   .sub(shelf.parent.worldToLocal(shelfCenter)));
+ find('Cell_Factory_Housing_3').visible=false;
  const thermostat=installThermostat(scene,find,texture);
  const marker=floorMarker(scene);
- const centerStop=vec(-1.66,0,-.83),incubatorStop=vec(-2.84,0,1.73);
+ const centerStop=center(find('Move_Cart_Middle')).setY(0);
+ const secondCircle=center(find('Move_Cart_Incuba')).setY(0);
+ // The left door is slightly offset from the floor circle. Keep the
+ // cart centered on its opening with the circle under the wheels.
+ const incubatorStop=secondCircle.clone().setX(center(doorPart).x);
+ for(const name of ['Move_Cart_Mani','Move_Cart_Middle','Move_Cart_Incuba'])find(name).visible=false;
  const spare=find('Cell_Factories_to_Incubator_BP_C_1');
  const transfer=pivot(scene,vec(-2.655,0,-.848),[spare]);
- const cargo=pivot(transfer,transfer.position.clone(),spare.children.filter(o=>/^(Cell_Factory_Stack|Tube_Connector)/.test(o.name)));
- const rack=spare.getObjectByName('Cart_Housing');
- const outlineCart=highlight(rack);
- const outlineCargo=highlight(cargo);
- const cargoHome=cargo.position.clone();
- const interior=vec(-2.81,.035,3.01);
+ const outlineCart=highlight(spare.getObjectByName('Cart_Housing'));
+ const outlineStacks=spare.children.filter(o=>/^Cell_Factory_Stack(_\d+)?$/.test(o.name)).map(highlight);
+ const interior=vec(incubatorStop.x,bounds(find('Incubator_Body_2')).max.y,3.01);
  for(let i=obstacles.length-1;i>=0;i--){
    const x=obstacles[i].getCenter(vec()).x;
    if(Math.abs(x+.96)<.06||Math.abs(x+2.65)<.06)obstacles.splice(i,1);
@@ -89,8 +88,13 @@ export function installMotion(lab,scene,texture,obstacles){
    const distance=position.x-home.x;
    for(const wheel of wheels)wheel.rotation.z=-distance/.05;
    const pos=step>=13?transfer.position:position;
-   const size=step>=13?vec(.88,1,.38):vec(.39,1,1);
-   if(step===13)size.lerpVectors(vec(.39,1,1),size,progress);
+   const size=step>=13?vec(.81,1,.38):vec(.39,1,1);
+   if(step===13){
+     const angle=Math.abs(transfer.rotation.y);
+     const width=transfer.scale.z;
+     size.x=.39*Math.cos(angle)+width*Math.sin(angle);
+     size.z=width*Math.cos(angle)+.39*Math.sin(angle);
+   }
    cartBox.setFromCenterAndSize(pos.clone().add(vec(0,.5,0)),size);
  }
 
@@ -132,6 +136,7 @@ export function installMotion(lab,scene,texture,obstacles){
    }
    if(step===12){
      showDocked(false);
+     for(let i=0;i<stacks.length;i++)fill(i,0);
      for(const stack of redStacks)stack.visible=true;
    }
    if(step===13){
@@ -184,27 +189,37 @@ export function installMotion(lab,scene,texture,obstacles){
    3:{from:home,to:dock,part:cart},
    12:{from:dock,to:centerStop,part:cart},
    13:{from:centerStop,to:incubatorStop,part:transfer},
-   15:{from:incubatorStop,to:interior,part:cargo}
+   15:{from:incubatorStop,to:interior,part:transfer}
  };
  const pushTarget=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
  scene.add(pushTarget);
  targets.push(pushTarget);
  function startRolling(){if(!owner&&routes[step])rolling=true;}
  pushTarget.userData.activate=startRolling;
+ function dragToCircle(position){
+   position.x=T.MathUtils.clamp(position.x,incubatorStop.x,centerStop.x);
+   position.z=T.MathUtils.clamp(position.z,centerStop.z,incubatorStop.z);
+   const arrived=position.distanceTo(incubatorStop)<=.27;
+   if(arrived)position.copy(incubatorStop);
+   transfer.position.copy(position);
+   const alignment=(position.z-centerStop.z)/(incubatorStop.z-centerStop.z);
+   transfer.rotation.y=-alignment*Math.PI/2;
+   transfer.scale.set(1,1-.09*alignment,1-.21*alignment);
+   setCart(cart.position);
+   if(arrived)advance();
+ }
  function move(value){
    const route=routes[step];
    if(!route)return;
    progress=T.MathUtils.clamp(value,0,1);
    const point=route.from.clone().lerp(route.to,progress);
    if(route.part===cart)setCart(point);
-   if(route.part===transfer){
+   if(step===13){dragToCircle(point);return;}
+   if(step===15){
      transfer.position.copy(point);
-     transfer.rotation.y=progress*Math.PI/2;
-     transfer.scale.set(1,1,1-.15*progress);
+     const rise=T.MathUtils.smoothstep(point.z,incubatorStop.z,2.19);
+     transfer.position.y=interior.y*rise;
      setCart(cart.position);
-   }
-   if(route.part===cargo){
-     cargo.position.copy(transfer.worldToLocal(point));
    }
    if(progress===1)advance();
  }
@@ -218,10 +233,10 @@ export function installMotion(lab,scene,texture,obstacles){
      pushTarget.scale.y=Math.max(.85,pushTarget.scale.y);
    }
    bays.outlineCart(step===1||step===3||step===12);
-   outlineCart(step===13);
-   outlineCargo(step===15);
+   outlineCart(step===13||step===15);
+   for(const outline of outlineStacks)outline(step===15);
    marker.visible=step===12||step===13;
-   if(marker.visible)marker.position.copy(route.to);
+   if(marker.visible)marker.position.copy(step===13?secondCircle:route.to);
    for(const refresh of switches)refresh();
    cue.visible=buttonTarget.visible;
    pumpButton.visible=step===8||step===9;
@@ -248,9 +263,9 @@ export function installMotion(lab,scene,texture,obstacles){
      case 10:return 'Press the blue button again\nto unlock the stacks.';
      case 11:return 'The rack is lowering.';
      case 12:return 'Hold trigger and pull the cart back.\nTap trigger to roll to the circle.';
-     case 13:return 'Move the filled cart to the\nwhite circle by the incubator.';
+     case 13:return 'Hold trigger and drag the cart\nto the second white circle.';
      case 14:return 'Open the incubator’s left door.';
-     case 15:return 'Grip the stacks and push them\ninto the incubator.';
+     case 15:return 'Hold trigger on the cart.\nSlide it sideways into the incubator.';
      case 16:return 'Close the incubator’s left door.';
      case 17:return thermostat.temperature===33?'33°C reached. Press ON.':'Set the incubator to 33°C.\nCurrent setting '+thermostat.temperature+'°C.';
      default:return 'Incubator on at 33°C.\nAll 17 steps complete.';
@@ -268,7 +283,6 @@ export function installMotion(lab,scene,texture,obstacles){
    transfer.scale.set(1,1,1);
    transfer.rotation.y=0;
    transfer.position.copy(centerStop);
-   cargo.position.copy(cargoHome);
    setCart(home);
    showDocked(false);
    for(const stack of redStacks)stack.visible=false;
@@ -309,7 +323,7 @@ export function installMotion(lab,scene,texture,obstacles){
      return;
    }
    if(!r||r!==owner)return;
-   if(step===12&&r.connected){
+   if((step===12||step===13||step===15)&&r.connected){
      const drag=r.drag;
      moveCart(r);
      if(step===12&&drag.trigger&&elapsed-drag.started<.4&&drag.movement<.035)rolling=true;
@@ -320,6 +334,16 @@ export function installMotion(lab,scene,texture,obstacles){
    const route=routes[step];
    const displacement=point(r).sub(r.drag.origin);
    const direction=route.to.clone().sub(route.from);
+   if(step===13){
+     displacement.y=0;
+     dragToCircle(r.drag.cartStart.clone().addScaledVector(displacement,2.5));
+     return;
+   }
+   if(step===15){
+     const slide=Math.max(displacement.z,Math.abs(displacement.x));
+     move(r.drag.start+slide/.42);
+     return;
+   }
    if(step===12){
      const pull=Math.max(-displacement.x,displacement.dot(r.drag.towardPlayer));
      r.drag.movement=Math.max(r.drag.movement,displacement.length());
@@ -377,8 +401,8 @@ export function installMotion(lab,scene,texture,obstacles){
    get desktopInstruction(){
      if(step===3)return 'Click the cart or drag up to dock it.';
      if(step===12)return 'Click the cart or drag up to move it to the center circle.';
-     if(step===13)return 'Click the cart or drag up to move it to the incubator.';
-     if(step===15)return 'Click the stacks or drag up to slide them into the incubator.';
+     if(step===13)return 'Drag the cart to the second white circle by the incubator.';
+     if(step===15)return 'Drag the whole cart sideways into the incubator.';
      return instruction(true);
    },
    focus(){
@@ -387,7 +411,8 @@ export function installMotion(lab,scene,texture,obstacles){
      if(step===4)return clampsOpen()?tubing.focus():vec(-.04,.97,-.82);
      if(step===7)return tubing.supplyFocus();
      if(step===6||step===9||step===11)return vec(-.05,1.1,-1.16);
-     if(step===13||step===15)return transfer.position.clone().setY(.68);
+     if(step===13)return transfer.position.clone().lerp(incubatorStop,.5).setY(.5);
+     if(step===15)return transfer.position.clone().lerp(interior,.5).setY(.68);
      if(step===17)return vec(-2.79,1.39,2.36);
      if(step>=14)return vec(-2.81,.8,2.4);
      return targets.find(o=>o.visible)?.position.clone();
@@ -400,11 +425,24 @@ export function installMotion(lab,scene,texture,obstacles){
        if(end&&tubing.release(cancel))advance();
      };
    },
-   startPush(hit){
+   startPush(hit,ray){
      if(hit?.object!==pushTarget||!routes[step]||owner)return null;
      const start=progress,current=step;
-     return (delta,end=false)=>{
+     const startCart=transfer.position.clone();
+     const plane=new T.Plane(vec(0,1,0),0);
+     const origin=ray?.intersectPlane(plane,vec());
+     return (delta,end=false,pointer,side=0)=>{
        if(current!==step)return;
+       if(current===13&&pointer&&origin){
+         const point=pointer.intersectPlane(plane,vec());
+         if(pointer.distanceToPoint(secondCircle)<.27)dragToCircle(incubatorStop.clone());
+         else if(point)dragToCircle(startCart.clone().add(point.sub(origin)));
+         return;
+       }
+       if(current===15){
+         move(start+Math.max(delta,Math.abs(side)));
+         return;
+       }
        if(end&&Math.abs(delta)<.02)startRolling();
        else move(start+delta);
      };
@@ -429,6 +467,7 @@ export function installMotion(lab,scene,texture,obstacles){
      owner=r;
      r.drag={near:a.dist===0,depth:a.dist,start:progress};
      r.drag.origin=point(r);
+     if(step===13)r.drag.cartStart=transfer.position.clone();
      if(step===12){
        const towardPlayer=r.c.getWorldPosition(vec()).sub(pushTarget.position);
        towardPlayer.y=0;

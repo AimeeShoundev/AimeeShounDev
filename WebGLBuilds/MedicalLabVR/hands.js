@@ -20,7 +20,7 @@ const steps=[
  'Four stacks loaded','Both safety latches closed','Cart docked','Clamps opened and tubing connected',
  'Stacks locked','Rack raised and turned','Main tube connected','Pump started',
  'Four stacks filled and clamped','Stacks unlocked','Rack lowered','Cart at center circle',
- 'Cart at incubator','Left door opened','Stacks inside incubator','Left door closed','Incubator on at 33°C'
+ 'Cart at second circle','Left door opened','Cart inside incubator','Left door closed','Incubator on at 33°C'
 ];
 
 export function checklist(scene,texture){

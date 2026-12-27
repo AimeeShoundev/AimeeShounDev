@@ -73,16 +73,17 @@ CELL FACTORY HANDBOOK
  11. Wait for the rack to lower.
  12. Hold trigger or grip over the cart and pull it back to the first white
      circle. Tap trigger on the cart to roll it there automatically.
- 13. Move the cart to the white circle in front of the incubator.
+ 13. Drag the cart to the second white circle in front of the incubator.
  14. Open the left door.
- 15. Grip the filled stacks and push them onto the shelf.
+ 15. Hold trigger or grip and slide the whole cart sideways into the
+     incubator. The frame, wheels and stacks enter together.
  16. Close the left door.
  17. Use the up and down buttons to set 33°C, then press ON.
 
   Use the trigger to select highlighted equipment. For cart or stack
   transfers, hold trigger or grip and move toward the destination.
-  Release to stop and grab again to continue. On desktop, click to move along the route
-  or drag up to control the movement. Click highlighted parts to interact.
+  Release to stop and grab again to continue. On desktop, drag the cart
+  to the second circle and then sideways through the open door.
 
   The fill and equipment animations use scripted timing. The starting
   temperature is 30°C. Physical headset testing is pending.
