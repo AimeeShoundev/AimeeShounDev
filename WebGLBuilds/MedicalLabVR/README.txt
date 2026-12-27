@@ -71,7 +71,8 @@ CELL FACTORY HANDBOOK
      and pull the trigger. Each closure starts the next fill, bottom to top.
  10. Press the same blue button to unlock the stacks.
  11. Wait for the rack to lower.
- 12. Pull the cart to the first white circle. The transfer cart takes over.
+ 12. Hold trigger or grip over the cart and pull it back to the first white
+     circle. Tap trigger on the cart to roll it there automatically.
  13. Move the cart to the white circle in front of the incubator.
  14. Open the left door.
  15. Grip the filled stacks and push them onto the shelf.

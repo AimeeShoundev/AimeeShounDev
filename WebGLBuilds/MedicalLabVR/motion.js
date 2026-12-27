@@ -247,7 +247,7 @@ export function installMotion(lab,scene,texture,obstacles){
        return 'Close blue clamp '+(jaws.closed+1)+' of 4.\n'+(desktop?'Click the highlighted clamp.':'Point at it and pull the trigger.');
      case 10:return 'Press the blue button again\nto unlock the stacks.';
      case 11:return 'The rack is lowering.';
-     case 12:return 'Grip the cart and pull it back\nto the white circle.';
+     case 12:return 'Hold trigger and pull the cart back.\nTap trigger to roll to the circle.';
      case 13:return 'Move the filled cart to the\nwhite circle by the incubator.';
      case 14:return 'Open the incubator’s left door.';
      case 15:return 'Grip the stacks and push them\ninto the incubator.';
@@ -283,14 +283,18 @@ export function installMotion(lab,scene,texture,obstacles){
    return r.c.localToWorld(vec(0,0,-r.drag.depth));
  }
  function nearby(ray,grip,available){
-   if(step!==2&&step!==3&&step!==4&&step!==5&&step!==7&&step!==8&&step!==10)return;
+   if(!routes[step]&&step!==2&&step!==4&&step!==5&&step!==7&&step!==8&&step!==10)return;
    const origin=ray.ray.origin;
    const tip=grip?.localToWorld(vec(0,.04,-.095))??origin;
    const center=grip?.getWorldPosition(vec())??origin;
    const box=new T.Box3();
    for(const object of available){
      box.setFromObject(object);
-     if(object===pushTarget)box.expandByScalar(.12);
+     if(object===pushTarget){
+       box.expandByScalar(.12);
+       // The docked cart sits inside the machine's collision footprint.
+       if(step===12)box.min.x-=.38;
+     }
      if(box.containsPoint(tip)||box.containsPoint(center)||box.containsPoint(origin)){
        return {object,distance:0};
      }
@@ -305,7 +309,27 @@ export function installMotion(lab,scene,texture,obstacles){
      return;
    }
    if(!r||r!==owner)return;
+   if(step===12&&r.connected){
+     const drag=r.drag;
+     moveCart(r);
+     if(step===12&&drag.trigger&&elapsed-drag.started<.4&&drag.movement<.035)rolling=true;
+   }
    r.drag=null;owner=null;
+ }
+ function moveCart(r){
+   const route=routes[step];
+   const displacement=point(r).sub(r.drag.origin);
+   const direction=route.to.clone().sub(route.from);
+   if(step===12){
+     const pull=Math.max(-displacement.x,displacement.dot(r.drag.towardPlayer));
+     r.drag.movement=Math.max(r.drag.movement,displacement.length());
+     const next=r.drag.start+pull/.32;
+     move(next>=.88?1:next);
+     return;
+   }
+   const gain=step===3?3.6:2.5;
+   const next=r.drag.start+gain*displacement.dot(direction)/direction.lengthSq();
+   move(step===3&&next>=.88?1:next);
  }
  function updateTube(r){
    const origin=r.c.getWorldPosition(vec());
@@ -344,13 +368,7 @@ export function installMotion(lab,scene,texture,obstacles){
    if(routes[step]){
      const route=routes[step];
      if(rolling)move(progress+dt/route.from.distanceTo(route.to));
-     if(owner){
-       const displacement=point(owner).sub(owner.drag.origin);
-       const direction=route.to.clone().sub(route.from);
-       const gain=step===3?3.6:2.5;
-       const next=owner.drag.start+gain*displacement.dot(direction)/direction.lengthSq();
-       move(step===3&&next>=.88?1:next);
-     }
+     if(owner)moveCart(owner);
    }
  }
  return {
@@ -411,6 +429,14 @@ export function installMotion(lab,scene,texture,obstacles){
      owner=r;
      r.drag={near:a.dist===0,depth:a.dist,start:progress};
      r.drag.origin=point(r);
+     if(step===12){
+       const towardPlayer=r.c.getWorldPosition(vec()).sub(pushTarget.position);
+       towardPlayer.y=0;
+       r.drag.towardPlayer=towardPlayer.normalize();
+       r.drag.started=elapsed;
+       r.drag.movement=0;
+       r.drag.trigger=trigger;
+     }
      return true;
    },
    update(dt,vr=false,hands=[]){
