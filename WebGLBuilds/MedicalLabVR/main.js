@@ -1,6 +1,7 @@
-import {hand} from './hands.js?v=6';
+import {hand} from './hands.js?v=7';
+import {labPanel,steps,topics} from './lab-ui.js';
 import {createTeleport} from './teleport.js?v=2';
-import {installMotion} from './motion.js?v=11';
+import {installMotion} from './motion.js?v=12';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
@@ -22,8 +23,64 @@ let vrPanel=null;
 const portfolioURL=$('portfolio').href;
 let portfolioSign=null;
 $('startExperiment').onclick=()=>$('intro').close();
-$('stay').onclick=()=>$('success').close();
+$('replay').onclick=reset;
 for(const button of document.querySelectorAll('.portfolio-return'))button.onclick=returnToPortfolio;
+const stepRows=steps.map((label,index)=>{
+ const row=document.createElement('li');
+ row.textContent=(index+1)+'. '+label;
+ $('steps').append(row);
+ return row;
+});
+function showChecklist(){
+ $('bookTitle').textContent='Experiment Checklist';
+ $('instructionsPage').hidden=true;
+ $('checklistPage').hidden=false;
+ const count=Math.min(motion.step-1,steps.length);
+ $('count').textContent='Progress: '+count+' of '+steps.length;
+ $('bar').max=steps.length;
+ $('bar').value=count;
+ $('nextTask').textContent=motion.desktopInstruction.replace('\n',' ');
+ stepRows.forEach((row,i)=>{
+   row.classList.toggle('done',i<count);
+   if(i===count)row.setAttribute('aria-current','step');
+   else row.removeAttribute('aria-current');
+ });
+ $('handbook').scrollTop=0;
+}
+function showTopic(topic){
+ $('topicTitle').textContent=topic==='VR Controls'?'VR Controls & Interaction Guide':topic;
+ for(const button of $('topics').children)button.setAttribute('aria-pressed',button.textContent===topic);
+ $('cards').replaceChildren();
+ for(const [title,description] of topics[topic]){
+   const card=document.createElement('article');
+   const heading=document.createElement('h4');
+   const body=document.createElement('p');
+   heading.textContent=title;
+   body.textContent=description;
+   card.append(heading,body);
+   $('cards').append(card);
+ }
+}
+for(const name of Object.keys(topics)){
+ const button=document.createElement('button');
+ button.textContent=name;
+ button.onclick=()=>showTopic(name);
+ $('topics').append(button);
+}
+$('openChecklist').onclick=()=>{
+ showChecklist();
+ $('handbook').showModal();
+};
+$('instructions').onclick=()=>{
+ $('bookTitle').textContent='Experiment Instructions';
+ $('checklistPage').hidden=true;
+ $('instructionsPage').hidden=false;
+ showTopic('VR Controls');
+ $('handbook').scrollTop=0;
+ $('topics').firstElementChild.focus();
+};
+$('backToChecklist').onclick=()=>{showChecklist();$('instructions').focus();};
+$('resume').onclick=$('closeBook').onclick=()=>$('handbook').close();
 function returnToPortfolio(){
  const session=renderer.xr.getSession();
  if(session){session.end().catch(()=>{}).finally(()=>{window.location.href=portfolioURL;});}
@@ -44,102 +101,47 @@ function addPortfolioSign(){
 }
 let vrDialog=null,vrIntroPending=false,completionShown=false;
 function dismissVRDialog(){
- if(!vrDialog)return;
- vrDialog.removeFromParent();
- vrDialog.traverse(o=>{
-   if(!o.isMesh)return;
-   o.geometry.dispose();
-   o.material.map.dispose();
-   o.material.dispose();
- });
+ vrDialog?.dispose();
  vrDialog=null;
 }
-function showVRDialog(intro,xrFrame){
+function showVRDialog(kind,xrFrame){
  hideInfo();
  teleport.cancel();
- vrDialog=new THREE.Group();
- const card=vrDialog;
- const width=1.28,height=intro ? .86 : .48;
- function surface(w,h,x,y,texture,kind){
-   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({
-     map:texture,toneMapped:false,depthTest:false,depthWrite:false
-   }));
-   mesh.position.set(x,y,kind ? .002 : 0);
-   mesh.renderOrder=kind?101:100;
-   mesh.userData.kind=kind;
-   card.add(mesh);
- }
- const background=canvasTex(1280,intro?860:480,(g,w,h)=>{
-   g.fillStyle='#f7fbfc';g.fillRect(0,0,w,h);
-   g.fillStyle='#0c5763';g.fillRect(0,0,w,18);
-   g.fillStyle='#163947';
-   g.font='bold 62px system-ui';
-   if(!intro){
-     g.textAlign='center';
-     g.fillText('You did it!',w/2,135);
-     g.font='bold 51px system-ui';
-     g.fillText('You completed the experiment.',w/2,216);
-     return;
-   }
-   g.fillText('Cell factory experiment',64,110);
-   g.font='40px system-ui';
-   const lines=[
-     'Load four stacks, connect the tubing, and fill the stacks.',
-     'Incubate at 33°C, then return the cart to shake and drain.',
-     'Follow the checklist on your left hand. Press X to toggle it.',
-     'Point and pull the trigger to use highlighted equipment.',
-     'Hold grip to move stacks. Use grip or trigger to move the cart.',
-     'Right stick to walk. Flick left stick sideways to turn.',
-     'Push the left stick forward to aim. Release to teleport.'
-   ];
-   lines.forEach((line,i)=>g.fillText(line,64,188+i*73,1152));
- });
- surface(width,height,0,0,background);
- function button(x,w,label,kind,primary){
-   const map=canvasTex(720,128,(g,w,h)=>{
-     g.fillStyle=primary?'#0c5763':'#dcebef';g.fillRect(0,0,w,h);
-     g.fillStyle=primary?'#fff':'#164451';g.font='bold 48px system-ui';g.textAlign='center';
-     g.fillText(label,w/2,82,680);
-   });
-   surface(w,.105,x,-height/2+.116,map,kind);
- }
- button(-.294,.53,intro?'Start experiment':'Stay in lab','dismiss',intro);
- button(.275,.57,'Back to Aimee’s Portfolio','portfolio',!intro);
- const origin=new THREE.Vector3(),direction=new THREE.Vector3(0,0,-1);
- const reference=renderer.xr.getReferenceSpace();
- const pose=xrFrame&&reference?xrFrame.getViewerPose(reference):null;
- if(pose){
-   origin.copy(pose.transform.position);
-   direction.applyQuaternion(pose.transform.orientation);
- }else{
-   origin.copy(camera.position);
-   direction.applyQuaternion(camera.quaternion);
- }
- rig.localToWorld(origin);
+ dismissVRDialog();
+ vrDialog=labPanel(scene,canvasTex,kind);
+ const {mesh}=vrDialog;
+ const ref=renderer.xr.getReferenceSpace();
+ const pose=xrFrame&&ref?xrFrame.getViewerPose(ref):null;
+ const origin=rig.localToWorld(new THREE.Vector3().copy(pose?.transform.position??camera.position));
+ const direction=new THREE.Vector3(0,0,-1).applyQuaternion(pose?.transform.orientation??camera.quaternion);
  direction.applyQuaternion(rig.quaternion);
  direction.y=0;
  if(direction.lengthSq()<.001)direction.set(0,0,-1).applyQuaternion(rig.quaternion);
- card.position.copy(origin).addScaledVector(direction.normalize(),1.4);
- card.position.y-=.12;
- card.lookAt(origin);
- scene.add(card);
- card.updateMatrixWorld(true);
+ mesh.position.copy(origin).addScaledVector(direction.normalize(),1.45);
+ mesh.position.y-=.08;
+ mesh.lookAt(origin);
+ mesh.visible=true;
+ mesh.updateMatrixWorld(true);
 }
 function updateDialogs(xrFrame){
  const vr=renderer.xr.isPresenting;
  if(vr&&vrIntroPending){
-   showVRDialog(true,xrFrame);
+   showVRDialog('intro',xrFrame);
    vrIntroPending=false;
  }
  if(motion.step>motion.stepCount&&!completionShown){
    completionShown=true;
    hideInfo();
-   if(vr)showVRDialog(false,xrFrame);
-   else $('success').showModal();
+   if(vr)showVRDialog('complete',xrFrame);
+   else{
+     $('handbook').close();
+     $('success').showModal();
+   }
  }
+ if(vrDialog)vrDialog.update(motion.step,motion.desktopInstruction);
 }
 const spawn=new THREE.Vector3(-4.16385,0,-.95005); const spawnYaw=-Math.PI/2;let pitch=0,loaded=false,showStations=true;
-function reset(){dismissVRDialog();$('success').close();completionShown=false;teleport.cancel();turnLatch=false;motion?.reset();rig.position.copy(spawn);rig.rotation.set(0,spawnYaw,0);pitch=0;camera.rotation.set(0,0,0);camera.position.set(0,renderer.xr.isPresenting?0:1.65,0);hideInfo();}
+function reset(){dismissVRDialog();$('handbook').close();$('success').close();completionShown=false;teleport.cancel();turnLatch=false;motion?.reset();rig.position.copy(spawn);rig.rotation.set(0,spawnYaw,0);pitch=0;camera.rotation.set(0,0,0);camera.position.set(0,renderer.xr.isPresenting?0:1.65,0);hideInfo();}
 reset();
 const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();const env=pmrem.fromScene(room,.04);scene.environment=env.texture;scene.environmentIntensity=.85;room.dispose();pmrem.dispose();
 scene.add(new THREE.HemisphereLight(0xf5f8ff,0xbda48d,2.1));
@@ -256,15 +258,9 @@ canvas.addEventListener('pointerup',e=>{if(drag?.tube){drag.tube(stackRay(e),tru
 // VR controllers and left-stick teleport marker.
 const controllers=[];
 function aim(c){const origin=c.getWorldPosition(new THREE.Vector3()),dir=new THREE.Vector3(0,0,-1).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion())).normalize();ray.set(origin,dir);ray.camera=renderer.xr.getCamera();ray.far=12;
- if(vrDialog){
-   const hit=ray.intersectObjects(vrDialog.children,false).find(h=>h.object.userData.kind);
-   if(hit)return {kind:hit.object.userData.kind,dist:hit.distance};
- }
- if(motion?.portfolioButton.visible){
-   const h=ray.intersectObject(motion.portfolioButton,false)[0];
-   if(h)return {kind:'portfolio',dist:h.distance};
- }
- if(vrDialog)return null;
+ if(vrDialog)return vrDialog.hit(ray);
+ const menuHit=motion?.menu.hit(ray);
+ if(menuHit)return menuHit;
  if(portfolioSign){const h=ray.intersectObject(portfolioSign,false)[0];if(h)return {kind:'portfolio',dist:h.distance};}
  if(vrPanel){const h=ray.intersectObject(vrPanel,false)[0];if(h)return {kind:'close',dist:h.distance};}
  const grip=controllers.find(r=>r.c===c)?.grip;
@@ -306,6 +302,9 @@ for(let i=0;i<2;i++){
      rec.source?.gamepad?.hapticActuators?.[0]?.pulse(.42,45);
    }else if(a.kind==='portfolio')returnToPortfolio();
    else if(a.kind==='dismiss')dismissVRDialog();
+   else if(a.kind==='instructions')showVRDialog('instructions',renderer.xr.getFrame());
+   else if(a.kind==='replay')reset();
+   else if(vrDialog)vrDialog.select(a.kind);
    else if(a.kind==='close')hideInfo();
    else if(a.kind==='station')openInfo(a.station);
  });
@@ -371,10 +370,15 @@ function updateVR(dt,xrFrame){
    if(!rec.connected)continue;
    const a=rec.drag?null:aim(rec.c);
    rec.hover=a?.object;
+   if(rec.source?.handedness==='right'){
+     (vrDialog??motion.menu).hover(a?.kind);
+   }
    rec.dot.visible=!!a&&a.dist>0;
    rec.dot.position.z=-(a?.dist||1);
    rec.dot.scale.setScalar(Math.max(.36,a?.dist||1));
    rec.line.visible=!rec.drag;
+   rec.line.material.depthTest=!(vrDialog||a?.kind==='instructions'||a?.kind==='portfolio');
+   rec.line.renderOrder=109;
    rec.line.scale.z=a?Math.min(a.dist,10):3;
    rec.line.material.color.set(a?0x178cff:0xc1e5eb);
  }
@@ -400,8 +404,10 @@ let last=performance.now();renderer.setAnimationLoop((now,xrFrame)=>{const dt=Ma
  }
  updateDialogs(xrFrame);
  if(renderer.xr.isPresenting)updateVR(dt,xrFrame);
- else if(!$('intro').open&&!$('success').open)updateDesktop(dt);
- motion.update(dt,renderer.xr.isPresenting,controllers);
+ else if(!$('intro').open&&!$('success').open&&!$('handbook').open)updateDesktop(dt);
+ const vr=renderer.xr.isPresenting;
+ if(!vrDialog&&!$('handbook').open)motion.update(dt,vr,controllers,vr?camera.getWorldPosition(new THREE.Vector3()):null);
+ if(vrDialog)motion.menu.mesh.visible=false;
  }renderer.render(scene,camera);});
 window.addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 

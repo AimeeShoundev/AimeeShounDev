@@ -38,42 +38,125 @@
  padding:8px 12px;
 }
 #portfolio:hover {background:#176d76}
+#guide {pointer-events:auto;background:white;border:2px solid #08335e}
+#guide .guide-header {display:flex;background:#062e5d;align-items:center;justify-content:space-between;padding:7px 10px}
+#guide strong {background:none;padding:0 5px}
+#guide button, #instructions {background:white;color:#062e5d;padding:7px 12px;border-radius:7px}
+#guide button:hover, #instructions:hover {background:#d6efff}
 dialog {
- width:min(510px,calc(100% - 32px));
- max-height:90dvh;
- padding:clamp(20px,4vw,32px);
- border:0;
- border-radius:18px;
- box-shadow:0 20px 60px #00131855;
- color:#173947;
- background:#f7fbfc;
+ --navy:#062e5d;
+ --ink:#0b1c37;
+ --blue:#006cc3;
+ --green:#079346;
+ width:min(820px,calc(100% - 28px));
+ max-height:94dvh;
+ padding:0;
+ border:3px solid var(--navy);
+ border-radius:22px;
+ box-shadow:0 18px 48px #001e3e60;
+ color:var(--ink);
+ background:linear-gradient(135deg,#d6eeff,#fff 36%,#fff 62%,#d6eeff);
 }
-dialog::backdrop {background:#071f2c94}
-dialog h2 {font-size:clamp(23px,4vw,30px);line-height:1.2;margin:16px 0;letter-spacing:-.6px}
-dialog p {font-size:15px;line-height:1.5;margin:14px 0}
-@media(max-height:650px){
- dialog {padding:18px 22px}
- dialog h2 {margin:10px 0;font-size:24px}
- dialog p {margin:9px 0;line-height:1.4}
- dialog .cross {width:32px;height:32px;font-size:23px}
- dialog .dialog-actions {margin-top:14px}
+dialog::backdrop {background:#021c38b8}
+.lab-heading {
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:12px;
+ background:var(--navy);
+ color:white;
+ font-weight:800;
+ font-size:clamp(19px,3vw,30px);
+ padding:14px 22px;
+ line-height:1.15;
 }
-.dialog-actions {display:flex;gap:10px;margin-top:24px;flex-wrap:wrap}
-.dialog-actions button {flex:1 1 165px;background:#e5eff1;color:#124451;padding:13px 16px;font-size:14px}
-.dialog-actions button:first-child {background:#0c5763;color:white}
-.dialog-actions button:hover {background:#b9dfe5}
-.dialog-actions button:first-child:hover {background:#124451}
-#success {text-align:center}
-#success .cross {margin:auto;color:#fff;background:#08785b}
-.touch-help {display:none}
+#intro .lab-heading::before, #success .lab-heading::before, #intro .lab-heading::after, #success .lab-heading::after{
+ content:'';
+ flex:0 0 68px;
+ height:48px;
+ background:url('./assets/lab-ui.png') -86px -12px;
+}
+#intro .lab-heading::after,#success .lab-heading::after{flex-basis:84px;background-position:-753px -14px}
+.welcome,.success-body {text-align:center;padding:22px 32px 0}
+.welcome {position:relative;padding-left:110px}
+.welcome::before{
+ content:'';
+ position:absolute;
+ left:0;top:0;bottom:0;width:86px;
+ background:url('./assets/lab-ui.png') -30px -85px no-repeat;
+}
+dialog h2{margin:0;font-size:clamp(25px,4vw,37px);line-height:1.14;letter-spacing:-1px;font-weight:850}
+dialog p{font-size:17px;line-height:1.4;margin:12px auto;max-width:600px;font-weight:550}
+mark{background:var(--blue);color:white;padding:0 5px;border-radius:5px;font-weight:700}
+.intro-controls{position:relative;margin-top:32px;background:#fff;text-align:left;border:2px solid var(--navy);border-radius:16px;padding:20px 20px 8px}
+.intro-controls h3{position:absolute;top:-20px;left:18px;padding:8px 24px;background:var(--navy);border-radius:22px;color:white;margin:0;font-size:19px}
+.intro-controls div{display:grid;grid-template-columns:125px 1fr;gap:14px;padding:12px 0;font-size:15px;line-height:1.35}
+.intro-controls div+div{border-top:1px solid #b3c9de}
+.intro-controls b{color:var(--navy)}
+.dialog-actions{display:flex;gap:16px;justify-content:center;padding:22px 32px}
+.dialog-actions button,#topics button,#instructions {
+ background:#fff;color:var(--navy);border:2px solid var(--navy);font-size:16px;font-weight:750;padding:13px 16px;
+}
+.dialog-actions button{flex:1;max-width:360px;border-radius:14px}
+.dialog-actions button:first-child{background:var(--navy);color:white}
+dialog button:hover, .dialog-actions button:hover,#topics button[aria-pressed=true],#topics button:hover {background:var(--blue);color:#fff;border-color:var(--blue)}
+dialog button:focus-visible,#guide button:focus-visible {outline:3px solid #04bdec;outline-offset:3px}
+#success{max-width:700px}
+.success-body p{font-size:20px;font-weight:650}
+.success-check{margin:4px auto 18px;width:96px;height:96px;display:grid;place-items:center;border-radius:50%;background:var(--green);font-weight:850;font-size:68px;color:white}
+.result,#nextTask{padding:14px 18px;background:#e3f5ff;border:2px solid #2180bf;border-radius:14px;font-weight:650}
+#handbook{width:min(1020px,calc(100% - 28px))}
+#closeBook{font-size:28px;line-height:1;padding:3px 10px;background:var(--navy);border-color:white}
+.progress{display:flex;align-items:center;gap:20px;margin:20px 24px 0}
+.progress progress{flex:1;height:16px;appearance:none;accent-color:var(--green);border:0;border-radius:20px;overflow:hidden;background:#d2e5f5}
+progress::-webkit-progress-bar{background:#d2e5f5}
+progress::-webkit-progress-value{background:var(--green)}
+#nextTask{max-width:none;margin:15px 24px}
+#steps{list-style:none;display:grid;grid-template-rows:repeat(15,auto);grid-auto-flow:column;grid-auto-columns:1fr;gap:0 24px;padding:0 24px;margin:0}
+#steps li{display:flex;align-items:center;gap:10px;border-bottom:1px solid #b6cadd;padding:5px;font-size:15px;font-weight:600}
+#steps li::before{content:'';width:17px;height:17px;flex:none;border-radius:4px;border:2px solid #99b5cf;background:white;line-height:17px;text-align:center}
+#steps .done::before{content:'✓';background:var(--green);border-color:var(--green);color:white}
+#steps [aria-current=step]{background:#d7efff;color:#005da5;font-weight:750}
+#steps [aria-current=step]::before{border-color:var(--blue)}
+.guide-layout{display:grid;grid-template-columns:190px 1fr;gap:18px;padding:22px 22px 0}
+#topics{display:flex;flex-direction:column;gap:10px}
+#topics button{width:100%;text-align:left}
+#topicTitle{background:var(--navy);color:white;padding:13px;margin:0 0 12px;border-radius:12px;text-align:center;font-size:20px}
+#cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#cards article{background:white;border:1px solid #81abc9;border-radius:12px;padding:16px}
+#cards h4{font-size:18px;color:var(--navy);margin:0}
+#cards p{font-size:15px;margin:6px 0 0;font-weight:500}
+.intro-controls .touch-help{display:none}
 @media(pointer:coarse){
- .desktop-help {display:none}
- .touch-help {display:block}
+ .intro-controls .desktop-help{display:none}
+ .intro-controls .touch-help{display:grid}
 }
 @media(max-width:720px){
  header {flex-wrap:wrap;gap:8px}
  #portfolio {font-size:11px;padding:8px}
  .actions {flex-wrap:wrap}
  #guide {top:116px}
- dialog p {font-size:14px}
+ .welcome,.success-body{padding:18px 16px 0}
+ .welcome::before,.lab-heading::before,.lab-heading::after{display:none}
+ dialog p,.intro-controls div,#steps li{font-size:14px}
+ .intro-controls{padding:20px 12px 5px}
+ .intro-controls div{display:block;padding:8px 0}
+ .intro-controls b{display:block}
+ .dialog-actions{padding:16px;gap:10px;flex-direction:column;align-items:stretch}
+ .dialog-actions button{max-width:none;flex:auto;font-size:15px}
+ .progress{flex-wrap:wrap;gap:10px;margin:14px}
+ .progress progress{min-width:100%}
+ #nextTask{margin:12px 14px}
+ #steps{display:block;padding:0 14px}
+ .guide-layout{display:block;padding:12px}
+ #topics{flex-direction:row;flex-wrap:wrap;margin-bottom:12px;gap:6px}
+ #topics button{width:auto;padding:8px;font-size:13px}
+ #cards{grid-template-columns:1fr}
+}
+@media(max-height:650px) and (min-width:721px){
+ .welcome,.success-body{padding-top:12px}
+ .lab-heading{padding:8px 20px;font-size:24px}
+ .intro-controls div{padding:6px 0}
+ .dialog-actions{padding:14px 22px}
+ dialog p{font-size:15px;margin:7px auto}
 }

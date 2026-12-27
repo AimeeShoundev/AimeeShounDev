@@ -1,7 +1,7 @@
 import {installClamps} from './clamps.js?v=4';
 import {installLatches} from './latches.js?v=2';
 import {installBays} from './bays.js';
-import {checklist,stepCount} from './hands.js?v=6';
+import {checklist,stepCount} from './hands.js?v=7';
 import {bounds,center,highlight,installLiquid,installThermostat,floorMarker} from './equipment.js?v=2';
 import {installTubing} from './tubing.js?v=8';
 import * as T from 'three';
@@ -507,7 +507,7 @@ export function installMotion(lab,scene,texture,obstacles){
    }
  }
  return {
-   bays,reset,release,portfolioButton:panel.portfolioButton,
+   bays,reset,release,menu:panel.menu,
    get step(){return step},
    stepCount,
    get desktopInstruction(){
@@ -596,7 +596,7 @@ export function installMotion(lab,scene,texture,obstacles){
      }
      return true;
    },
-   update(dt,vr=false,hands=[]){
+   update(dt,vr=false,hands=[],viewer){
      const active=vr?hands.filter(r=>r.connected):[];
      checkButton(active);
      if(owner&&!active.includes(owner))release(owner);
@@ -610,7 +610,7 @@ export function installMotion(lab,scene,texture,obstacles){
      if(step===2&&latches.closed)advance();
      animate(dt);
      updateTargets();
-     panel.update(active.find(r=>r.source?.handedness==='left'),step,instruction());
+     panel.update(active.find(r=>r.source?.handedness==='left'),step,instruction(),viewer);
    }
  };
 }
