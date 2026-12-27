@@ -1,6 +1,6 @@
 import {hand} from './hands.js';
 import {createTeleport} from './teleport.js?v=2';
-import {installMotion} from './motion.js?v=5';
+import {installMotion} from './motion.js?v=6';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
@@ -104,6 +104,7 @@ function styledMaterial(meshName, mat){const name=mat?.name||'';
  if(name==='MI_Manipulator_Yellow')return styleMats.yellow;
  if(name==='MI_Manipulator_Green')return styleMats.green;
  if(name==='MI_Manipulator_Orange')return styleMats.orange;
+ if(name==='MI_Liquid_Container'&&/^(Tube_Connector_1_1|StaticMesh(02[4-7]|102[5-7]|2001))$/.test(meshName))return styleMats.plastic;
  if(looksPink(name)||/Liquid_Waste|White_StaticMesh20|StaticMesh\.00[123]|Cell_Factory_Stack/i.test(meshName))return styleMats.pink;
  return mat;
 }

@@ -3,7 +3,7 @@ import {installLatches} from './latches.js?v=2';
 import {installBays} from './bays.js';
 import {checklist} from './hands.js?v=2';
 import {bounds,center,highlight,installLiquid,installThermostat,floorMarker} from './equipment.js';
-import {installTubing} from './tubing.js?v=5';
+import {installTubing} from './tubing.js?v=6';
 import * as T from 'three';
 
 export function installMotion(lab,scene,texture,obstacles){
@@ -44,6 +44,7 @@ export function installMotion(lab,scene,texture,obstacles){
  for(const o of parts)if(o.name.startsWith('Liquid_Interaction_ChildActor'))o.visible=false;
  const fill=installLiquid(head,stacks);
  const fillSeconds=2.4;
+ let fillElapsed=0;
  const jaws=installClamps(clampGroups);
  const clampsOpen=()=>jaws.opened===clampGroups.length;
  const tubing=installTubing(scene,find,head,jaws.ports);
@@ -148,21 +149,31 @@ export function installMotion(lab,scene,texture,obstacles){
  cue.rotation.z=Math.PI;
  cue.position.copy(buttonTarget.position).add(vec(0,.085,0));
  scene.add(cue);
+ const pumpTarget=switchTarget(pump,()=>step===8,advance,[.41,.27,.44]);
+ const pumpBounds=bounds(pump).expandByScalar(.045);
+ const pumpButton=new T.Mesh(new T.BoxGeometry(.025,.06,.075),new T.MeshBasicMaterial({color:0x168cff,toneMapped:false}));
+ pumpButton.position.copy(center(find('Button_Scene_9_Button_StaticMesh_button')));
+ pumpButton.position.x=bounds(pump).min.x-.012;
+ scene.add(pumpButton);
  const previousTips=new WeakMap();
  function checkButton(hands){
    for(const r of hands){
-     if(!r.grip?.visible||r.drag)continue;
-     const tip=r.grip.localToWorld(vec(0,.04,-.095)).sub(buttonTarget.position);
+     if(r.drag||(!r.grip?.visible&&!r.c))continue;
+     const tip=r.grip?.visible?r.grip.localToWorld(vec(0,.04,-.095)):r.c.getWorldPosition(vec());
      const previous=previousTips.get(r);
      previousTips.set(r,tip);
-     if(!buttonTarget.visible||!previous)continue;
-     if(previous.y>.055&&tip.y<=.055&&tip.y>-.05&&Math.abs(tip.x)<.085&&Math.abs(tip.z)<.09){
-       buttonTarget.userData.activate();
+     if(!previous)continue;
+     const press=tip.clone().sub(buttonTarget.position);
+     const standPressed=step===5||step===10;
+     const pushingStand=standPressed&&previous.y>buttonTarget.position.y+.055&&
+       press.y<=.055&&press.y>-.05&&Math.abs(press.x)<.085&&Math.abs(press.z)<.09;
+     const pushingPump=step===8&&!pumpBounds.containsPoint(previous)&&pumpBounds.containsPoint(tip);
+     if(pushingStand||pushingPump){
+       (pushingPump?pumpTarget:buttonTarget).userData.activate();
        r.source?.gamepad?.hapticActuators?.[0]?.pulse(.45,50);
      }
    }
  }
- switchTarget(pump,()=>step===8,advance,[.33,.2,.36]);
  switchTarget(doorPart,()=>!rolling&&(step===14||step===16),()=>{rolling=true},[.82,1.1,.18]);
  switchTarget(thermostat.up,()=>step===17,()=>thermostat.adjust(1),[.072,.029,.045]);
  switchTarget(thermostat.down,()=>step===17,()=>thermostat.adjust(-1),[.072,.029,.045]);
@@ -213,6 +224,8 @@ export function installMotion(lab,scene,texture,obstacles){
    if(marker.visible)marker.position.copy(route.to);
    for(const refresh of switches)refresh();
    cue.visible=buttonTarget.visible;
+   pumpButton.visible=step===8||step===9;
+   pumpButton.material.color.setHex(step===8?0x168cff:0x14c581);
    const pressing=(step===6||step===11)&&elapsed<.3;
    for(const outline of standOutlines)outline(buttonTarget.visible||pressing);
  }
@@ -227,9 +240,10 @@ export function installMotion(lab,scene,texture,obstacles){
      case 5:return 'Use the blue button on the right.\n'+(desktop?'Click to lock the stacks.':'Press it or pull the trigger to lock.');
      case 6:return 'The rack is lifting and turning.';
      case 7:return 'Join the white and red tubes.\nDrag one end to the other.';
-     case 8:return 'Press the pump on the left\nto start filling the stacks.';
+     case 8:return 'Press the blue button on the\nleft pump to start the flow.';
      case 9:
-       if(elapsed<fillSeconds)return 'Filling stack '+(jaws.closed+1)+' of 4.\nWait for the clamp to turn blue.';
+       if(fillElapsed===0)return 'Liquid flowing to stack '+(jaws.closed+1)+' of 4.\nWait for the stack to fill.';
+       if(fillElapsed<fillSeconds)return 'Filling stack '+(jaws.closed+1)+' of 4.\nWait for the clamp to turn blue.';
        return 'Close blue clamp '+(jaws.closed+1)+' of 4.\n'+(desktop?'Click the highlighted clamp.':'Point at it and pull the trigger.');
      case 10:return 'Press the blue button again\nto unlock the stacks.';
      case 11:return 'The rack is lowering.';
@@ -245,7 +259,7 @@ export function installMotion(lab,scene,texture,obstacles){
  function reset(){
    if(owner)owner.drag=null;
    if(bays.hand)bays.hand.drag=null;
-   step=1;elapsed=progress=0;owner=null;rolling=false;
+   step=1;elapsed=progress=fillElapsed=0;owner=null;rolling=false;
    panel.reset();latches.reset();bays.reset();jaws.reset();thermostat.reset();
    rotateRack(0);
    door.rotation.y=0;
@@ -269,7 +283,7 @@ export function installMotion(lab,scene,texture,obstacles){
    return r.c.localToWorld(vec(0,0,-r.drag.depth));
  }
  function nearby(ray,grip,available){
-   if(step!==2&&step!==3&&step!==4&&step!==5&&step!==7&&step!==10)return;
+   if(step!==2&&step!==3&&step!==4&&step!==5&&step!==7&&step!==8&&step!==10)return;
    const origin=ray.ray.origin;
    const tip=grip?.localToWorld(vec(0,.04,-.095))??origin;
    const center=grip?.getWorldPosition(vec())??origin;
@@ -313,10 +327,11 @@ export function installMotion(lab,scene,texture,obstacles){
      if(t===1)advance();
    }
    if(step===9){
-     fill(jaws.closed,Math.min(1,elapsed/fillSeconds));
      const before=jaws.closed;
-     jaws.update(dt,false,elapsed>=fillSeconds);
-     if(jaws.closed!==before)elapsed=0;
+     fillElapsed=tubing.flow(before,elapsed);
+     fill(before,Math.min(1,fillElapsed/fillSeconds));
+     jaws.update(dt,false,fillElapsed>=fillSeconds);
+     if(jaws.closed!==before)elapsed=fillElapsed=0;
      if(jaws.closed===4)advance();
    }
    if(rolling&&(step===14||step===16)){
@@ -385,7 +400,7 @@ export function installMotion(lab,scene,texture,obstacles){
      if(r.drag||owner||a?.kind!=='motion'||rolling)return false;
      if(!trigger&&step===1&&bays.begin(a.object,r)){r.drag={bay:true};return true;}
      if(step===2&&latches.begin(a,r))return true;
-     if(a.object===buttonTarget&&!trigger){
+     if((a.object===buttonTarget||a.object===pumpTarget)&&!trigger){
        a.activate();
        return true;
      }

@@ -44,14 +44,12 @@ export function installTubing(scene,find,head,clamps){
  ring.position.x=.047;
  manifold.add(ring);
  const length=.84;
- const bar=new T.Mesh(new T.CylinderGeometry(.019,.019,length,20),hose);
- bar.rotation.x=Math.PI/2;
- bar.position.set(.12,0,length/2);
+ const header=new T.LineCurve3(vec(.12,0,0),vec(.12,0,length));
+ const bar=new T.Mesh(new T.TubeGeometry(header,64,.019,12,false),hose);
  manifold.add(bar);
  const stripe=new T.Mesh(new T.CylinderGeometry(.006,.006,length,12),rim);
- stripe.rotation.copy(bar.rotation);
- stripe.position.copy(bar.position);
- stripe.position.x-=.017;
+ stripe.rotation.x=Math.PI/2;
+ stripe.position.set(.103,0,length/2);
  manifold.add(stripe);
  const caps=head.children.filter(o=>o.name.startsWith('Blue_Caps_Top_')).sort((a,b)=>center(a).z-center(b).z);
  const branches=clamps.map((clamp,i)=>{
@@ -94,7 +92,7 @@ export function installTubing(scene,find,head,clamps){
  const reservoir=bounds(find('Liquid_Red_StaticMesh20'));
  const tank=reservoir.getCenter(vec());
  tank.y=reservoir.max.y;
- const red=new T.MeshStandardMaterial({color:0xdf3348,roughness:.45});
+ const red=new T.MeshStandardMaterial({color:0xd7283f,roughness:.45});
  const supply=new T.Group();
  supply.name='Red supply connection';
  scene.add(supply);
@@ -112,13 +110,43 @@ export function installTubing(scene,find,head,clamps){
    const target=new T.Mesh(new T.BoxGeometry(.19,.19,.18),
      new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
    connector.add(target);
-   const line=new T.Mesh(new T.BufferGeometry(),material);
+   const line=new T.Mesh(new T.BufferGeometry(),hose);
    supply.add(line);
    return {home,connector,target,line,ring};
  }
  const main=end('Main tube end',vec(-.93,.94,-1.51),hose);
  const liquid=end('Red tube end',vec(-.92,.94,-2.1),red);
  const ends=[main,liquid];
+ // Reveal consecutive rings of the tube mesh, starting at the inlet.
+ function flowPath(tube,reverse=false){
+   const {path,tubularSegments,radius,radialSegments}=tube.geometry.parameters;
+   const geometry=new T.TubeGeometry(path,tubularSegments,radius+.001,radialSegments,false);
+   const stream=new T.Mesh(geometry,red);
+   tube.add(stream);
+   const stride=radialSegments*6;
+   return fraction=>{
+     const count=Math.round(T.MathUtils.clamp(fraction,0,1)*tubularSegments)*stride;
+     geometry.setDrawRange(reverse?geometry.index.count-count:0,count);
+     stream.visible=count>0;
+   };
+ }
+ const headerFlow=flowPath(bar);
+ const branchFlows=branches.map(line=>flowPath(line));
+ let inletFlows=[];
+ const travelTime=2.2,branchTime=.55;
+ function flow(index,elapsed){
+   const inletTime=index===0?elapsed:travelTime;
+   inletFlows[0](inletTime/.95);
+   inletFlows[1]((inletTime-.95)/.45);
+   inletFlows[2]((inletTime-1.4)/.8);
+   const time=elapsed-(index===0?travelTime:0);
+   const progress=T.MathUtils.clamp(time/branchTime,0,1);
+   const from=index===0?0:clamps[index-1].z-port.z;
+   const to=clamps[index].z-port.z;
+   headerFlow(T.MathUtils.lerp(from,to,progress)/length);
+   branchFlows[index]((time-branchTime)/branchTime);
+   return Math.max(0,time-2*branchTime);
+ }
  function route(line,points){
    line.geometry.dispose();
    line.geometry=new T.TubeGeometry(new T.CatmullRomCurve3(points),32,.014,12,false);
@@ -154,7 +182,27 @@ export function installTubing(scene,find,head,clamps){
    if(drag?.hand)drag.hand.drag=null;
    drag=null;
    rim.color.setHex(0x159dff);
-   if(ready||connected)positionHandle(ready?home:manifold.getWorldPosition(socketPosition));
+   if(ready||step===5)positionHandle(ready?home:manifold.getWorldPosition(socketPosition));
+   if(step===1){
+     lead.material=hose;
+     headerFlow(0);
+     for(const draw of branchFlows)draw(0);
+     for(const line of [liquid.line,main.line,lead]){
+       for(const child of line.children.slice()){child.geometry.dispose();line.remove(child);}
+     }
+     inletFlows=[];
+   }
+   if(step===9){
+     inletFlows=[flowPath(liquid.line),flowPath(main.line,true),flowPath(lead,true)];
+     flow(0,0);
+   }
+   if(step===10){
+     // The hose is full now. Its moving mesh can carry the final color.
+     lead.material=red;
+     const stream=lead.children[0];
+     stream.geometry.dispose();
+     lead.remove(stream);
+   }
    supply.visible=step>=7;
    for(const end of ends){
      end.target.visible=end.ring.visible=step===7;
@@ -162,7 +210,7 @@ export function installTubing(scene,find,head,clamps){
    }
  }
  return {
-   targets:[pick,main.target,liquid.target],update,
+   targets:[pick,main.target,liquid.target],update,flow,
    get hand(){return drag?.hand},
    get active(){return !!drag},
    focus:()=>home.clone().lerp(port,.5),

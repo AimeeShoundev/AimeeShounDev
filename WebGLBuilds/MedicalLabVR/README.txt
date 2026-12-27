@@ -64,9 +64,11 @@ CELL FACTORY HANDBOOK
   6. Wait for the rack to lift and turn.
   7. Drag the white main tube and red supply together on the left.
      Release when the rings turn green. You can also tap either end.
-  8. Select the pump to start filling.
-  9. Wait until the bottom stack fills. Hover over its blue clamp or aim
-     at it and pull the trigger. Each closure starts the next fill.
+  8. Press the blue button on the left pump with the controller tip or
+     point at the pump and pull the trigger. The liquid travels through
+     the tubing before entering the bottom stack.
+  9. When the filled stack's clamp turns blue, hover over it or aim at it
+     and pull the trigger. Each closure starts the next fill, bottom to top.
  10. Press the same blue button to unlock the stacks.
  11. Wait for the rack to lower.
  12. Pull the cart to the first white circle. The transfer cart takes over.
