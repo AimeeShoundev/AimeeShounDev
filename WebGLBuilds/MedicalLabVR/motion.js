@@ -1,9 +1,9 @@
-import {installClamps} from './clamps.js';
+import {installClamps} from './clamps.js?v=2';
 import {installLatches} from './latches.js';
 import {installBays} from './bays.js';
 import {checklist} from './hands.js';
 import {bounds,center,highlight,installLiquid,installThermostat,floorMarker} from './equipment.js';
-import {installTubing} from './tubing.js';
+import {installTubing} from './tubing.js?v=2';
 import * as T from 'three';
 
 export function installMotion(lab,scene,texture,obstacles){
@@ -45,7 +45,8 @@ export function installMotion(lab,scene,texture,obstacles){
  const fill=installLiquid(head,stacks);
  const fillSeconds=2.4;
  const jaws=installClamps(clampGroups,i=>step===9&&i===jaws.closed&&elapsed>=fillSeconds);
- const tubing=installTubing(scene,find,head);
+ const tubing=installTubing(scene,find,head,jaws.ports);
+ targets.push(tubing.pick);
  const button=machine.getObjectByName('StaticMesh14');
  const buttonTop=button.children.find(o=>o.material.name==='MI_White_Plastic')||button.children[1];
  buttonTop.material=new T.MeshStandardMaterial({color:0x168cf4,roughness:.4});
@@ -136,7 +137,6 @@ export function installMotion(lab,scene,texture,obstacles){
    }
    tubing.update(step);
  }
- switchTarget(tubing.right,()=>step===4,advance,[.15,.21,.15]);
  switchTarget(button,()=>step===5||step===10,advance,[.062,.078,.062]);
  switchTarget(tubing.left,()=>step===7,advance,[.16,.16,.16]);
  switchTarget(pump,()=>step===8,advance,[.33,.2,.36]);
@@ -195,7 +195,7 @@ export function installMotion(lab,scene,texture,obstacles){
      case 1:return 'Load all four stacks ('+bays.count+'/4).\n'+(desktop?'Drag each stack to an empty bay.':'Grip a stack and release over a bay.');
      case 2:return 'Hover over each safety latch.\n'+(desktop?'Click or drag each latch down.':'Hold trigger and pull down.');
      case 3:return 'Hold trigger on the cart.\nPush it toward the manipulator.';
-     case 4:return 'Keep the clamps open. Select\nthe tube on the right to connect it.';
+     case 4:return (desktop?'Drag the blue connector':'Hold trigger on the blue connector')+'\nto the ring. Release when green.';
      case 5:return 'Press the blue button on the\nright to lock the stacks.';
      case 6:return 'The rack is lifting and turning.';
      case 7:return 'Select the main tube on the left\nto connect it to the red supply.';
@@ -241,7 +241,7 @@ export function installMotion(lab,scene,texture,obstacles){
    return r.c.localToWorld(vec(0,0,-r.drag.depth));
  }
  function nearby(ray,grip,available){
-   if(step!==2&&step!==3)return;
+   if(step!==2&&step!==3&&step!==4)return;
    const origin=ray.ray.origin;
    const tip=grip?.localToWorld(vec(0,.04,-.095))??origin;
    const center=grip?.getWorldPosition(vec())??origin;
@@ -257,8 +257,17 @@ export function installMotion(lab,scene,texture,obstacles){
  function release(r){
    if(latches.release(r))return;
    if(r&&bays.hand===r){bays.end(!r.connected);r.drag=null;return;}
+   if(r&&tubing.hand===r){
+     updateTube(r);
+     if(tubing.release(!r.connected))advance();
+     return;
+   }
    if(!r||r!==owner)return;
    r.drag=null;owner=null;
+ }
+ function updateTube(r){
+   const origin=r.c.getWorldPosition(vec());
+   tubing.move(new T.Ray(origin,r.c.getWorldDirection(vec()).negate()));
  }
  function animate(dt){
    elapsed+=dt;
@@ -266,6 +275,7 @@ export function installMotion(lab,scene,texture,obstacles){
      const t=Math.min(1,elapsed/3.2);
      const ease=t*t*(3-2*t);
      rotateRack(step===6?ease:1-ease);
+     tubing.follow();
      button.position.copy(buttonRest);
      button.translateZ(.006*Math.sin(Math.PI*Math.min(1,elapsed/.22)));
      if(t===1)advance();
@@ -309,6 +319,7 @@ export function installMotion(lab,scene,texture,obstacles){
    focus(){
      if(step===1)return vec(-1.46,.63,-.49);
      if(step===2||step===3||step===12)return cart.position.clone().setY(.74);
+     if(step===4)return tubing.focus();
      if(step===6||step===9||step===11)return vec(-.05,1.1,-1.16);
      if(step===13||step===15)return transfer.position.clone().setY(.68);
      if(step===17)return vec(-2.79,1.39,2.36);
@@ -316,6 +327,13 @@ export function installMotion(lab,scene,texture,obstacles){
      return targets.find(o=>o.visible)?.position.clone();
    },
    startLatch:hit=>latches.begin(hit),
+   startTube(hit,ray){
+     if(hit?.object!==tubing.pick||!tubing.begin(ray))return null;
+     return (pointer,end=false,cancel=false)=>{
+       if(pointer)tubing.move(pointer);
+       if(end&&tubing.release(cancel))advance();
+     };
+   },
    startPush(hit){
      if(hit?.object!==pushTarget||!routes[step]||owner)return null;
      const start=progress,current=step;
@@ -326,7 +344,7 @@ export function installMotion(lab,scene,texture,obstacles){
      };
    },
    hit(ray,grip){
-     const available=targets.filter(o=>o.visible);
+     const available=targets.filter(o=>o.visible&&(o!==tubing.pick||!tubing.active));
      const h=jaws.hit(ray,grip)??nearby(ray,grip,available)??ray.intersectObjects(available,false)[0];
      if(h&&h.distance<6)return {kind:'motion',object:h.object,dist:h.distance,activate:h.object.userData.activate};
    },
@@ -334,6 +352,9 @@ export function installMotion(lab,scene,texture,obstacles){
      if(r.drag||owner||a?.kind!=='motion'||rolling)return false;
      if(!trigger&&step===1&&bays.begin(a.object,r)){r.drag={bay:true};return true;}
      if(step===2&&latches.begin(a,r))return true;
+     if(step===4&&a.object===tubing.pick){
+       return tubing.begin(new T.Ray(r.c.getWorldPosition(vec()),r.c.getWorldDirection(vec()).negate()),r,a.dist===0);
+     }
      if(a.object!==pushTarget||!routes[step])return false;
      owner=r;
      r.drag={near:a.dist===0,depth:a.dist,start:progress};
@@ -343,6 +364,10 @@ export function installMotion(lab,scene,texture,obstacles){
    update(dt,vr=false,hands=[]){
      const active=vr?hands.filter(r=>r.connected):[];
      if(owner&&!active.includes(owner))release(owner);
+     if(tubing.hand){
+       if(active.includes(tubing.hand))updateTube(tubing.hand);
+       else release(tubing.hand);
+     }
      bays.update(dt);
      if(step===1&&bays.full)advance();
      latches.update(dt,active);

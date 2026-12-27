@@ -55,7 +55,9 @@ CELL FACTORY HANDBOOK
      occupied bay returns the stack. On desktop, drag the stack to the bay.
   2. Hover over each latch until it turns blue. Hold trigger and pull down.
   3. Hold trigger over the cart and push toward the manipulator.
-  4. Leave the clamps open. Select the right tubing to connect the stacks.
+  4. Leave the clamps open. Hold trigger or grip on the blue end of the
+     white hose and drag it to the ring above the clamps. Release when
+     the ring turns green. On desktop, drag the connector to the ring.
   5. Press the blue button on the right console to lock the stacks.
   6. Wait for the rack to lift and turn.
   7. Select the main tube on the left to connect the liquid supply.

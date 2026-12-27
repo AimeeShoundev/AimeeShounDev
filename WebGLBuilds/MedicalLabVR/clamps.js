@@ -39,6 +39,7 @@ export function installClamps(groups,enabled){
    }
  }
  return {update,
+   ports:units.map(u=>u.hit.getWorldPosition(new T.Vector3())),
    hit(ray,grip){
      const active=units.filter(u=>u.edge.visible).map(u=>u.hit);
      if(!active.length)return;
