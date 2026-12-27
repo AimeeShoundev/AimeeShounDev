@@ -1,6 +1,6 @@
 import {hand} from './hands.js';
 import {createTeleport} from './teleport.js?v=2';
-import {installMotion} from './motion.js?v=2';
+import {installMotion} from './motion.js?v=4';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';

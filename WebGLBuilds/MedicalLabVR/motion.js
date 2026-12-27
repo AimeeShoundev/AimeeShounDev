@@ -1,9 +1,9 @@
-import {installClamps} from './clamps.js?v=2';
-import {installLatches} from './latches.js';
+import {installClamps} from './clamps.js?v=3';
+import {installLatches} from './latches.js?v=2';
 import {installBays} from './bays.js';
-import {checklist} from './hands.js';
+import {checklist} from './hands.js?v=2';
 import {bounds,center,highlight,installLiquid,installThermostat,floorMarker} from './equipment.js';
-import {installTubing} from './tubing.js?v=2';
+import {installTubing} from './tubing.js?v=4';
 import * as T from 'three';
 
 export function installMotion(lab,scene,texture,obstacles){
@@ -44,7 +44,8 @@ export function installMotion(lab,scene,texture,obstacles){
  for(const o of parts)if(o.name.startsWith('Liquid_Interaction_ChildActor'))o.visible=false;
  const fill=installLiquid(head,stacks);
  const fillSeconds=2.4;
- const jaws=installClamps(clampGroups,i=>step===9&&i===jaws.closed&&elapsed>=fillSeconds);
+ const jaws=installClamps(clampGroups);
+ const clampsOpen=()=>jaws.opened===clampGroups.length;
  const tubing=installTubing(scene,find,head,jaws.ports);
  targets.push(tubing.pick);
  const button=machine.getObjectByName('StaticMesh14');
@@ -116,13 +117,17 @@ export function installMotion(lab,scene,texture,obstacles){
      }
      outline(pick.visible);
    });
+   return pick;
  }
  function advance(){
    step++;
    elapsed=progress=0;
    rolling=false;
    if(owner){owner.drag=null;owner=null;}
-   if(step===4)showDocked(true);
+   if(step===4){
+     showDocked(true);
+     jaws.update(0,true);
+   }
    if(step===12){
      showDocked(false);
      for(const stack of redStacks)stack.visible=true;
@@ -135,9 +140,27 @@ export function installMotion(lab,scene,texture,obstacles){
      transfer.scale.set(1,1,1);
      setCart(cart.position);
    }
-   tubing.update(step);
+   tubing.update(step,clampsOpen());
  }
- switchTarget(button,()=>step===5||step===10,advance,[.062,.078,.062]);
+ const buttonTarget=switchTarget(button,()=>step===5||step===10,advance,[.18,.2,.19]);
+ const cue=new T.Mesh(new T.ConeGeometry(.028,.06,24),new T.MeshBasicMaterial({color:0x008cff,toneMapped:false}));
+ cue.rotation.z=Math.PI;
+ cue.position.copy(buttonTarget.position).add(vec(0,.085,0));
+ scene.add(cue);
+ const previousTips=new WeakMap();
+ function checkButton(hands){
+   for(const r of hands){
+     if(!r.grip?.visible||r.drag)continue;
+     const tip=r.grip.localToWorld(vec(0,.04,-.095)).sub(buttonTarget.position);
+     const previous=previousTips.get(r);
+     previousTips.set(r,tip);
+     if(!buttonTarget.visible||!previous)continue;
+     if(previous.y>.055&&tip.y<=.055&&tip.y>-.05&&Math.abs(tip.x)<.085&&Math.abs(tip.z)<.09){
+       buttonTarget.userData.activate();
+       r.source?.gamepad?.hapticActuators?.[0]?.pulse(.45,50);
+     }
+   }
+ }
  switchTarget(tubing.left,()=>step===7,advance,[.16,.16,.16]);
  switchTarget(pump,()=>step===8,advance,[.33,.2,.36]);
  switchTarget(doorPart,()=>!rolling&&(step===14||step===16),()=>{rolling=true},[.82,1.1,.18]);
@@ -189,14 +212,17 @@ export function installMotion(lab,scene,texture,obstacles){
    marker.visible=step===12||step===13;
    if(marker.visible)marker.position.copy(route.to);
    for(const refresh of switches)refresh();
+   cue.visible=buttonTarget.visible;
  }
  function instruction(desktop=false){
    switch(step){
      case 1:return 'Load all four stacks ('+bays.count+'/4).\n'+(desktop?'Drag each stack to an empty bay.':'Grip a stack and release over a bay.');
-     case 2:return 'Hover over each safety latch.\n'+(desktop?'Click or drag each latch down.':'Hold trigger and pull down.');
+     case 2:return 'Close both blue safety latches.\n'+(desktop?'Click or drag each latch down.':'Hold trigger and pull down.');
      case 3:return 'Hold trigger on the cart.\nPush it toward the manipulator.';
-     case 4:return (desktop?'Drag the blue connector':'Hold trigger on the blue connector')+'\nto the ring. Release when green.';
-     case 5:return 'Press the blue button on the\nright to lock the stacks.';
+     case 4:
+       if(!clampsOpen())return 'Open all four clamps ('+jaws.opened+'/4).\n'+(desktop?'Click each blue clamp.':'Pull the trigger on each blue clamp.');
+       return (desktop?'Drag the blue connector':'Hold trigger on the blue connector')+'\nto the ring. Release when green.';
+     case 5:return 'Use the blue button on the right.\n'+(desktop?'Click to lock the stacks.':'Press it or pull the trigger to lock.');
      case 6:return 'The rack is lifting and turning.';
      case 7:return 'Select the main tube on the left\nto connect it to the red supply.';
      case 8:return 'Press the pump on the left\nto start filling the stacks.';
@@ -231,7 +257,7 @@ export function installMotion(lab,scene,texture,obstacles){
    showDocked(false);
    for(const stack of redStacks)stack.visible=false;
    for(let i=0;i<stacks.length;i++)fill(i,0);
-   tubing.update(step);
+   tubing.update(step,false);
    updateTargets();
  }
  reset();
@@ -241,7 +267,7 @@ export function installMotion(lab,scene,texture,obstacles){
    return r.c.localToWorld(vec(0,0,-r.drag.depth));
  }
  function nearby(ray,grip,available){
-   if(step!==2&&step!==3&&step!==4)return;
+   if(step!==2&&step!==3&&step!==4&&step!==5&&step!==10)return;
    const origin=ray.ray.origin;
    const tip=grip?.localToWorld(vec(0,.04,-.095))??origin;
    const center=grip?.getWorldPosition(vec())??origin;
@@ -271,6 +297,10 @@ export function installMotion(lab,scene,texture,obstacles){
  }
  function animate(dt){
    elapsed+=dt;
+   if(step===4&&!clampsOpen()){
+     jaws.update(dt,true);
+     if(clampsOpen())tubing.update(step,true);
+   }
    if(step===6||step===11){
      const t=Math.min(1,elapsed/3.2);
      const ease=t*t*(3-2*t);
@@ -283,7 +313,7 @@ export function installMotion(lab,scene,texture,obstacles){
    if(step===9){
      fill(jaws.closed,Math.min(1,elapsed/fillSeconds));
      const before=jaws.closed;
-     jaws.update(dt);
+     jaws.update(dt,false,elapsed>=fillSeconds);
      if(jaws.closed!==before)elapsed=0;
      if(jaws.closed===4)advance();
    }
@@ -319,7 +349,7 @@ export function installMotion(lab,scene,texture,obstacles){
    focus(){
      if(step===1)return vec(-1.46,.63,-.49);
      if(step===2||step===3||step===12)return cart.position.clone().setY(.74);
-     if(step===4)return tubing.focus();
+     if(step===4)return clampsOpen()?tubing.focus():vec(-.04,.97,-.82);
      if(step===6||step===9||step===11)return vec(-.05,1.1,-1.16);
      if(step===13||step===15)return transfer.position.clone().setY(.68);
      if(step===17)return vec(-2.79,1.39,2.36);
@@ -352,6 +382,10 @@ export function installMotion(lab,scene,texture,obstacles){
      if(r.drag||owner||a?.kind!=='motion'||rolling)return false;
      if(!trigger&&step===1&&bays.begin(a.object,r)){r.drag={bay:true};return true;}
      if(step===2&&latches.begin(a,r))return true;
+     if(a.object===buttonTarget&&!trigger){
+       a.activate();
+       return true;
+     }
      if(step===4&&a.object===tubing.pick){
        return tubing.begin(new T.Ray(r.c.getWorldPosition(vec()),r.c.getWorldDirection(vec()).negate()),r,a.dist===0);
      }
@@ -363,6 +397,7 @@ export function installMotion(lab,scene,texture,obstacles){
    },
    update(dt,vr=false,hands=[]){
      const active=vr?hands.filter(r=>r.connected):[];
+     checkButton(active);
      if(owner&&!active.includes(owner))release(owner);
      if(tubing.hand){
        if(active.includes(tubing.hand))updateTube(tubing.hand);

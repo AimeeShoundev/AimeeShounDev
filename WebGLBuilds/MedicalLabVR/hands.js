@@ -17,7 +17,7 @@ export function hand(rig,grip,c){
 }
 
 const steps=[
- 'Four stacks loaded','Both safety latches closed','Cart docked','Tubing connected to stacks',
+ 'Four stacks loaded','Both safety latches closed','Cart docked','Clamps opened and tubing connected',
  'Stacks locked','Rack raised and turned','Main tube connected','Pump started',
  'Four stacks filled and clamped','Stacks unlocked','Rack lowered','Cart at center circle',
  'Cart at incubator','Left door opened','Stacks inside incubator','Left door closed','Incubator on at 33°C'

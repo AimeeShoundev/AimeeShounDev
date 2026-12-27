@@ -1,7 +1,7 @@
 import {stroke} from './outline.js';
 import * as T from 'three';
 
-export function installClamps(groups,enabled){
+export function installClamps(groups){
  function pose(jaws,t){
    const angle=.82*(1-t*t*(3-2*t));
    for(const j of jaws)j.b.quaternion.copy(j.rest).multiply(new T.Quaternion().setFromAxisAngle(j.axis,angle*j.sign));
@@ -22,19 +22,25 @@ export function installClamps(groups,enabled){
    const hit=new T.Mesh(new T.BoxGeometry(.12,.14,.18),
      new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
    hit.position.copy(group.worldToLocal(center));group.add(hit);hit.visible=false;
-   const unit={jaws,edge,hit,index,t:0,started:false,close(){
-     if(enabled(index)&&edge.visible&&!unit.started){unit.started=true;edge.visible=hit.visible=false;}
-   }};
-   hit.userData.activate=unit.close;
+   const unit={jaws,edge,hit,index,t:1,goal:1};
+   hit.userData.activate=()=>{
+     if(!edge.visible)return;
+     unit.goal=1-unit.goal;
+     edge.visible=hit.visible=false;
+   };
    return unit;
  });
- function update(dt){
+ const closed=()=>units.filter(u=>u.t===1).length;
+ function update(dt,opening=false,closing=false){
    for(const u of units){
-     if(u.started&&u.t<1){
-       u.t=Math.min(1,u.t+dt/.38);
+     if(u.t!==u.goal){
+       const delta=dt/.38;
+       u.t=u.goal===0?Math.max(0,u.t-delta):Math.min(1,u.t+delta);
        pose(u.jaws,u.t);
      }
-     u.hit.visible=enabled(u.index)&&!u.started;
+     const canOpen=opening&&u.t===1&&u.goal===1;
+     const canClose=closing&&u.index===closed()&&u.t===0&&u.goal===0;
+     u.hit.visible=canOpen||canClose;
      u.edge.visible=u.hit.visible;
    }
  }
@@ -55,6 +61,7 @@ export function installClamps(groups,enabled){
      }
      return ray.intersectObjects(active,false)[0];
    },
-   get closed(){return units.filter(u=>u.t===1).length},
-   reset(){for(const u of units){u.started=false;u.t=0;pose(u.jaws,0)}update(0)}};
+   get opened(){return units.filter(u=>u.t===0).length},
+   get closed(){return closed()},
+   reset(){for(const u of units){u.goal=u.t=1;pose(u.jaws,1)}update(0)}};
 }

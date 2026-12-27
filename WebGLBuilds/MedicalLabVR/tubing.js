@@ -1,12 +1,16 @@
 import * as T from 'three';
-import {center} from './equipment.js';
+import {bounds,center} from './equipment.js';
 
 export function installTubing(scene,find,head,clamps){
  const vec=(x,y,z)=>new T.Vector3(x,y,z);
  const hose=new T.MeshStandardMaterial({color:0xf8faff,roughness:.42});
  const blue=new T.MeshStandardMaterial({color:0x0878db,roughness:.38});
  const rim=new T.MeshBasicMaterial({color:0x159dff,toneMapped:false});
- const anchor=vec(-.56,.45,-1.66);
+ // Use the exposed end of the upper pump fitting, separate from the
+ // supply socket used in step 7.
+ const fitting=bounds(find('Red_Connector_StaticMesh_StaticMesh'));
+ const anchor=fitting.getCenter(vec());
+ anchor.z=fitting.max.z;
  find('Grab_Sphere_2').visible=false;
  const home=vec(-.63,1.03,-1.56);
  const port=vec(-.17,1.135,-1.215);
@@ -70,9 +74,11 @@ export function installTubing(scene,find,head,clamps){
    handle.position.copy(position);
    const start=handle.localToWorld(vec(-.096,0,0));
    const elbow=start.clone().add(vec(-.035,-.05,-.035));
-   const bend=start.clone().lerp(anchor,.48);
-   bend.y-=.04;
-   const curve=new T.CatmullRomCurve3([start,elbow,bend,anchor]);
+   const bend=start.clone().lerp(anchor,.58);
+   bend.y=Math.max(.1,Math.min(start.y,anchor.y)-.24);
+   bend.x-=.09;
+   const outlet=anchor.clone().add(vec(0,0,.065));
+   const curve=new T.CatmullRomCurve3([start,elbow,bend,outlet,anchor]);
    lead.geometry.dispose();
    lead.geometry=new T.TubeGeometry(curve,32,.018,12,false);
    leadStripe.geometry.dispose();
@@ -106,10 +112,12 @@ export function installTubing(scene,find,head,clamps){
    rim.color.setHex(drag.snapped?0x00ec9e:0x159dff);
    positionHandle(drag.snapped?port:point);
  }
- function update(step){
-   ready=step===4;
+ function update(step,open){
+   ready=step===4&&open;
    const connected=step>=5&&step<=11;
-   handle.visible=lead.visible=leadStripe.visible=manifold.visible=ready||connected;
+   handle.visible=lead.visible=manifold.visible=ready||connected;
+   stripe.visible=leadStripe.visible=ready;
+   blue.color.setHex(ready?0x0878db:0xf8faff);
    pick.visible=ready;
    ring.visible=ready;
    for(const line of branches)line.visible=connected;

@@ -17,9 +17,9 @@ export function installLatches(cart,targets,enabled){
    part.traverse(o=>{
      if(o.isMesh&&o.material.isMeshStandardMaterial)surfaces.push({mesh:o,original:o.material});
    });
-   const arm={joint,pick,sign:i?-1:1,t:0,goal:0,locked:false,highlight(on){
-     outline(on);
-     for(const {mesh,original} of surfaces)mesh.material=on?blue:original;
+   const arm={joint,pick,sign:i?-1:1,t:0,goal:0,locked:false,highlight(available,hovered){
+     outline(available);
+     for(const {mesh,original} of surfaces)mesh.material=hovered?blue:original;
    }};
    arm.close=()=>{if(enabled()&&!arm.locked&&!arm.drag)arm.goal=1};
    pick.userData.activate=arm.close;
@@ -76,7 +76,7 @@ export function installLatches(cart,targets,enabled){
          a.locked=a.t===1;
        }
        a.pick.visible=enabled()&&!a.locked&&a.goal===0;
-       a.highlight(a.pick.visible&&(!!a.drag||hands.some(r=>r.hover===a.pick)));
+       a.highlight(a.pick.visible,a.pick.visible&&(!!a.drag||hands.some(r=>r.hover===a.pick)));
      }
    },
    reset(){
