@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {bounds,center} from './equipment.js';
+import {bounds,center} from './equipment.js?v=3';
 
 export function installTubing(scene,find,head,clamps){
  const vec=(x,y,z)=>new T.Vector3(x,y,z);
@@ -209,7 +209,7 @@ export function installTubing(scene,find,head,clamps){
  }
  function update(step,open){
    ready=(step===4&&open)||step===24;
-   const connected=(step>=5&&step<=11)||(step>=25&&step<=27);
+   const connected=(step>=5&&step<=11)||(step>=25&&step<=29);
    handle.visible=lead.visible=manifold.visible=ready||connected;
    stripe.visible=leadStripe.visible=ready;
    blue.color.setHex(ready?0x0878db:0xf8faff);
@@ -232,11 +232,13 @@ export function installTubing(scene,find,head,clamps){
      collected.visible=false;
      wasteFlow(0);
    }
-   wasteHose.visible=step===27;
+   wasteHose.visible=step>=27&&step<=29;
    if(step===27){
      drainLead=flowPath(lead);
      for(const draw of branchFlows)draw(1);
-     drain(branches.length-1,0);
+     headerFlow(1);
+     drainLead(0);
+     wasteFlow(0);
    }
    if(step===9){
      inletFlows=[flowPath(liquid.line),flowPath(main.line,true),flowPath(lead,true)];

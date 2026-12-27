@@ -7,7 +7,7 @@ export const steps=[
  'Cart at second circle','Left door opened','Cart inside incubator','Left door closed','Incubator on at 33°C',
  'Incubation complete','Left door reopened','Cart removed from incubator','Cart returned to manipulator',
  'Cart locked again','Rack raised and turned','Tubing reconnected','Shake started','Shake complete',
- 'Liquid drained','Rack lowered','Empty cart removed'
+ 'Green drain button pressed','Four stacks drained','Lower button pressed','Rack lowered','Empty cart removed'
 ];
 
 export const topics={
@@ -16,16 +16,16 @@ export const topics={
    ['Walk and turn','Move with the right stick. Flick the left stick sideways to turn 30°.'],
    ['Hover to highlight','Move the controller near a blue outline to find the active part.'],
    ['Use / activate','Point at the highlighted part and pull the trigger.'],
-   ['Grab / move','Hold grip to pick up a stack. Hold grip or trigger to drag the cart or a tube.'],
+   ['Grab / move','Hold grip to pick up a stack. Hold trigger to pull a door, cart, or tube.'],
    ['Show checklist','Press X on the left controller to show or hide your checklist.']
  ],
  Interactions:[
    ['Load the cart','Grip a loose stack, aim at an empty bay, and release. Close both latches.'],
    ['Connect the tubing','Open all four clamps. Drag the hose to the ring and release when it turns green.'],
    ['Fill the stacks','Start the pump. When a stack fills, close its blue clamp to start the next fill.'],
-   ['Incubate','Slide the cart inside, close the door, set 33°C, and press ON.'],
-   ['Shake and drain','Return the cart, lock it, reconnect the hose, and press SHAKE.'],
-   ['Finish','Wait for draining and lowering. Pull the empty cart off the machine.']
+   ['Incubate','Tap or pull the door. Slide the cart in, close the door, set 33°C, and press ON.'],
+   ['Shake and drain','Lock the returned cart, reconnect the hose, and press the button beside the lock.'],
+   ['Finish','Press green. Open clamps top to bottom. Press the blue button to lower the rack.']
  ],
  Checklist:[
    ['Current task','Read the instruction at the top. Look for the blue outline.'],
@@ -116,9 +116,9 @@ export function labPanel(scene,texture,kind){
    rect(25,244,1390,603,'#fff',16,'#abc9e0');
    const rows=Math.ceil(steps.length/2);
    for(let i=0;i<steps.length;i++){
-     const x=46+Math.floor(i/rows)*690,y=272+(i%rows)*39;
+     const x=46+Math.floor(i/rows)*690,y=272+(i%rows)*(582/rows);
      const done=i<count,active=i===count;
-     if(active)rect(x-8,y-19,665,38,'#d7efff',6);
+     if(active)rect(x-8,y-17,665,34,'#d7efff',6);
      rect(x,y-14,28,28,done?green:'#fff',5,done?green:active?blue:'#afc5d6');
      if(done)text('✓',x+14,y,25,'#fff','center');
      text((i+1)+'.',x+43,y,29,navy);

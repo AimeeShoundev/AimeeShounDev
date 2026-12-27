@@ -13,19 +13,27 @@ export function highlight(part){
  return visible=>edges.forEach(edge=>edge.visible=visible);
 }
 
+// The GLB uses local -Z for stack height, with the origin at the base.
+export function fitStack(part,railTop){
+ const box=bounds(part);
+ part.scale.z*=(railTop-box.min.y)/(box.max.y-box.min.y);
+}
+
 export function installLiquid(head,stacks){
  const red=new T.MeshStandardMaterial({color:0xf16670,roughness:.42});
- const layer=new T.BoxGeometry(1,.049,.18);
+
  const levels=stacks.map(stack=>{
    const box=bounds(stack);
    const mid=box.getCenter(new T.Vector3());
+   const spacing=(box.max.y-box.min.y)/11;
+   const layer=new T.BoxGeometry(1,spacing*.89,.18);
    const group=new T.Group();
    group.position.copy(mid);
    head.attach(group);
    // The export has eleven horizontal trays per stack.
    for(let i=0;i<11;i++){
      const mesh=new T.Mesh(layer,red);
-     mesh.position.y=(i-5)*.055;
+     mesh.position.y=(i-5)*spacing;
      group.add(mesh);
    }
    return group;
@@ -43,13 +51,20 @@ export function installLiquid(head,stacks){
 export function installThermostat(scene,find,texture){
  const duration=10;
  let audio,temperature,remaining=null;
+ const panel=find('Control_Panel');
+ const surface=bounds(panel);
+ const mount=new T.Group();
+ mount.position.copy(surface.getCenter(new T.Vector3()));
+ mount.position.z=surface.min.z;
+ scene.add(mount);
+ panel.attach(mount);
  const display=texture(960,320,()=>{});
  const screen=new T.Mesh(new T.PlaneGeometry(.24,.08),new T.MeshBasicMaterial({map:display,toneMapped:false}));
- screen.position.set(-2.787,1.378,2.33);
+ screen.position.z=-.001;
  screen.rotation.y=Math.PI;
- scene.add(screen);
+ mount.add(screen);
  const power=new T.Mesh(new T.BoxGeometry(.04,.035,.008),new T.MeshBasicMaterial({color:0xe9f4fa}));
- power.position.set(-2.785,1.39,2.325);
+ power.position.set(.002,.011,-.005);
  const label=texture(160,120,g=>{
    g.fillStyle='#16364b';g.font='bold 72px system-ui';g.textAlign='center';
    g.fillText('ON',80,86);
@@ -58,19 +73,17 @@ export function installThermostat(scene,find,texture){
  face.position.z=-.0045;
  face.rotation.y=Math.PI;
  power.add(face);
- scene.add(power);
+ mount.add(power);
  function temperatureButton(name,sign){
    const button=find(name);
    const arrow=new T.Mesh(new T.ConeGeometry(.007,.011,3),new T.MeshBasicMaterial({color:0x135891,toneMapped:false}));
-   arrow.position.copy(center(button));
-   arrow.position.x=-2.854;
-   arrow.position.z=2.317;
+   arrow.position.set(-.068,sign*.016,-.011);
    arrow.rotation.z=sign===1?0:Math.PI;
-   scene.add(arrow);
+   mount.add(arrow);
    const plate=new T.Mesh(new T.BoxGeometry(.063,.023,.007),new T.MeshBasicMaterial({color:0xf7fbff}));
    plate.position.copy(arrow.position);
-   plate.position.z=2.325;
-   scene.add(plate);
+   plate.position.z=-.005;
+   mount.add(plate);
    button.visible=false;
    return plate;
  }
@@ -87,7 +100,7 @@ export function installThermostat(scene,find,texture){
    display.needsUpdate=true;
  }
  return {
-   duration,
+   duration, surfaceZ:surface.min.z,
    up:temperatureButton('Temp_UP_Button',1),down:temperatureButton('Temp_DOWN_Button',-1),power,
    get temperature(){return temperature},
    adjust(delta){

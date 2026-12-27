@@ -1,7 +1,7 @@
-import {hand} from './hands.js?v=7';
-import {labPanel,steps,topics} from './lab-ui.js';
+import {hand} from './hands.js?v=8';
+import {labPanel,steps,topics} from './lab-ui.js?v=2';
 import {createTeleport} from './teleport.js?v=2';
-import {installMotion} from './motion.js?v=12';
+import {installMotion} from './motion.js?v=14';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
@@ -252,9 +252,9 @@ function stackRay(e){
  return ray.ray;
 }
 const canvas=renderer.domElement;let drag=null;
-canvas.addEventListener('pointerdown',e=>{if(renderer.xr.isPresenting)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0};canvas.setPointerCapture(e.pointerId);stackRay(e);const hit=motion?.hit(ray);drag.tube=motion?.startTube(hit,ray.ray);drag.stack=motion?.bays.begin(hit?.object);drag.latch=motion?.startLatch(hit);drag.push=motion?.startPush(hit,ray.ray);});
-canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.tube){drag.tube(stackRay(e));return;}if(drag.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16));return;}if(drag.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22),false,stackRay(e),(e.clientX-drag.x)/(canvas.clientWidth*.22));return;}if(drag.stack){motion.bays.move(stackRay(e));return;}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.dist+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY;rig.rotation.y-=dx*.003;pitch=THREE.MathUtils.clamp(pitch-dy*.003,-1.3,1.3);camera.rotation.x=pitch;});
-canvas.addEventListener('pointerup',e=>{if(drag?.tube){drag.tube(stackRay(e),true);drag=null;return;}if(drag?.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16),true);drag=null;return;}if(drag?.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22),true,stackRay(e),(e.clientX-drag.x)/(canvas.clientWidth*.22));drag=null;return;}if(drag?.stack){motion.bays.move(stackRay(e));motion.bays.end();drag=null;return;}if(drag&&drag.id===e.pointerId&&drag.dist<7){const rect=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);const action=motion?.hit(ray);if(action){drag=null;action.activate?.();return;}if(portfolioSign&&ray.intersectObject(portfolioSign,false).length){returnToPortfolio();return;}const hit=ray.intersectObjects(stations,false)[0];if(hit)openInfo(hit.object.userData.station);}drag=null;});canvas.addEventListener('pointercancel',()=>{drag?.tube?.(null,true,true);drag?.latch?.(0,true,true);if(drag?.stack)motion.bays.end(true);drag=null});
+canvas.addEventListener('pointerdown',e=>{if(renderer.xr.isPresenting)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0};canvas.setPointerCapture(e.pointerId);stackRay(e);const hit=motion?.hit(ray);drag.door=motion?.startDoor(hit,ray.ray);drag.tube=motion?.startTube(hit,ray.ray);drag.stack=motion?.bays.begin(hit?.object);drag.latch=motion?.startLatch(hit);drag.push=motion?.startPush(hit,ray.ray);});
+canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.door){drag.door((e.clientX-drag.x)/(canvas.clientWidth*.22));return;}if(drag.tube){drag.tube(stackRay(e));return;}if(drag.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16));return;}if(drag.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22),false,stackRay(e),(e.clientX-drag.x)/(canvas.clientWidth*.22));return;}if(drag.stack){motion.bays.move(stackRay(e));return;}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.dist+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY;rig.rotation.y-=dx*.003;pitch=THREE.MathUtils.clamp(pitch-dy*.003,-1.3,1.3);camera.rotation.x=pitch;});
+canvas.addEventListener('pointerup',e=>{if(drag?.door){drag.door((e.clientX-drag.x)/(canvas.clientWidth*.22),true);drag=null;return;}if(drag?.tube){drag.tube(stackRay(e),true);drag=null;return;}if(drag?.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16),true);drag=null;return;}if(drag?.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22),true,stackRay(e),(e.clientX-drag.x)/(canvas.clientWidth*.22));drag=null;return;}if(drag?.stack){motion.bays.move(stackRay(e));motion.bays.end();drag=null;return;}if(drag&&drag.id===e.pointerId&&drag.dist<7){const rect=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);const action=motion?.hit(ray);if(action){drag=null;action.activate?.();return;}if(portfolioSign&&ray.intersectObject(portfolioSign,false).length){returnToPortfolio();return;}const hit=ray.intersectObjects(stations,false)[0];if(hit)openInfo(hit.object.userData.station);}drag=null;});canvas.addEventListener('pointercancel',()=>{drag?.door?.(0,true,true);drag?.tube?.(null,true,true);drag?.latch?.(0,true,true);if(drag?.stack)motion.bays.end(true);drag=null});
 // VR controllers and left-stick teleport marker.
 const controllers=[];
 function aim(c){const origin=c.getWorldPosition(new THREE.Vector3()),dir=new THREE.Vector3(0,0,-1).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion())).normalize();ray.set(origin,dir);ray.camera=renderer.xr.getCamera();ray.far=12;
@@ -422,6 +422,8 @@ $('equipment').onclick=()=>{
  if(motion.step===15||motion.step===20)offset.set(-.5,0,-2);
  if(motion.step===21)offset.set(-2.75,0,.15);
  if(motion.step>=26)offset.set(-2.1,0,.56);
+ if(motion.step===27)offset.set(-.93,0,.25);
+ if(motion.step===29)offset.set(-.85,0,-.22);
  rig.position.copy(target).add(offset).setY(0);
  rig.rotation.y=Math.atan2(offset.x,offset.z);
  camera.rotation.x=pitch=Math.atan2(target.y-camera.position.y,offset.length());

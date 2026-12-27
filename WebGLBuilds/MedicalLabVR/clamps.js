@@ -31,24 +31,21 @@ export function installClamps(groups){
    return unit;
  });
  const closed=()=>units.filter(u=>u.t===1).length;
- function update(dt,opening=false,closing=false){
+ function update(dt,opening=false,closing=false,drainIndex=-1){
    for(const u of units){
      if(u.t!==u.goal){
        const delta=dt/.38;
        u.t=u.goal===0?Math.max(0,u.t-delta):Math.min(1,u.t+delta);
        pose(u.jaws,u.t);
      }
-     const canOpen=opening&&u.t===1&&u.goal===1;
+     const canOpen=(opening||u.index===drainIndex)&&u.t===1&&u.goal===1;
      const canClose=closing&&u.index===closed()&&u.t===0&&u.goal===0;
      u.hit.visible=canOpen||canClose;
      u.edge.visible=u.hit.visible;
    }
  }
  return {update,
-   openForDrain(index,dt){
-     units[index].goal=0;
-     update(dt);
-   },
+   focus:index=>units[index].hit.getWorldPosition(new T.Vector3()),
    ports:units.map(u=>u.hit.getWorldPosition(new T.Vector3())),
    hit(ray,grip){
      const active=units.filter(u=>u.edge.visible).map(u=>u.hit);

@@ -112,7 +112,7 @@ dialog button:focus-visible,#guide button:focus-visible {outline:3px solid #04bd
 progress::-webkit-progress-bar{background:#d2e5f5}
 progress::-webkit-progress-value{background:var(--green)}
 #nextTask{max-width:none;margin:15px 24px}
-#steps{list-style:none;display:grid;grid-template-rows:repeat(15,auto);grid-auto-flow:column;grid-auto-columns:1fr;gap:0 24px;padding:0 24px;margin:0}
+#steps{list-style:none;display:grid;grid-template-rows:repeat(16,auto);grid-auto-flow:column;grid-auto-columns:1fr;gap:0 24px;padding:0 24px;margin:0}
 #steps li{display:flex;align-items:center;gap:10px;border-bottom:1px solid #b6cadd;padding:5px;font-size:15px;font-weight:600}
 #steps li::before{content:'';width:17px;height:17px;flex:none;border-radius:4px;border:2px solid #99b5cf;background:white;line-height:17px;text-align:center}
 #steps .done::before{content:'✓';background:var(--green);border-color:var(--green);color:white}

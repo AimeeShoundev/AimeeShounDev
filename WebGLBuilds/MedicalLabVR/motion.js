@@ -1,9 +1,10 @@
-import {installClamps} from './clamps.js?v=4';
+import {installDoor} from './doors.js?v=2';
+import {installClamps} from './clamps.js?v=5';
 import {installLatches} from './latches.js?v=2';
 import {installBays} from './bays.js';
-import {checklist,stepCount} from './hands.js?v=7';
-import {bounds,center,highlight,installLiquid,installThermostat,floorMarker} from './equipment.js?v=2';
-import {installTubing} from './tubing.js?v=8';
+import {checklist,stepCount} from './hands.js?v=8';
+import {bounds,center,highlight,fitStack,installLiquid,installThermostat,floorMarker} from './equipment.js?v=3';
+import {installTubing} from './tubing.js?v=9';
 import * as T from 'three';
 
 export function installMotion(lab,scene,texture,obstacles){
@@ -14,6 +15,8 @@ export function installMotion(lab,scene,texture,obstacles){
  const panel=checklist(scene,texture);
  const targets=[],switches=[];
  let step=1,elapsed=0,owner=null,rolling=false,progress=0;
+ let drained=0,drainTime=0;
+ const drainSeconds=2;
  const vec=(x,y,z)=>new T.Vector3(x,y,z);
  function pivot(parent,position,objects){
    const group=new T.Group();
@@ -26,6 +29,11 @@ export function installMotion(lab,scene,texture,obstacles){
 
  const cart=pivot(scene,vec(-.96,0,-.83),[find('Cell_Factories_BP_aimee_C_1')]);
  const home=cart.position.clone();
+ const cartRail=bounds(cart.getObjectByName('Cart_Skeleton_StaticMesh')).max.y;
+ for(const part of cart.children[0].children){
+   if(/^(red_)?cell_placement\d+_StaticMesh/.test(part.name))fitStack(part,cartRail);
+   if(part.name.startsWith('blue_cap'))seatConnector(part,cartRail);
+ }
  const bays=installBays(scene,cart,targets);
  const latches=installLatches(cart,targets,()=>step===2);
  const wheels=cart.children[0].children.filter(o=>/^Wheel_StaticMesh\d*$/.test(o.name))
@@ -38,6 +46,14 @@ export function installMotion(lab,scene,texture,obstacles){
    .sort((a,b)=>center(a).z-center(b).z)
    .map(o=>pivot(scene,center(o),[o]));
  const stacks=parts.filter(o=>o.name.startsWith('Empty_Container_Cell_')).sort((a,b)=>center(a).z-center(b).z);
+ const rackRail=bounds(frame).max.y;
+ for(const stack of stacks)fitStack(stack,rackRail);
+ for(const cap of parts.filter(o=>o.name.startsWith('Blue_Caps_Top_')))seatConnector(cap,rackRail);
+ function seatConnector(part,rail){
+   const position=part.getWorldPosition(vec());
+   position.y+=rail-bounds(part).min.y;
+   part.position.copy(part.parent.worldToLocal(position));
+ }
  const fitted=parts.filter(o=>/^(Blue_Caps_Top_|Empty_Container_Cell_|Cart_Skeleton_Static_Mesh\d*$|Cart_Base_StaticMesh001$|Wheel_base_StaticMesh|Wheel_[1-4]_StaticMesh|FootLatch_Manipulator_Right|Left_FootLatch_StaticMesh|StaticMesh17$|rope_connect_no_grabChildActor5)/.test(o.name));
  const head=pivot(scene,vec(.15,.62,-.83),[find('visible_Moving_head1'),find('visible_Moving_head2'),...fitted,...clampGroups]);
  // The exported liquid rigs are unposed. Use the tray geometry for the fill.
@@ -60,7 +76,9 @@ export function installMotion(lab,scene,texture,obstacles){
  const standOutlines=parts.filter(o=>/^Manipulator_RightSide_(Base_StaticMesh\d*|Front_Panel_StaticMesh3)$/.test(o.name)).map(highlight);
  const pump=find('Manipulator_Pump_Base_StaticMesh1');
  const doorPart=find('Incubator_Left_Door');
- const door=pivot(scene,vec(-2.35,.7,2.4),[doorPart]);
+ const door=installDoor(scene,doorPart,1);
+ const doors=[door,installDoor(scene,find('Incubator_Right_Door'),-1)];
+ targets.push(...doors.map(d=>d.pick));
  // Clear the receiving bay while keeping the other incubator shelves loaded.
  const incubator=find('Incubator_BP_C_3');
  for(const part of incubator.children){
@@ -68,6 +86,11 @@ export function installMotion(lab,scene,texture,obstacles){
       /^Safety_Latch_(Left|Right)2$/.test(part.name))part.visible=false;
  }
  find('Cell_Factory_Housing_3').visible=false;
+ const shelfRail=bounds(find('Cell_Factory_Housing_1')).max.y;
+ for(const part of incubator.children){
+   if(part.name.startsWith('Cell_Factory_Stack_'))fitStack(part,shelfRail);
+   if(part.name.startsWith('Cell_Factory_Connector_'))seatConnector(part,shelfRail);
+ }
  const thermostat=installThermostat(scene,find,texture);
  const marker=floorMarker(scene);
  const centerStop=center(find('Move_Cart_Middle')).setY(0);
@@ -77,6 +100,11 @@ export function installMotion(lab,scene,texture,obstacles){
  const incubatorStop=secondCircle.clone().setX(center(doorPart).x);
  for(const name of ['Move_Cart_Mani','Move_Cart_Middle','Move_Cart_Incuba'])find(name).visible=false;
  const spare=find('Cell_Factories_to_Incubator_BP_C_1');
+ const transferRail=bounds(spare.getObjectByName('Cart_Housing')).max.y;
+ for(const part of spare.children){
+   if(part.name.startsWith('Cell_Factory_Stack'))fitStack(part,transferRail);
+   if(part.name.startsWith('Tube_Connector_'))seatConnector(part,transferRail);
+ }
  const transfer=pivot(scene,vec(-2.655,0,-.848),[spare]);
  const outlineCart=highlight(spare.getObjectByName('Cart_Housing'));
  const outlineStacks=spare.children.filter(o=>/^Cell_Factory_Stack(_\d+)?$/.test(o.name)).map(highlight);
@@ -113,8 +141,8 @@ export function installMotion(lab,scene,texture,obstacles){
    head.rotation.x=-Math.PI*.5*turn*turn*(3-2*turn);
    head.updateMatrixWorld(true);
  }
- function switchTarget(part,enabled,activate,size){
-   const outline=highlight(part);
+ function switchTarget(part,enabled,activate,size,showOutline=true){
+   const outline=showOutline?highlight(part):null;
    const pick=new T.Mesh(new T.BoxGeometry(...size),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
    pick.position.copy(center(part));
    scene.add(pick);
@@ -122,11 +150,7 @@ export function installMotion(lab,scene,texture,obstacles){
    targets.push(pick);
    switches.push(()=>{
      pick.visible=enabled();
-     if(pick.visible&&part===doorPart){
-       pick.position.copy(center(part));
-       pick.rotation.y=door.rotation.y;
-     }
-     outline(pick.visible);
+     outline?.(pick.visible);
    });
    return pick;
  }
@@ -139,11 +163,11 @@ export function installMotion(lab,scene,texture,obstacles){
      showDocked(true);
      jaws.update(0,true);
    }
-   if(step===12||step===29){
+   if(step===12||step===31){
      showDocked(false);
      for(let i=0;i<stacks.length;i++)fill(i,0);
      for(const stack of redStacks)stack.visible=step===12;
-     if(step===29)jaws.reset();
+     if(step===31)jaws.reset();
    }
    if(step===13){
      cart.visible=false;
@@ -161,26 +185,23 @@ export function installMotion(lab,scene,texture,obstacles){
    }
    tubing.update(step,clampsOpen());
  }
- const buttonTarget=switchTarget(button,()=>step===5||step===10||step===22,advance,[.18,.2,.19]);
+ const buttonTarget=switchTarget(button,()=>step===5||step===10||step===22||step===29,advance,[.18,.2,.19]);
  const shakeTarget=switchTarget(shakeButton,()=>step===25,advance,[.18,.2,.19]);
  const shakeColor=new T.MeshStandardMaterial({color:0x168cf4,roughness:.4});
- const shakeLabel=new T.Sprite(new T.SpriteMaterial({map:texture(320,96,g=>{
-   g.fillStyle='#123757';g.fillRect(0,0,320,96);
-   g.fillStyle='white';g.font='bold 60px system-ui';g.textAlign='center';g.fillText('SHAKE',160,70);
- }),toneMapped:false}));
- shakeLabel.scale.set(.19,.057,1);
- shakeLabel.position.copy(shakeTarget.position).add(vec(0,.17,0));
- scene.add(shakeLabel);
  const cue=new T.Mesh(new T.ConeGeometry(.028,.06,24),new T.MeshBasicMaterial({color:0x008cff,toneMapped:false}));
  cue.rotation.z=Math.PI;
  cue.position.copy(buttonTarget.position).add(vec(0,.085,0));
  scene.add(cue);
- const pumpTarget=switchTarget(pump,()=>step===8,advance,[.41,.27,.44]);
+
  const pumpBounds=bounds(pump).expandByScalar(.045);
  const pumpButton=new T.Mesh(new T.BoxGeometry(.025,.06,.075),new T.MeshBasicMaterial({color:0x168cff,toneMapped:false}));
  pumpButton.position.copy(center(find('Button_Scene_9_Button_StaticMesh_button')));
  pumpButton.position.x=bounds(pump).min.x-.012;
  scene.add(pumpButton);
+ const pumpTarget=switchTarget(pump,()=>step===8,advance,[.41,.27,.44]);
+ const drainTarget=switchTarget(pumpButton,()=>step===27,advance,[.14,.13,.15],false);
+ const drainBounds=bounds(pumpButton).expandByScalar(.035);
+
  const previousTips=new WeakMap();
  function checkButton(hands){
    for(const r of hands){
@@ -193,19 +214,19 @@ export function installMotion(lab,scene,texture,obstacles){
      const press=tip.clone().sub(stand.position);
      const pushingStand=stand.visible&&previous.y>stand.position.y+.055&&
        press.y<=.055&&press.y>-.05&&Math.abs(press.x)<.085&&Math.abs(press.z)<.09;
+     const pressingDrain=step===27&&!drainBounds.containsPoint(previous)&&drainBounds.containsPoint(tip);
      const pushingPump=step===8&&!pumpBounds.containsPoint(previous)&&pumpBounds.containsPoint(tip);
-     const pressingPanel=step===17&&previous.z<2.27&&tip.z>=2.27&&tip.z<2.42;
-     const target=pressingPanel?thermostatContact(tip):pushingPump?pumpTarget:pushingStand?stand:null;
+     const pressingPanel=step===17&&previous.z<thermostat.surfaceZ-.03&&tip.z>=thermostat.surfaceZ-.03&&tip.z<thermostat.surfaceZ+.04;
+     const target=pressingPanel?thermostatContact(tip):pressingDrain?drainTarget:pushingPump?pumpTarget:pushingStand?stand:null;
      if(target){
        target.userData.activate();
        r.source?.gamepad?.hapticActuators?.[0]?.pulse(.45,50);
      }
    }
  }
- switchTarget(doorPart,()=>!rolling&&(step===14||step===16||step===19),()=>{rolling=true},[.82,1.1,.18]);
- const up=switchTarget(thermostat.up,()=>step===17,()=>thermostat.adjust(1),[.072,.032,.09]);
- const down=switchTarget(thermostat.down,()=>step===17,()=>thermostat.adjust(-1),[.072,.032,.09]);
- const power=switchTarget(thermostat.power,()=>step===17&&thermostat.temperature===33,()=>{
+ const up=switchTarget(thermostat.up,()=>step===17&&door.closed,()=>thermostat.adjust(1),[.072,.032,.09]);
+ const down=switchTarget(thermostat.down,()=>step===17&&door.closed,()=>thermostat.adjust(-1),[.072,.032,.09]);
+ const power=switchTarget(thermostat.power,()=>step===17&&door.closed&&thermostat.temperature===33,()=>{
    if(thermostat.start())advance();
  },[.05,.05,.09]);
  function thermostatContact(point){
@@ -223,12 +244,13 @@ export function installMotion(lab,scene,texture,obstacles){
    15:{from:incubatorStop,to:interior,part:transfer},
    20:{from:interior,to:incubatorStop,part:transfer},
    21:{from:incubatorStop,to:dock,part:transfer},
-   29:{from:dock,to:home,part:cart}
+   31:{from:dock,to:home,part:cart}
  };
  const pushTarget=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
  scene.add(pushTarget);
  targets.push(pushTarget);
- function startRolling(){if(!owner&&routes[step])rolling=true;}
+ const canMove=()=>routes[step]&&((step!==15&&step!==20)||door.open);
+ function startRolling(){if(!owner&&canMove())rolling=true;}
  pushTarget.userData.activate=startRolling;
  function dragToCircle(position){
    position.x=T.MathUtils.clamp(position.x,incubatorStop.x,centerStop.x);
@@ -244,7 +266,7 @@ export function installMotion(lab,scene,texture,obstacles){
  }
  function move(value){
    const route=routes[step];
-   if(!route)return;
+   if(!canMove())return;
    progress=T.MathUtils.clamp(value,0,1);
    const point=route.from.clone().lerp(route.to,progress);
    if(route.part===cart)setCart(point);
@@ -270,29 +292,32 @@ export function installMotion(lab,scene,texture,obstacles){
  }
  function updateTargets(){
    const route=routes[step];
-   pushTarget.visible=!!route&&!rolling&&!owner;
+   pushTarget.visible=!!canMove()&&!rolling&&!owner;
    if(route){
      const b=bounds(route.part===cart?cart:route.part);
      b.getCenter(pushTarget.position);
      b.getSize(pushTarget.scale);
      pushTarget.scale.y=Math.max(.85,pushTarget.scale.y);
    }
-   bays.outlineCart(step===1||step===3||step===12||step===29);
-   outlineCart(step===13||step===15||step===20||step===21);
-   for(const outline of outlineStacks)outline(step===15||step===20);
+   bays.outlineCart(step===1||step===3||step===12||step===31);
+   outlineCart(step===13||step===21||((step===15||step===20)&&door.open));
+   for(const outline of outlineStacks)outline((step===15||step===20)&&door.open);
    marker.visible=step===12||step===13||step===21;
    if(marker.visible)marker.position.copy(step===13?secondCircle:route.to);
    for(const refresh of switches)refresh();
-   cue.visible=buttonTarget.visible||shakeTarget.visible;
-   cue.position.copy(shakeTarget.visible?shakeTarget.position:buttonTarget.position).add(vec(0,.085,0));
+   const activeButton=drainTarget.visible?drainTarget:shakeTarget.visible?shakeTarget:buttonTarget;
+   cue.visible=activeButton.visible;
+   cue.position.copy(activeButton.position).add(vec(0,.085,0));
    shakeTop.material=shakeTarget.visible?shakeColor:shakeMaterial;
-   shakeLabel.visible=shakeTarget.visible;
-   pumpButton.visible=step===8||step===9||step===27;
-   pumpButton.material.color.setHex(step===8?0x168cff:0x14c581);
-   const pressing=(step===6||step===11||step===23||step===26)&&elapsed<.3;
-   for(const outline of standOutlines)outline(cue.visible||pressing);
+
+   pumpButton.visible=step===8||step===9||step===27||step===28;
+   pumpButton.material.color.setHex(step===8?0x168cff:0x09bd68);
+   const pressing=(step===6||step===11||step===23||step===26||step===30)&&elapsed<.3;
+   for(const outline of standOutlines)outline(buttonTarget.visible||shakeTarget.visible||pressing);
  }
  function instruction(desktop=false){
+   if((step===15||step===20)&&!door.open)return 'Open the left door before moving the cart.';
+   if(step===17&&!door.closed)return 'Close the left door to use the controls.';
    switch(step){
      case 1:return 'Load all four stacks ('+bays.count+'/4).\n'+(desktop?'Drag each stack to an empty bay.':'Grip a stack and release over a bay.');
      case 2:return 'Close both blue safety latches.\n'+(desktop?'Click or drag each latch down.':'Hold trigger and pull down.');
@@ -312,9 +337,9 @@ export function installMotion(lab,scene,texture,obstacles){
      case 11:return 'The rack is lowering.';
      case 12:return 'Hold trigger and pull the cart back.\nTap trigger to roll to the circle.';
      case 13:return 'Hold trigger and drag the cart\nto the second white circle.';
-     case 14:return 'Open the incubator’s left door.';
+     case 14:return 'Open the incubator’s left door.\n'+(desktop?'Click or drag the door.':'Tap trigger or hold and pull.');
      case 15:return 'Hold trigger on the cart.\nSlide it sideways into the incubator.';
-     case 16:return 'Close the incubator’s left door.';
+     case 16:return 'Close the incubator’s left door.\n'+(desktop?'Click or drag the door.':'Tap trigger or hold and push.');
      case 17:return thermostat.temperature===33?'33°C reached. Press ON.':'Set the incubator to 33°C.\nCurrent setting '+thermostat.temperature+'°C.';
      case 18:return 'Incubating at 33°C.\n'+Math.ceil(thermostat.duration-elapsed)+' seconds remaining.';
      case 19:return 'Timer complete. Open the\nincubator’s left door.';
@@ -323,11 +348,14 @@ export function installMotion(lab,scene,texture,obstacles){
      case 22:return 'Press the blue button on the\nright stand to lock the cart.';
      case 23:return 'The rack is lifting and turning.';
      case 24:return 'Reconnect the pump hose.\nRelease at the green ring.';
-     case 25:return 'Press SHAKE on the right stand.\nIt is beside the lock button.';
+     case 25:return 'Press the highlighted button beside\nthe blue lock button to shake the rack.';
      case 26:return 'The rack is shaking.';
-     case 27:return 'Draining liquid into the waste tank.\nThe cart will unlock when empty.';
-     case 28:return 'Drain complete.\nThe rack is lowering.';
-     case 29:return 'Pull the empty cart off the machine.\nOr tap trigger to roll it out.';
+     case 27:return 'Press the green button on the left pump.\nThen open the clamps from top to bottom.';
+     case 28:return jaws.opened>drained?'Draining stack '+(drained+1)+' of 4.\nWait for the next blue clamp.':
+       'Open the blue clamp on stack '+(drained+1)+' of 4.\nStart at the top and work down.';
+     case 29:return 'Press the blue button on the right stand\nto lower the empty rack.';
+     case 30:return 'The rack is lowering.';
+     case 31:return 'Pull the empty cart off the machine.\nOr tap trigger to roll it out.';
      default:return 'You did it!\nYou completed the experiment.';
    }
  }
@@ -339,7 +367,8 @@ export function installMotion(lab,scene,texture,obstacles){
    rotateRack(0);
    head.rotation.z=0;
    shakeButton.position.copy(shakeRest);
-   door.rotation.y=0;
+   for(const d of doors)d.reset();
+   drained=drainTime=0;
    button.position.copy(buttonRest);
    transfer.visible=false;
    transfer.scale.set(1,1,1);
@@ -362,22 +391,26 @@ export function installMotion(lab,scene,texture,obstacles){
    const origin=ray.ray.origin;
    const tip=grip?.localToWorld(vec(0,.04,-.095))??origin;
    const center=grip?.getWorldPosition(vec())??origin;
-   if(step===17){
+   if(step===17&&door.closed){
      for(const p of [tip,center,origin]){
        if(Math.abs(p.z-power.position.z)>.13)continue;
        const key=thermostatContact(p);
        if(key)return {object:key,distance:0};
      }
-     return;
    }
-   if(!routes[step]&&step!==2&&step!==4&&step!==5&&step!==7&&step!==8&&step!==10&&step!==22&&step!==24&&step!==25)return;
    const box=new T.Box3();
    for(const object of available){
+     if(doors.some(d=>d.pick===object)){
+       if([tip,center,origin].some(p=>object.geometry.boundingBox.containsPoint(object.worldToLocal(p.clone())))){
+         return {object,distance:0};
+       }
+       continue;
+     }
      box.setFromObject(object);
      if(object===pushTarget){
        box.expandByScalar(.12);
        // The docked cart sits inside the machine's collision footprint.
-       if(step===12||step===29)box.min.x-=.38;
+       if(step===12||step===31)box.min.x-=.38;
      }
      if(box.containsPoint(tip)||box.containsPoint(center)||box.containsPoint(origin)){
        return {object,distance:0};
@@ -385,6 +418,12 @@ export function installMotion(lab,scene,texture,obstacles){
    }
  }
  function release(r){
+   const heldDoor=doors.find(d=>r&&d.hand===r);
+   if(heldDoor){
+     if(r.connected)heldDoor.move(point(r));
+     heldDoor.release(!r.connected);
+     return;
+   }
    if(latches.release(r))return;
    if(r&&bays.hand===r){bays.end(!r.connected);r.drag=null;return;}
    if(r&&tubing.hand===r){
@@ -393,10 +432,10 @@ export function installMotion(lab,scene,texture,obstacles){
      return;
    }
    if(!r||r!==owner)return;
-   if(step>=12&&r.connected){
+   if(step>=12&&r.connected&&canMove()){
      const drag=r.drag;
      moveCart(r);
-     if((step===12||step===29)&&drag.trigger&&elapsed-drag.started<.4&&drag.movement<.035)rolling=true;
+     if(r.drag&&(step===12||step===31)&&drag.trigger&&elapsed-drag.started<.4&&drag.movement<.035)rolling=true;
    }
    r.drag=null;owner=null;
  }
@@ -419,7 +458,7 @@ export function installMotion(lab,scene,texture,obstacles){
      move(r.drag.start+pull/1.1);
      return;
    }
-   if(step===12||step===29){
+   if(step===12||step===31){
      const pull=Math.max(-displacement.x,displacement.dot(r.drag.towardPlayer));
      r.drag.movement=Math.max(r.drag.movement,displacement.length());
      const next=r.drag.start+pull/.32;
@@ -462,24 +501,30 @@ export function installMotion(lab,scene,texture,obstacles){
      shakeButton.translateZ(.006*Math.sin(Math.PI*Math.min(1,elapsed/.22)));
      if(elapsed>=duration)advance();
    }
-   if(step===27){
-     const drained=Math.min(stacks.length,elapsed/2);
-     const index=stacks.length-1-Math.min(stacks.length-1,Math.floor(drained));
-     const amount=drained-(stacks.length-1-index);
-     jaws.openForDrain(index,dt);
-     if(index<stacks.length-1)fill(index+1,0);
-     fill(index,1-amount);
-     tubing.drain(index,amount);
-     if(drained===stacks.length)advance();
+   if(step===28){
+     const index=stacks.length-1-drained;
+     jaws.update(dt,false,false,index);
+     if(jaws.opened>drained){
+       drainTime+=dt;
+       const amount=Math.min(1,drainTime/drainSeconds);
+       fill(index,1-amount);
+       tubing.drain(index,amount);
+       if(amount===1){
+         drained++;
+         drainTime=0;
+         if(drained===stacks.length)advance();
+         else jaws.update(0,false,false,index-1);
+       }
+     }
    }
    if(step===4&&!clampsOpen()){
      jaws.update(dt,true);
      if(clampsOpen())tubing.update(step,true);
    }
-   if(step===6||step===11||step===23||step===28){
+   if(step===6||step===11||step===23||step===30){
      const t=Math.min(1,elapsed/3.2);
      const ease=t*t*(3-2*t);
-     rotateRack(step===11||step===28?1-ease:ease);
+     rotateRack(step===11||step===30?1-ease:ease);
      tubing.follow();
      button.position.copy(buttonRest);
      button.translateZ(.006*Math.sin(Math.PI*Math.min(1,elapsed/.22)));
@@ -493,14 +538,8 @@ export function installMotion(lab,scene,texture,obstacles){
      if(jaws.closed!==before)elapsed=fillElapsed=0;
      if(jaws.closed===4)advance();
    }
-   if(rolling&&(step===14||step===16||step===19)){
-     const t=Math.min(1,progress+dt/1.05);
-     progress=t;
-     const ease=t*t*(3-2*t);
-     door.rotation.y=-1.55*(step===16?1-ease:ease);
-     if(t===1)advance();
-   }
-   if(routes[step]){
+   if(((step===14||step===19)&&door.open)||(step===16&&door.closed))advance();
+   if(canMove()){
      const route=routes[step];
      if(rolling)move(progress+dt/route.from.distanceTo(route.to));
      if(owner)moveCart(owner);
@@ -514,28 +553,42 @@ export function installMotion(lab,scene,texture,obstacles){
      if(step===3)return 'Click the cart or drag up to dock it.';
      if(step===12)return 'Click the cart or drag up to move it to the center circle.';
      if(step===13)return 'Drag the cart to the second white circle by the incubator.';
+     if((step===15||step===20)&&!door.open)return instruction(true);
      if(step===15)return 'Drag the whole cart sideways into the incubator.';
      if(step===20)return 'Drag the cart out of the incubator.';
      if(step===21)return 'Drag the cart back toward the manipulator.';
-     if(step===29)return 'Click or drag the empty cart off the machine.';
+     if(step===31)return 'Click or drag the empty cart off the machine.';
      return instruction(true);
    },
    focus(){
      if(step===1)return vec(-1.46,.63,-.49);
-     if(step===2||step===3||step===12||step>=29)return cart.position.clone().setY(.74);
+     if(step===2||step===3||step===12||step>=31)return cart.position.clone().setY(.74);
      if(step===4)return clampsOpen()?tubing.focus():vec(-.04,.97,-.82);
      if(step===7)return tubing.supplyFocus();
+     if(step===27)return drainTarget.position.clone();
+     if(step===29)return buttonTarget.position.clone();
+     if(step===28)return jaws.focus(stacks.length-1-drained);
      if(step===6||step===9||step===11||step===23||step>=26)return vec(-.05,1.1,-1.16);
      if(step===24)return tubing.focus();
      if(step===22||step===25)return (step===22?buttonTarget:shakeTarget).position.clone();
      if(step===21)return transfer.position.clone().lerp(dock,.5).setY(.5);
      if(step===13)return transfer.position.clone().lerp(incubatorStop,.5).setY(.5);
-     if(step===15||step===20)return transfer.position.clone().lerp(interior,.5).setY(.68);
-     if(step===17||step===18)return vec(-2.79,1.39,2.36);
+     if((step===15||step===20)&&door.open)return transfer.position.clone().lerp(interior,.5).setY(.68);
+     if((step===17&&door.closed)||step===18)return vec(-2.694,1.395,thermostat.surfaceZ);
      if(step>=14)return vec(-2.81,.8,2.4);
-     return targets.find(o=>o.visible)?.position.clone();
+     return targets.find(o=>o.visible&&!doors.some(d=>d.pick===o))?.position.clone();
    },
    startLatch:hit=>latches.begin(hit),
+   startDoor(hit,ray){
+     const selected=doors.find(d=>d.pick===hit?.object);
+     if(!selected)return null;
+     const origin=ray.at(hit.dist,vec());
+     if(!selected.begin(origin))return null;
+     return (dx,end=false,cancel=false)=>{
+       selected.slide(dx);
+       if(end)selected.release(cancel);
+     };
+   },
    startTube(hit,ray){
      if(!tubing.begin(hit?.object,ray))return null;
      return (pointer,end=false,cancel=false)=>{
@@ -544,7 +597,7 @@ export function installMotion(lab,scene,texture,obstacles){
      };
    },
    startPush(hit,ray){
-     if(hit?.object!==pushTarget||!routes[step]||owner)return null;
+     if(hit?.object!==pushTarget||!canMove()||owner)return null;
      const start=progress,current=step;
      const startCart=transfer.position.clone();
      const plane=new T.Plane(vec(0,1,0),0);
@@ -567,26 +620,34 @@ export function installMotion(lab,scene,texture,obstacles){
    },
    hit(ray,grip){
      const available=targets.filter(o=>o.visible&&(!tubing.active||!tubing.targets.includes(o)));
-     const h=jaws.hit(ray,grip)??nearby(ray,grip,available)??ray.intersectObjects(available,false)[0];
+     const h=jaws.hit(ray,grip)??(grip&&nearby(ray,grip,available))??ray.intersectObjects(available,false)[0];
      if(h&&h.distance<6)return {kind:'motion',object:h.object,dist:h.distance,activate:h.object.userData.activate};
    },
    grab(r,a,trigger=false){
-     if(r.drag||owner||a?.kind!=='motion'||rolling)return false;
+     if(r.drag||a?.kind!=='motion')return false;
+     const selected=doors.find(d=>d.pick===a.object);
+     if(selected&&trigger){
+       r.drag={near:a.dist===0,depth:a.dist};
+       if(selected.begin(point(r),r))return true;
+       r.drag=null;
+       return false;
+     }
+     if(owner||rolling)return false;
      if(!trigger&&step===1&&bays.begin(a.object,r)){r.drag={bay:true};return true;}
      if(step===2&&latches.begin(a,r))return true;
-     if([buttonTarget,shakeTarget,pumpTarget,up,down,power].includes(a.object)&&!trigger){
+     if([buttonTarget,shakeTarget,pumpTarget,drainTarget,up,down,power].includes(a.object)&&!trigger){
        a.activate();
        return true;
      }
      if(tubing.targets.includes(a.object)){
        return tubing.begin(a.object,new T.Ray(r.c.getWorldPosition(vec()),r.c.getWorldDirection(vec()).negate()),r,a.dist===0);
      }
-     if(a.object!==pushTarget||!routes[step])return false;
+     if(a.object!==pushTarget||!canMove())return false;
      owner=r;
      r.drag={near:a.dist===0,depth:a.dist,start:progress};
      r.drag.origin=point(r);
      if(step===13)r.drag.cartStart=transfer.position.clone();
-     if(step===12||step===29){
+     if(step===12||step===31){
        const towardPlayer=r.c.getWorldPosition(vec()).sub(pushTarget.position);
        towardPlayer.y=0;
        r.drag.towardPlayer=towardPlayer.normalize();
@@ -598,6 +659,14 @@ export function installMotion(lab,scene,texture,obstacles){
    },
    update(dt,vr=false,hands=[],viewer){
      const active=vr?hands.filter(r=>r.connected):[];
+     for(const d of doors){
+       if(d.hand){
+         if(active.includes(d.hand))d.move(point(d.hand));
+         else d.release(true);
+       }
+       d.update(dt,active.some(r=>r.hover===d.pick)||d===door&&(step===14||step===16||step===19||
+         ((step===15||step===20)&&!door.open)||(step===17&&!door.closed)));
+     }
      checkButton(active);
      if(owner&&!active.includes(owner))release(owner);
      if(tubing.hand){
