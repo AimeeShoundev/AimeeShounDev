@@ -1,9 +1,9 @@
-import {installClamps} from './clamps.js?v=3';
+import {installClamps} from './clamps.js?v=4';
 import {installLatches} from './latches.js?v=2';
 import {installBays} from './bays.js';
-import {checklist,stepCount} from './hands.js?v=4';
+import {checklist,stepCount} from './hands.js?v=5';
 import {bounds,center,highlight,installLiquid,installThermostat,floorMarker} from './equipment.js?v=2';
-import {installTubing} from './tubing.js?v=7';
+import {installTubing} from './tubing.js?v=8';
 import * as T from 'three';
 
 export function installMotion(lab,scene,texture,obstacles){
@@ -139,10 +139,11 @@ export function installMotion(lab,scene,texture,obstacles){
      showDocked(true);
      jaws.update(0,true);
    }
-   if(step===12){
+   if(step===12||step===29){
      showDocked(false);
      for(let i=0;i<stacks.length;i++)fill(i,0);
-     for(const stack of redStacks)stack.visible=true;
+     for(const stack of redStacks)stack.visible=step===12;
+     if(step===29)jaws.reset();
    }
    if(step===13){
      cart.visible=false;
@@ -221,7 +222,8 @@ export function installMotion(lab,scene,texture,obstacles){
    13:{from:centerStop,to:incubatorStop,part:transfer},
    15:{from:incubatorStop,to:interior,part:transfer},
    20:{from:interior,to:incubatorStop,part:transfer},
-   21:{from:incubatorStop,to:dock,part:transfer}
+   21:{from:incubatorStop,to:dock,part:transfer},
+   29:{from:dock,to:home,part:cart}
  };
  const pushTarget=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
  scene.add(pushTarget);
@@ -275,7 +277,7 @@ export function installMotion(lab,scene,texture,obstacles){
      b.getSize(pushTarget.scale);
      pushTarget.scale.y=Math.max(.85,pushTarget.scale.y);
    }
-   bays.outlineCart(step===1||step===3||step===12);
+   bays.outlineCart(step===1||step===3||step===12||step===29);
    outlineCart(step===13||step===15||step===20||step===21);
    for(const outline of outlineStacks)outline(step===15||step===20);
    marker.visible=step===12||step===13||step===21;
@@ -285,7 +287,7 @@ export function installMotion(lab,scene,texture,obstacles){
    cue.position.copy(shakeTarget.visible?shakeTarget.position:buttonTarget.position).add(vec(0,.085,0));
    shakeTop.material=shakeTarget.visible?shakeColor:shakeMaterial;
    shakeLabel.visible=shakeTarget.visible;
-   pumpButton.visible=step===8||step===9;
+   pumpButton.visible=step===8||step===9||step===27;
    pumpButton.material.color.setHex(step===8?0x168cff:0x14c581);
    const pressing=(step===6||step===11||step===23||step===26)&&elapsed<.3;
    for(const outline of standOutlines)outline(cue.visible||pressing);
@@ -323,7 +325,10 @@ export function installMotion(lab,scene,texture,obstacles){
      case 24:return 'Reconnect the pump hose.\nRelease at the green ring.';
      case 25:return 'Press SHAKE on the right stand.\nIt is beside the lock button.';
      case 26:return 'The rack is shaking.';
-     default:return 'Shake complete.\nAll '+stepCount+' steps complete.';
+     case 27:return 'Draining liquid into the waste tank.\nThe cart will unlock when empty.';
+     case 28:return 'Drain complete.\nThe rack is lowering.';
+     case 29:return 'Pull the empty cart off the machine.\nOr tap trigger to roll it out.';
+     default:return 'Cart removed.\nAll '+stepCount+' steps complete.';
    }
  }
  function reset(){
@@ -372,7 +377,7 @@ export function installMotion(lab,scene,texture,obstacles){
      if(object===pushTarget){
        box.expandByScalar(.12);
        // The docked cart sits inside the machine's collision footprint.
-       if(step===12)box.min.x-=.38;
+       if(step===12||step===29)box.min.x-=.38;
      }
      if(box.containsPoint(tip)||box.containsPoint(center)||box.containsPoint(origin)){
        return {object,distance:0};
@@ -391,7 +396,7 @@ export function installMotion(lab,scene,texture,obstacles){
    if(step>=12&&r.connected){
      const drag=r.drag;
      moveCart(r);
-     if(step===12&&drag.trigger&&elapsed-drag.started<.4&&drag.movement<.035)rolling=true;
+     if((step===12||step===29)&&drag.trigger&&elapsed-drag.started<.4&&drag.movement<.035)rolling=true;
    }
    r.drag=null;owner=null;
  }
@@ -414,7 +419,7 @@ export function installMotion(lab,scene,texture,obstacles){
      move(r.drag.start+pull/1.1);
      return;
    }
-   if(step===12){
+   if(step===12||step===29){
      const pull=Math.max(-displacement.x,displacement.dot(r.drag.towardPlayer));
      r.drag.movement=Math.max(r.drag.movement,displacement.length());
      const next=r.drag.start+pull/.32;
@@ -457,14 +462,24 @@ export function installMotion(lab,scene,texture,obstacles){
      shakeButton.translateZ(.006*Math.sin(Math.PI*Math.min(1,elapsed/.22)));
      if(elapsed>=duration)advance();
    }
+   if(step===27){
+     const drained=Math.min(stacks.length,elapsed/2);
+     const index=stacks.length-1-Math.min(stacks.length-1,Math.floor(drained));
+     const amount=drained-(stacks.length-1-index);
+     jaws.openForDrain(index,dt);
+     if(index<stacks.length-1)fill(index+1,0);
+     fill(index,1-amount);
+     tubing.drain(index,amount);
+     if(drained===stacks.length)advance();
+   }
    if(step===4&&!clampsOpen()){
      jaws.update(dt,true);
      if(clampsOpen())tubing.update(step,true);
    }
-   if(step===6||step===11||step===23){
+   if(step===6||step===11||step===23||step===28){
      const t=Math.min(1,elapsed/3.2);
      const ease=t*t*(3-2*t);
-     rotateRack(step===11?1-ease:ease);
+     rotateRack(step===11||step===28?1-ease:ease);
      tubing.follow();
      button.position.copy(buttonRest);
      button.translateZ(.006*Math.sin(Math.PI*Math.min(1,elapsed/.22)));
@@ -502,11 +517,12 @@ export function installMotion(lab,scene,texture,obstacles){
      if(step===15)return 'Drag the whole cart sideways into the incubator.';
      if(step===20)return 'Drag the cart out of the incubator.';
      if(step===21)return 'Drag the cart back toward the manipulator.';
+     if(step===29)return 'Click or drag the empty cart off the machine.';
      return instruction(true);
    },
    focus(){
      if(step===1)return vec(-1.46,.63,-.49);
-     if(step===2||step===3||step===12)return cart.position.clone().setY(.74);
+     if(step===2||step===3||step===12||step>=29)return cart.position.clone().setY(.74);
      if(step===4)return clampsOpen()?tubing.focus():vec(-.04,.97,-.82);
      if(step===7)return tubing.supplyFocus();
      if(step===6||step===9||step===11||step===23||step>=26)return vec(-.05,1.1,-1.16);
@@ -570,7 +586,7 @@ export function installMotion(lab,scene,texture,obstacles){
      r.drag={near:a.dist===0,depth:a.dist,start:progress};
      r.drag.origin=point(r);
      if(step===13)r.drag.cartStart=transfer.position.clone();
-     if(step===12){
+     if(step===12||step===29){
        const towardPlayer=r.c.getWorldPosition(vec()).sub(pushTarget.position);
        towardPlayer.y=0;
        r.drag.towardPlayer=towardPlayer.normalize();

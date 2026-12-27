@@ -88,6 +88,10 @@ CELL FACTORY HANDBOOK
  24. Drag the pump hose to the ring on the raised rack and release.
  25. Press the adjacent SHAKE button on the right stand.
  26. Wait for the 33-second rocking and turning cycle to finish.
+ 27. The liquid drains from the top stack down into the waste tank.
+ 28. The hose disconnects and the rack lowers automatically.
+ 29. Pull the empty cart away from the manipulator or tap the trigger
+     on the cart to roll it out. Removing the cart finishes the demo.
 
   Use the trigger to select highlighted equipment. For cart or stack
   transfers, hold trigger or grip and move toward the destination.

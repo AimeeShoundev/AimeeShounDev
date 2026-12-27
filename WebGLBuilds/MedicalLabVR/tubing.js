@@ -133,6 +133,41 @@ export function installTubing(scene,find,head,clamps){
  }
  const headerFlow=flowPath(bar);
  const branchFlows=branches.map(line=>flowPath(line));
+ const wasteTank=find('Liquid_Waste_StaticMesh20');
+ const tankBounds=bounds(wasteTank);
+ const tankCenter=tankBounds.getCenter(vec());
+ const tankHeight=tankBounds.max.y;
+ const wastePort=bounds(find('waste_Connector_StaticMesh_StaticMesh2'));
+ const wasteOutlet=wastePort.getCenter(vec());
+ wasteOutlet.z=wastePort.max.z;
+ const wastePath=new T.CatmullRomCurve3([
+   wasteOutlet,vec(-.62,.35,-1.58),vec(-.4,.22,-1.73),
+   vec(-.18,.52,-2.18),vec(tankCenter.x,.64,tankCenter.z),
+   vec(tankCenter.x,tankHeight,tankCenter.z)
+ ]);
+ const wasteHose=new T.Mesh(new T.TubeGeometry(wastePath,48,.014,12,false),hose);
+ wasteHose.name='Waste hose';
+ scene.add(wasteHose);
+ const wasteFlow=flowPath(wasteHose);
+ wasteTank.material=new T.MeshStandardMaterial({color:0xe6f2f7,transparent:true,opacity:.32,depthWrite:false});
+ find('Waste_StaticMesh18').visible=false;
+ const collected=new T.Mesh(new T.CylinderGeometry(.115,.115,1,32),red);
+ collected.name='Collected liquid';
+ scene.add(collected);
+ let drainLead;
+ function drain(index,amount){
+   const fraction=(branches.length-1-index+amount)/branches.length;
+   const to=(clamps[index].z-port.z)/length;
+   const from=index===0?0:(clamps[index-1].z-port.z)/length;
+   if(index<branches.length-1)branchFlows[index+1](0);
+   branchFlows[index](1-amount);
+   headerFlow(T.MathUtils.lerp(to,from,amount));
+   drainLead(fraction<.9?fraction*12:(1-fraction)*10);
+   wasteFlow(fraction<.9?fraction*10:(1-fraction)*10);
+   collected.visible=fraction>0;
+   collected.scale.y=(tankHeight-.025)*fraction;
+   collected.position.set(tankCenter.x,.005+collected.scale.y/2,tankCenter.z);
+ }
  let inletFlows=[];
  const travelTime=2.2,branchTime=.55;
  function flow(index,elapsed){
@@ -174,7 +209,7 @@ export function installTubing(scene,find,head,clamps){
  }
  function update(step,open){
    ready=(step===4&&open)||step===24;
-   const connected=(step>=5&&step<=11)||step>=25;
+   const connected=(step>=5&&step<=11)||(step>=25&&step<=27);
    handle.visible=lead.visible=manifold.visible=ready||connected;
    stripe.visible=leadStripe.visible=ready;
    blue.color.setHex(ready?0x0878db:0xf8faff);
@@ -192,6 +227,16 @@ export function installTubing(scene,find,head,clamps){
        for(const child of line.children.slice()){child.geometry.dispose();line.remove(child);}
      }
      inletFlows=[];
+   }
+   if(step===1){
+     collected.visible=false;
+     wasteFlow(0);
+   }
+   wasteHose.visible=step===27;
+   if(step===27){
+     drainLead=flowPath(lead);
+     for(const draw of branchFlows)draw(1);
+     drain(branches.length-1,0);
    }
    if(step===9){
      inletFlows=[flowPath(liquid.line),flowPath(main.line,true),flowPath(lead,true)];
@@ -211,7 +256,7 @@ export function installTubing(scene,find,head,clamps){
    }
  }
  return {
-   targets:[pick,main.target,liquid.target],update,flow,
+   targets:[pick,main.target,liquid.target],update,flow,drain,
    get hand(){return drag?.hand},
    get active(){return !!drag},
    focus:()=>home.clone().lerp(rackSocket(),.5),

@@ -22,7 +22,8 @@ const steps=[
  'Four stacks filled and clamped','Stacks unlocked','Rack lowered','Cart at center circle',
  'Cart at second circle','Left door opened','Cart inside incubator','Left door closed','Incubator on at 33°C',
  'Incubation complete','Left door reopened','Cart removed from incubator','Cart returned to manipulator',
- 'Cart locked again','Rack raised and turned','Tubing reconnected','Shake started','Shake complete'
+ 'Cart locked again','Rack raised and turned','Tubing reconnected','Shake started','Shake complete',
+ 'Liquid drained','Rack lowered','Empty cart removed'
 ];
 export const stepCount=steps.length;
 

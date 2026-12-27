@@ -45,6 +45,10 @@ export function installClamps(groups){
    }
  }
  return {update,
+   openForDrain(index,dt){
+     units[index].goal=0;
+     update(dt);
+   },
    ports:units.map(u=>u.hit.getWorldPosition(new T.Vector3())),
    hit(ray,grip){
      const active=units.filter(u=>u.edge.visible).map(u=>u.hit);
