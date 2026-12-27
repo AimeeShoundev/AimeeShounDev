@@ -1,7 +1,8 @@
+import {movingShadows} from './lighting.js?v=2';
 import {installDoor} from './doors.js?v=2';
 import {installClamps} from './clamps.js?v=5';
 import {installLatches} from './latches.js?v=2';
-import {installBays} from './bays.js';
+import {installBays} from './bays.js?v=2';
 import {checklist,stepCount} from './hands.js?v=8';
 import {bounds,center,highlight,fitStack,installLiquid,installThermostat,floorMarker} from './equipment.js?v=3';
 import {installTubing} from './tubing.js?v=9';
@@ -34,7 +35,8 @@ export function installMotion(lab,scene,texture,obstacles){
    if(/^(red_)?cell_placement\d+_StaticMesh/.test(part.name))fitStack(part,cartRail);
    if(part.name.startsWith('blue_cap'))seatConnector(part,cartRail);
  }
- const bays=installBays(scene,cart,targets);
+ const shadow=movingShadows(scene);
+ const bays=installBays(scene,cart,targets,shadow);
  const latches=installLatches(cart,targets,()=>step===2);
  const wheels=cart.children[0].children.filter(o=>/^Wheel_StaticMesh\d*$/.test(o.name))
    .map(o=>pivot(cart,center(o),[o]));
@@ -121,6 +123,7 @@ export function installMotion(lab,scene,texture,obstacles){
    for(const wheel of wheels)wheel.rotation.z=-distance/.05;
    const transferring=step>=13&&step<=21;
    const pos=transferring?transfer.position:position;
+   shadow(0,pos,transferring?transfer.rotation.y:0,transferring?pos.y<.1:cart.visible);
    const size=transferring?vec(.81,1,.38):vec(.39,1,1);
    if(step===13||step===21){
      const angle=Math.abs(transfer.rotation.y);
@@ -133,6 +136,7 @@ export function installMotion(lab,scene,texture,obstacles){
 
  function showDocked(value){
    cart.visible=!value;
+   shadow(0,cart.position,0,!value);
    for(const part of fitted)part.visible=value;
  }
  function rotateRack(t){

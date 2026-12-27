@@ -1,7 +1,8 @@
+import {installLighting,bakeFloor} from './lighting.js?v=2';
 import {hand} from './hands.js?v=8';
 import {labPanel,steps,topics} from './lab-ui.js?v=2';
 import {createTeleport} from './teleport.js?v=2';
-import {installMotion} from './motion.js?v=14';
+import {installMotion} from './motion.js?v=16';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
@@ -143,16 +144,8 @@ function updateDialogs(xrFrame){
 const spawn=new THREE.Vector3(-4.16385,0,-.95005); const spawnYaw=-Math.PI/2;let pitch=0,loaded=false,showStations=true;
 function reset(){dismissVRDialog();$('handbook').close();$('success').close();completionShown=false;teleport.cancel();turnLatch=false;motion?.reset();rig.position.copy(spawn);rig.rotation.set(0,spawnYaw,0);pitch=0;camera.rotation.set(0,0,0);camera.position.set(0,renderer.xr.isPresenting?0:1.65,0);hideInfo();}
 reset();
-const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();const env=pmrem.fromScene(room,.04);scene.environment=env.texture;scene.environmentIntensity=.85;room.dispose();pmrem.dispose();
-scene.add(new THREE.HemisphereLight(0xf5f8ff,0xbda48d,2.1));
-const key=new THREE.DirectionalLight(0xffffff,1.5);key.position.set(-3,8,4);scene.add(key);
-const fill=new THREE.DirectionalLight(0xdde6ff,.65);fill.position.set(5,4,-5);scene.add(fill);
-// Low-cost luminous ceiling fixtures: illumination is provided by the above lights, not a shadow map per fixture.
-const fixtureMat=new THREE.MeshStandardMaterial({color:0xeef7f8,roughness:.7});const lightMat=new THREE.MeshBasicMaterial({color:0xfffcf3});
-for(const x of [-3.9,0,3.9])for(const z of [-5.6,0,5.6]){
- const frame=new THREE.Mesh(new THREE.BoxGeometry(1.42,.055,.63),fixtureMat);frame.position.set(x,2.865,z);scene.add(frame);
- const panel=new THREE.Mesh(new THREE.BoxGeometry(1.32,.018,.53),lightMat);panel.position.set(x,2.829,z);scene.add(panel);
-}
+const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();const env=pmrem.fromScene(room,.04);scene.environment=env.texture;room.dispose();pmrem.dispose();
+installLighting(scene);
 let lab;const shellColliders=[],obstacles=[];
 const stations=[];const markerGroup=new THREE.Group();scene.add(markerGroup);
 const data=[
@@ -163,10 +156,14 @@ const data=[
 ];
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
 function woodTexture(){const t=canvasTex(1024,1024,(g,w,h)=>{g.fillStyle='#70492b';g.fillRect(0,0,w,h);for(let i=0;i<12;i++){const x=i*w/12;g.fillStyle=i%2?'#6c4528':'#7b5230';g.fillRect(x,0,w/12+2,h);g.strokeStyle='rgba(35,18,7,.34)';g.lineWidth=2;g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();for(let j=0;j<28;j++){const y=(j+.5)*h/28+(Math.sin((i*19+j)*.8)*7);g.strokeStyle='rgba(255,255,255,.03)';g.beginPath();g.moveTo(x+6,y);g.bezierCurveTo(x+w/36,y-6,x+w/18,y+6,x+w/12-6,y);g.stroke();}}g.strokeStyle='rgba(25,12,4,.2)';g.lineWidth=3;for(let j=1;j<30;j++){const y=j*h/30;g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2.4,2.4);return t;}
-const palette={wall:0x2825d8,ceiling:0xf5efe8,frame:0x111318,cabinet:0x0d0f14,darkMetal:0x23262d,steel:0xc7ccd2,plastic:0xe7e8ea,glass:0xcfe1ed,red:0xd8252a,darkRed:0x8a1218,pink:0xf28a95,blue:0x3251dd,yellow:0xd8bb3e,green:0x4ba061,orange:0xf1842d};
+const palette={wall:0x89b6c2,ceiling:0xdbe4e8,frame:0x243544,cabinet:0x314759,darkMetal:0x23262d,steel:0xb5bfc9,plastic:0xe7e8ea,glass:0xcfe1ed,red:0xd8252a,darkRed:0x8a1218,pink:0xf28a95,blue:0x3251dd,yellow:0xd8bb3e,green:0x4ba061,orange:0xf1842d};
 const woodMap=woodTexture();
 const styleMats={
- wall:new THREE.MeshStandardMaterial({color:palette.wall,roughness:.88,metalness:.03}),
+ wall:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88}),
+ doors:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.58,metalness:.12}),
+ worktop:new THREE.MeshStandardMaterial({color:0xe0e4e1,roughness:.44}),
+ pulls:new THREE.MeshStandardMaterial({color:0x1e303e,roughness:.37,metalness:.45}),
+ locker:new THREE.MeshStandardMaterial({color:0x45697d,roughness:.55,metalness:.12}),
  ceiling:new THREE.MeshStandardMaterial({color:palette.ceiling,roughness:.95,metalness:0}),
  floor:new THREE.MeshStandardMaterial({map:woodMap,color:0xffffff,roughness:.72,metalness:.03}),
  frame:new THREE.MeshStandardMaterial({color:palette.frame,roughness:.5,metalness:.32}),
@@ -174,7 +171,7 @@ const styleMats={
  darkMetal:new THREE.MeshStandardMaterial({color:palette.darkMetal,roughness:.36,metalness:.68}),
  steel:new THREE.MeshStandardMaterial({color:palette.steel,roughness:.24,metalness:.93}),
  plastic:new THREE.MeshStandardMaterial({color:palette.plastic,roughness:.54,metalness:.08}),
- glass:new THREE.MeshPhysicalMaterial({color:palette.glass,roughness:.08,metalness:.02,transparent:true,opacity:.28,ior:1.45,transmission:.15}),
+ glass:new THREE.MeshStandardMaterial({color:palette.glass,roughness:.22,transparent:true,opacity:.22,depthWrite:false}),
  red:new THREE.MeshStandardMaterial({color:palette.red,roughness:.38,metalness:.28}),
  darkRed:new THREE.MeshStandardMaterial({color:palette.darkRed,roughness:.42,metalness:.22}),
  pink:new THREE.MeshStandardMaterial({color:palette.pink,roughness:.5,metalness:.08}),
@@ -186,12 +183,14 @@ const styleMats={
 function looksPink(matName){return /Opaque_Red_Liquid|M_LiquidX_Master(3|8|9)|Liquid_Container/i.test(matName);}
 function styledMaterial(meshName, mat){const name=mat?.name||'';
  if(meshName==='Floor1'||name==='M_Wood_Oak')return styleMats.floor;
- if(meshName==='Walls'||meshName==='Divider Wall'||name==='MI_Base_Wall_White'||name==='M_Basic_Wall')return styleMats.wall;
+ if(name==='MI_Locker_Color')return styleMats.locker;
  if(meshName==='Ceiling1'||name==='MI_Ceiling')return styleMats.ceiling;
  if(meshName==='Windows'||name==='M_Glass')return styleMats.glass;
  if(meshName==='Window_Frames')return styleMats.frame;
  if(/^Door_/i.test(meshName)||name==='MI_Door')return styleMats.frame;
- if(name==='MI_Lab_Desk_Top')return styleMats.cabinet;
+ if(name==='MI_Lab_Desk_Top'||meshName==='Office_Desk_1')return styleMats.worktop;
+ if(meshName==='Office_Desk')return styleMats.locker;
+ if(meshName==='Lab_Desk_1')return styleMats.pulls;
  if(name==='MI_Exterior_Window_Frames')return styleMats.frame;
  if(name==='MI_Stainless_Steel_Window_Frames')return /Window|Control_Panel|Locker|Metal_Shelf/i.test(meshName)?styleMats.darkMetal:styleMats.steel;
  if(name==='MI_Black_Plastic')return /Monitor|Office_Chair|Lab_Desk|Control_Panel|Locker|Anti_Fatigue_Mat|Sticky_Mat/i.test(meshName)?styleMats.cabinet:styleMats.darkMetal;
@@ -207,7 +206,41 @@ function styledMaterial(meshName, mat){const name=mat?.name||'';
  if(looksPink(name)||/Liquid_Waste|White_StaticMesh20|StaticMesh\.00[123]|Cell_Factory_Stack/i.test(meshName))return styleMats.pink;
  return mat;
 }
-function applyReferenceLook(){if(!lab)return;lab.traverse(o=>{if(!o.isMesh)return;const meshName=o.name||'';if(Array.isArray(o.material))o.material=o.material.map(m=>styledMaterial(meshName,m));else o.material=styledMaterial(meshName,o.material);if(meshName==='SM_SkySphere')o.visible=false;});}
+function tintSurfaces(mesh,wall){
+ const positions=mesh.geometry.attributes.position;
+ const colors=new THREE.BufferAttribute(new Float32Array(positions.count*3),3);
+ const p=new THREE.Vector3(),color=new THREE.Color();
+ const accent=new THREE.Color(0x427f8d);
+ const cabinet=new THREE.Color(0x294355),drawer=new THREE.Color(0x497f98);
+ const upperDrawer=new THREE.Color(0x70a2b6);
+ for(let i=0;i<positions.count;i++){
+   p.fromBufferAttribute(positions,i).applyMatrix4(mesh.matrixWorld);
+   if(wall){
+     color.set(mesh.name==='Divider_Wall'?accent:palette.wall);
+     // Darker at the floor and under the ceiling, brighter at window height.
+     color.multiplyScalar(.68+.32*Math.sin(Math.PI*THREE.MathUtils.clamp(p.y/2.9,0,1)));
+   }else{
+     // The doors and drawer fronts share the cabinet mesh in the export.
+     color.copy(p.x<2.705&&p.y>.15?(p.y>.78?upperDrawer:drawer):cabinet);
+     if(p.y<.17||p.y>.98)color.multiplyScalar(.58);
+   }
+   colors.setXYZ(i,color.r,color.g,color.b);
+ }
+ mesh.geometry.setAttribute('color',colors);
+ mesh.material=wall?styleMats.wall:styleMats.doors;
+}
+function applyReferenceLook(){
+ lab.updateMatrixWorld(true);
+ bakeFloor(lab,woodMap);
+ lab.traverse(o=>{
+   if(!o.isMesh)return;
+   if(o.name==='SM_SkySphere')o.visible=false;
+   if(/^Walls_\d+$/.test(o.name)||o.name==='Divider_Wall')tintSurfaces(o,true);
+   else if(o.name==='Lab_Desk')tintSurfaces(o,false);
+   else if(Array.isArray(o.material))o.material=o.material.map(m=>styledMaterial(o.name,m));
+   else o.material=styledMaterial(o.name,o.material);
+ });
+}
 function markerTexture(i){return canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);g.beginPath();g.arc(128,128,91,0,Math.PI*2);g.fillStyle='#103944';g.fill();g.lineWidth=10;g.strokeStyle='#8be9df';g.stroke();g.fillStyle='#f5ffff';g.font='bold 94px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('i',128,126);});}
 const sharedMarker=markerTexture();
 for(const s of data){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:sharedMarker,transparent:true,depthWrite:false,depthTest:true}));sp.position.set(...s.pos);sp.scale.set(.30,.30,1);sp.userData.station=s;markerGroup.add(sp);stations.push(sp);}

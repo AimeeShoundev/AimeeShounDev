@@ -1,7 +1,7 @@
 import {stroke} from './outline.js';
 import * as T from 'three';
 
-export function installBays(scene,cart,targets){
+export function installBays(scene,cart,targets,shadow){
  const V=T.Vector3;
  const center=o=>new T.Box3().setFromObject(o,true).getCenter(new V());
  const outline=o=>{
@@ -19,7 +19,7 @@ export function installBays(scene,cart,targets){
    const slot={body,local:cart.worldToLocal(center(body))};
    slots.push(slot);
    const group=new T.Group();group.position.copy(center(source));scene.add(group);group.attach(source);
-   items.push({source,group,home:group.position.clone(),edge:outline(source)});
+   items.push({index:i,source,group,home:group.position.clone(),edge:outline(source)});
    source.userData.activate=()=>{};
    targets.push(source);
  }
@@ -30,6 +30,7 @@ export function installBays(scene,cart,targets){
    }
    for(const i of items){
      i.group.position.copy(i.home);i.source.visible=true;i.edge.visible=true;
+     shadow(i.index,i.home);
    }
  }
  reset();
@@ -50,6 +51,7 @@ export function installBays(scene,cart,targets){
    }
    if(over)p.copy(cart.localToWorld(over.local.clone())).add(new V(-.065,.055,0));
    p.y=Math.max(.34,p.y);group.position.copy(p);
+   shadow(held.item.index,p);
  }
  function end(cancel=false){
    if(!held)return;
@@ -59,7 +61,9 @@ export function installBays(scene,cart,targets){
 
      hand?.source?.gamepad?.hapticActuators?.[0]?.pulse(.55,65);
    }
-   item.edge.visible=item.source.visible;item.group.position.copy(item.home);held=over=null;
+   item.edge.visible=item.source.visible;item.group.position.copy(item.home);
+   shadow(item.index,item.home,0,item.source.visible);
+   held=over=null;
  }
  function update(dt){
    if(held?.hand){
