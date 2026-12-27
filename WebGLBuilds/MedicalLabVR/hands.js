@@ -36,6 +36,17 @@ export function checklist(scene,texture){
  panel.renderOrder=10;
  panel.visible=false;
  scene.add(panel);
+ const portfolioMap=texture(960,144,g=>{
+   g.fillStyle='#0c5763';g.fillRect(0,0,960,144);
+   g.fillStyle='#fff';g.font='bold 49px system-ui';g.textAlign='center';
+   g.fillText('Back to Aimee’s Portfolio',480,91);
+ });
+ const portfolioButton=new T.Mesh(new T.PlaneGeometry(.32,.048),new T.MeshBasicMaterial({
+   map:portfolioMap,toneMapped:false,depthTest:false,depthWrite:false
+ }));
+ portfolioButton.renderOrder=11;
+ portfolioButton.visible=false;
+ scene.add(portfolioButton);
  let prompt='',current=0,shown=true,held=false;
 
  function draw(step,next){
@@ -76,12 +87,13 @@ export function checklist(scene,texture){
  }
 
  return {
-   reset(){shown=true;held=false;current=0;},
+   portfolioButton,
+   reset(){shown=true;held=false;current=0;panel.visible=portfolioButton.visible=false;},
    update(left,step,next){
      const down=!!left?.source.gamepad?.buttons[4]?.pressed;
      if(down&&!held)shown=!shown;
      held=down;
-     panel.visible=!!left&&shown;
+     panel.visible=portfolioButton.visible=!!left&&shown;
      if(!panel.visible)return;
      if(current!==step||prompt!==next){
        draw(step,next);
@@ -90,6 +102,10 @@ export function checklist(scene,texture){
      panel.position.copy(left.grip.localToWorld(new T.Vector3(0,.12,-.15)));
      left.grip.getWorldQuaternion(panel.quaternion);
      panel.rotateX(-.65);
+     portfolioButton.quaternion.copy(panel.quaternion);
+     portfolioButton.position.copy(panel.position);
+     portfolioButton.translateY(-.427*panel.scale.y/2-.024);
+     portfolioButton.updateMatrixWorld(true);
    }
  };
 }

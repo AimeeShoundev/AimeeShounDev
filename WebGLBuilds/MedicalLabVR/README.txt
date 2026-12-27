@@ -23,6 +23,9 @@ LOCAL DESKTOP PREVIEW
   index.html: browser file restrictions may prevent module/model loading.
 
 CONTROLS
+  Select Start experiment to begin. The portfolio button in the header,
+  the left-hand VR checklist, and the sign by the entry door return to
+  Aimee's Portfolio. The completion screen offers the same return button.
   Desktop: WASD to walk and strafe. Q/E or left/right arrows to turn.
     Up/down arrows walk forward/back. Drag to look.
   Touch: drag to look. Use the arrows to walk and turn.

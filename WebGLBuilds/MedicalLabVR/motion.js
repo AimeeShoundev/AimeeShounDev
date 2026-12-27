@@ -1,7 +1,7 @@
 import {installClamps} from './clamps.js?v=4';
 import {installLatches} from './latches.js?v=2';
 import {installBays} from './bays.js';
-import {checklist,stepCount} from './hands.js?v=5';
+import {checklist,stepCount} from './hands.js?v=6';
 import {bounds,center,highlight,installLiquid,installThermostat,floorMarker} from './equipment.js?v=2';
 import {installTubing} from './tubing.js?v=8';
 import * as T from 'three';
@@ -328,7 +328,7 @@ export function installMotion(lab,scene,texture,obstacles){
      case 27:return 'Draining liquid into the waste tank.\nThe cart will unlock when empty.';
      case 28:return 'Drain complete.\nThe rack is lowering.';
      case 29:return 'Pull the empty cart off the machine.\nOr tap trigger to roll it out.';
-     default:return 'Cart removed.\nAll '+stepCount+' steps complete.';
+     default:return 'You did it!\nYou completed the experiment.';
    }
  }
  function reset(){
@@ -507,7 +507,7 @@ export function installMotion(lab,scene,texture,obstacles){
    }
  }
  return {
-   bays,reset,release,
+   bays,reset,release,portfolioButton:panel.portfolioButton,
    get step(){return step},
    stepCount,
    get desktopInstruction(){

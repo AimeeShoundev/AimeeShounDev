@@ -24,3 +24,56 @@
 @media(max-width:600px){
  #guide {top:100px;left:10px;font-size:12px;width:calc(100% - 20px)}
 }
+#portfolio {
+ display:flex;
+ align-items:center;
+ pointer-events:auto;
+ background:#0e5863;
+ border:1px solid #9ee8e6;
+ border-radius:9px;
+ color:#fff;
+ text-decoration:none;
+ font-size:12px;
+ font-weight:700;
+ padding:8px 12px;
+}
+#portfolio:hover {background:#176d76}
+dialog {
+ width:min(510px,calc(100% - 32px));
+ max-height:90dvh;
+ padding:clamp(20px,4vw,32px);
+ border:0;
+ border-radius:18px;
+ box-shadow:0 20px 60px #00131855;
+ color:#173947;
+ background:#f7fbfc;
+}
+dialog::backdrop {background:#071f2c94}
+dialog h2 {font-size:clamp(23px,4vw,30px);line-height:1.2;margin:16px 0;letter-spacing:-.6px}
+dialog p {font-size:15px;line-height:1.5;margin:14px 0}
+@media(max-height:650px){
+ dialog {padding:18px 22px}
+ dialog h2 {margin:10px 0;font-size:24px}
+ dialog p {margin:9px 0;line-height:1.4}
+ dialog .cross {width:32px;height:32px;font-size:23px}
+ dialog .dialog-actions {margin-top:14px}
+}
+.dialog-actions {display:flex;gap:10px;margin-top:24px;flex-wrap:wrap}
+.dialog-actions button {flex:1 1 165px;background:#e5eff1;color:#124451;padding:13px 16px;font-size:14px}
+.dialog-actions button:first-child {background:#0c5763;color:white}
+.dialog-actions button:hover {background:#b9dfe5}
+.dialog-actions button:first-child:hover {background:#124451}
+#success {text-align:center}
+#success .cross {margin:auto;color:#fff;background:#08785b}
+.touch-help {display:none}
+@media(pointer:coarse){
+ .desktop-help {display:none}
+ .touch-help {display:block}
+}
+@media(max-width:720px){
+ header {flex-wrap:wrap;gap:8px}
+ #portfolio {font-size:11px;padding:8px}
+ .actions {flex-wrap:wrap}
+ #guide {top:116px}
+ dialog p {font-size:14px}
+}
