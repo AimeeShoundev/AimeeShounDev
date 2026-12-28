@@ -5,7 +5,7 @@ import {installLatches} from './latches.js?v=2';
 import {installBays} from './bays.js?v=4';
 import {checklist,stepCount} from './hands.js?v=10';
 import {bounds,center,highlight,fitStack,installLiquid,installThermostat,floorMarker} from './equipment.js?v=5';
-import {installTubing} from './tubing.js?v=13';
+import {installTubing} from './tubing.js?v=14';
 import * as T from 'three';
 
 export function installMotion(lab,scene,texture,obstacles){
@@ -50,18 +50,29 @@ export function installMotion(lab,scene,texture,obstacles){
  const stacks=parts.filter(o=>o.name.startsWith('Empty_Container_Cell_')).sort((a,b)=>center(a).z-center(b).z);
  const rackRail=bounds(frame).max.y;
  for(const stack of stacks)fitStack(stack,rackRail);
- for(const cap of parts.filter(o=>o.name.startsWith('Blue_Caps_Top_')))seatConnector(cap,rackRail);
+ const caps=parts.filter(o=>o.name.startsWith('Blue_Caps_Top_')).sort((a,b)=>center(a).z-center(b).z);
+ // Place the clamped inlet on the left and the separate angled port on
+ // the right of each stack, using the two existing mounting positions.
+ for(const [i,cap] of caps.entries()){
+   seatConnector(cap,rackRail);
+   const inlet=clampGroups[i];
+   const offset=center(inlet).z-center(cap).z;
+   inlet.position.z-=offset;
+   const position=cap.getWorldPosition(vec());
+   position.z+=offset;
+   cap.position.copy(cap.parent.worldToLocal(position));
+ }
  function seatConnector(part,rail){
    const position=part.getWorldPosition(vec());
    position.y+=rail-bounds(part).min.y;
    part.position.copy(part.parent.worldToLocal(position));
  }
  const fitted=parts.filter(o=>/^(Blue_Caps_Top_|Empty_Container_Cell_|Cart_Skeleton_Static_Mesh\d*$|Cart_Base_StaticMesh001$|Wheel_base_StaticMesh|Wheel_[1-4]_StaticMesh)/.test(o.name));
- const upper=pivot(scene,vec(0,0,0),[
-   find('visible_Moving_head2'),find('StaticMesh17'),
-   ...parts.filter(o=>o.name.startsWith('rope_connect_no_grabChildActor5')&&o.isMesh),
-   ...clampGroups
- ]);
+ // The exported end fittings belong to the old straight pipe.
+ for(const part of parts){
+   if(part.name==='StaticMesh17'||part.name.startsWith('rope_connect_no_grabChildActor5'))part.visible=false;
+ }
+ const upper=pivot(scene,vec(0,0,0),[find('visible_Moving_head2'),...clampGroups]);
  const head=pivot(scene,vec(.15,.62,-.83),[find('visible_Moving_head1'),upper,...fitted]);
  const raisedY=upper.position.y;
  const drop=Math.min(...clampGroups.map(o=>bounds(o).min.y))-rackRail;
@@ -95,7 +106,7 @@ export function installMotion(lab,scene,texture,obstacles){
  let fillElapsed=0;
  const jaws=installClamps(clampGroups);
  const clampsOpen=()=>jaws.opened===clampGroups.length;
- const tubing=installTubing(scene,find,head,upper,jaws.ports,drop);
+ const tubing=installTubing(scene,find,upper,jaws.ports);
  targets.push(...tubing.targets);
  const button=machine.getObjectByName('StaticMesh14');
  const buttonTop=button.children.find(o=>o.material.name==='MI_White_Plastic')||button.children[1];

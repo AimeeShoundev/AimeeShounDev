@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {bounds,center} from './equipment.js?v=5';
 
-export function installTubing(scene,find,head,upper,clamps,drop){
+export function installTubing(scene,find,upper,clamps){
  const vec=(x,y,z)=>new T.Vector3(x,y,z);
  const hose=new T.MeshStandardMaterial({color:0xf8faff,roughness:.42});
  const blue=new T.MeshStandardMaterial({color:0x0878db,roughness:.38});
@@ -13,9 +13,9 @@ export function installTubing(scene,find,head,upper,clamps,drop){
  anchor.z=fitting.max.z;
  find('Grab_Sphere_2').visible=false;
  const home=vec(-.63,1.03,-1.56);
- const left=center(upper.getObjectByName('StaticMesh17'));
- const right=center(upper.children.find(o=>o.name.startsWith('rope_connect_no_grabChildActor5')&&o.isMesh));
- const port=left.clone().add(vec(-.12,0,0));
+ const first=clamps[0],last=clamps[clamps.length-1];
+ const height=first.y+.12;
+ const port=vec(first.x-.11,height,first.z-.125);
  const handle=new T.Group();
  handle.name='Tube connector';
  scene.add(handle);
@@ -31,39 +31,41 @@ export function installTubing(scene,find,head,upper,clamps,drop){
    parent.add(mesh);
    return mesh;
  }
- cylinder(handle,hose,.041,.15,-.02);
- cylinder(handle,blue,.049,.035,.045);
- cylinder(handle,blue,.045,.02,-.09);
- cylinder(handle,hose,.023,.05,.08);
+ cylinder(handle,hose,.028,.15,-.02);
+ cylinder(handle,blue,.034,.035,.045);
+ cylinder(handle,blue,.032,.02,-.09);
+ cylinder(handle,hose,.018,.05,.08);
  const pick=new T.Mesh(new T.BoxGeometry(.29,.19,.19),
    new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
  handle.add(pick);
 
  // The coupling and its four outlets move with the rack.
- cylinder(manifold,blue,.062,.055,.085);
+ cylinder(manifold,blue,.039,.055,.085);
  const ring=new T.Mesh(new T.TorusGeometry(.082,.009,12,48),rim);
  ring.rotation.y=Math.PI/2;
  ring.position.x=.047;
  manifold.add(ring);
- const length=right.z-left.z;
- const header=new T.LineCurve3(left.clone().sub(port),right.clone().sub(port));
- const bar=new T.Mesh(new T.TubeGeometry(header,64,.012,12,false),hose);
+ // The three tees feed straight down through the clamps. The end of the
+ // same hose curves into the fourth inlet. The angled ports stay separate.
+ const tees=clamps.map(c=>vec(c.x,height,c.z));
+ const elbow=vec(last.x,height-.025,last.z-.026);
+ const endBend=vec(last.x,height-.061,last.z);
+ const points=[vec(first.x-.02,height,port.z),vec(first.x,height,port.z+.055),
+   ...tees.slice(0,-1),vec(last.x,height,last.z-.075),elbow,endBend];
+ const header=new T.CatmullRomCurve3(points.map(p=>p.clone().sub(port)));
+ const bar=new T.Mesh(new T.TubeGeometry(header,80,.011,12,false),hose);
  bar.name='Clamp manifold tube';
  manifold.add(bar);
- const stripe=new T.Mesh(new T.CylinderGeometry(.006,.006,length,12),rim);
- stripe.rotation.x=Math.PI/2;
- stripe.position.set(.108,0,length/2);
+ const stripe=new T.Mesh(new T.TubeGeometry(header,80,.012,12,false),rim);
  manifold.add(stripe);
- const caps=head.children.filter(o=>o.name.startsWith('Blue_Caps_Top_')).sort((a,b)=>center(a).z-center(b).z);
+ // Use the actual curve distances for the animated fill and drain stops.
+ const lengths=header.getLengths(points.length-1);
+ const stops=clamps.map((_,i)=>i===clamps.length-1?1:lengths[i+2]/lengths.at(-1));
  const branches=clamps.map((clamp,i)=>{
-   // The manifold is built in its raised pose. Keep each branch end
-   // inside its cart connector once the upper assembly has descended.
-   const cap=center(caps[i]);
-   cap.y+=drop;
-   const path=[header.getPoint((clamp.z-left.z)/length).add(port),
-     clamp,vec(cap.x,cap.y+.045,cap.z),cap];
-   const curve=new T.CatmullRomCurve3(path.map(p=>p.clone().sub(port)));
-   const line=new T.Mesh(new T.TubeGeometry(curve,32,.012,12,false),hose);
+   const start=i===clamps.length-1?endBend:tees[i];
+   const lower=clamp.clone().add(vec(0,-.078,0));
+   const curve=new T.CatmullRomCurve3([start,clamp,lower].map(p=>p.clone().sub(port)));
+   const line=new T.Mesh(new T.TubeGeometry(curve,20,.009,12,false),hose);
    line.name='Clamp tube '+(i+1);
    manifold.add(line);
    return line;
@@ -78,17 +80,19 @@ export function installTubing(scene,find,head,upper,clamps,drop){
  function positionHandle(position){
    handle.position.copy(position);
    const start=handle.localToWorld(vec(-.096,0,0));
-   const elbow=start.clone().add(vec(-.035,-.05,-.035));
+   const elbow=start.clone().add(vec(-.045,-.035,-.075));
    const bend=start.clone().lerp(anchor,.58);
-   bend.y=Math.max(.1,Math.min(start.y,anchor.y)-.24);
-   bend.x-=.09;
+   bend.y=Math.max(.1,Math.min(start.y,anchor.y)-.32);
+   bend.x-=.13;
    const outlet=anchor.clone().add(vec(0,0,.065));
-   const curve=new T.CatmullRomCurve3([start,elbow,bend,outlet,anchor]);
+   const rise=bend.clone().lerp(outlet,.5);
+   rise.y=bend.y+.045;
+   const curve=new T.CatmullRomCurve3([start,elbow,bend,rise,outlet,anchor]);
    lead.geometry.dispose();
-   lead.geometry=new T.TubeGeometry(curve,32,.018,12,false);
+   lead.geometry=new T.TubeGeometry(curve,40,.013,12,false);
    leadStripe.geometry.dispose();
-   leadStripe.geometry=new T.TubeGeometry(curve,32,.006,8,false);
-   leadStripe.position.x=-.016;
+   leadStripe.geometry=new T.TubeGeometry(curve,40,.006,8,false);
+   leadStripe.position.x=-.012;
  }
  // The supply has two visible free ends. The player can bring either
  // one to the other, and the other hose stays attached to its fitting.
@@ -174,8 +178,8 @@ export function installTubing(scene,find,head,upper,clamps,drop){
  scene.add(collected);
  let drainLead;
  function drain(index,amount){
-   const to=index===branches.length-1?1:(clamps[index].z-port.z)/length;
-   const from=index===0?0:(clamps[index-1].z-port.z)/length;
+   const to=stops[index];
+   const from=stops[index-1]??0;
    // Each horizontal branch empties before the shared vertical run.
    branchFlows[index](1-Math.min(1,amount*2));
    headerFlow(T.MathUtils.lerp(to,from,Math.max(0,amount*2-1)));
@@ -201,9 +205,8 @@ export function installTubing(scene,find,head,upper,clamps,drop){
    inletFlows[2]((inletTime-1.4)/.8);
    const time=elapsed-(index===0?travelTime:0);
    const progress=T.MathUtils.clamp(time/branchTime,0,1);
-   const from=index===0?0:clamps[index-1].z-port.z;
-   const to=index===branches.length-1?length:clamps[index].z-port.z;
-   headerFlow(T.MathUtils.lerp(from,to,progress)/length);
+   const from=stops[index-1]??0;
+   headerFlow(T.MathUtils.lerp(from,stops[index],progress));
    branchFlows[index]((time-branchTime)/branchTime);
    return Math.max(0,time-2*branchTime);
  }
