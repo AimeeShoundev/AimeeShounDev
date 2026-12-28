@@ -2,7 +2,7 @@ import {installLighting,bakeFloor} from './lighting.js?v=2';
 import {hand} from './hands.js?v=11';
 import {labPanel,steps,browserTopics} from './lab-ui.js?v=5';
 import {createTeleport} from './teleport.js?v=2';
-import {installMotion} from './motion.js?v=23';
+import {installMotion} from './motion.js?v=24';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';

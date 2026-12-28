@@ -5,7 +5,7 @@ import {installLatches} from './latches.js?v=2';
 import {installBays} from './bays.js?v=4';
 import {checklist,stepCount} from './hands.js?v=10';
 import {bounds,center,highlight,fitStack,installLiquid,installThermostat,floorMarker} from './equipment.js?v=5';
-import {installTubing} from './tubing.js?v=14';
+import {installTubing} from './tubing.js?v=15';
 import * as T from 'three';
 
 export function installMotion(lab,scene,texture,obstacles){
@@ -68,11 +68,8 @@ export function installMotion(lab,scene,texture,obstacles){
    part.position.copy(part.parent.worldToLocal(position));
  }
  const fitted=parts.filter(o=>/^(Blue_Caps_Top_|Empty_Container_Cell_|Cart_Skeleton_Static_Mesh\d*$|Cart_Base_StaticMesh001$|Wheel_base_StaticMesh|Wheel_[1-4]_StaticMesh)/.test(o.name));
- // The exported end fittings belong to the old straight pipe.
- for(const part of parts){
-   if(part.name==='StaticMesh17'||part.name.startsWith('rope_connect_no_grabChildActor5'))part.visible=false;
- }
- const upper=pivot(scene,vec(0,0,0),[find('visible_Moving_head2'),...clampGroups]);
+ const endFittings=[find('StaticMesh17'),parts.find(o=>o.isMesh&&o.name.startsWith('rope_connect_no_grabChildActor5'))];
+ const upper=pivot(scene,vec(0,0,0),[find('visible_Moving_head2'),...endFittings,...clampGroups]);
  const head=pivot(scene,vec(.15,.62,-.83),[find('visible_Moving_head1'),upper,...fitted]);
  const raisedY=upper.position.y;
  const drop=Math.min(...clampGroups.map(o=>bounds(o).min.y))-rackRail;
@@ -106,7 +103,7 @@ export function installMotion(lab,scene,texture,obstacles){
  let fillElapsed=0;
  const jaws=installClamps(clampGroups);
  const clampsOpen=()=>jaws.opened===clampGroups.length;
- const tubing=installTubing(scene,find,upper,jaws.ports);
+ const tubing=installTubing(scene,find,upper,jaws.ports,endFittings);
  targets.push(...tubing.targets);
  const button=machine.getObjectByName('StaticMesh14');
  const buttonTop=button.children.find(o=>o.material.name==='MI_White_Plastic')||button.children[1];

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {bounds,center} from './equipment.js?v=5';
 
-export function installTubing(scene,find,upper,clamps){
+export function installTubing(scene,find,upper,clamps,endFittings){
  const vec=(x,y,z)=>new T.Vector3(x,y,z);
  const hose=new T.MeshStandardMaterial({color:0xf8faff,roughness:.42});
  const blue=new T.MeshStandardMaterial({color:0x0878db,roughness:.38});
@@ -13,9 +13,17 @@ export function installTubing(scene,find,upper,clamps){
  anchor.z=fitting.max.z;
  find('Grab_Sphere_2').visible=false;
  const home=vec(-.63,1.03,-1.56);
+ // Center the feed inside the white cross fittings, with a short run
+ // past the first and last clamps for the two end pieces.
  const first=clamps[0],last=clamps[clamps.length-1];
- const height=first.y+.12;
- const port=vec(first.x-.11,height,first.z-.125);
+ const left=vec(first.x-.008,first.y+.083,first.z-.063);
+ const right=vec(last.x-.009,last.y+.083,last.z+.063);
+ const port=left.clone().add(vec(-.12,0,0));
+ for(const [i,part] of endFittings.entries()){
+   const target=i===0?left:right;
+   const offset=target.clone().sub(center(part));
+   part.position.add(offset);
+ }
  const handle=new T.Group();
  handle.name='Tube connector';
  scene.add(handle);
@@ -45,24 +53,15 @@ export function installTubing(scene,find,upper,clamps){
  ring.rotation.y=Math.PI/2;
  ring.position.x=.047;
  manifold.add(ring);
- // The three tees feed straight down through the clamps. The end of the
- // same hose curves into the fourth inlet. The angled ports stay separate.
- const tees=clamps.map(c=>vec(c.x,height,c.z));
- const elbow=vec(last.x,height-.025,last.z-.026);
- const endBend=vec(last.x,height-.061,last.z);
- const points=[vec(first.x-.02,height,port.z),vec(first.x,height,port.z+.055),
-   ...tees.slice(0,-1),vec(last.x,height,last.z-.075),elbow,endBend];
- const header=new T.CatmullRomCurve3(points.map(p=>p.clone().sub(port)));
- const bar=new T.Mesh(new T.TubeGeometry(header,80,.011,12,false),hose);
+ const header=new T.LineCurve3(left.clone().sub(port),right.clone().sub(port));
+ const bar=new T.Mesh(new T.TubeGeometry(header,80,.012,12,false),hose);
  bar.name='Clamp manifold tube';
  manifold.add(bar);
- const stripe=new T.Mesh(new T.TubeGeometry(header,80,.012,12,false),rim);
+ const stripe=new T.Mesh(new T.TubeGeometry(header,80,.013,12,false),rim);
  manifold.add(stripe);
- // Use the actual curve distances for the animated fill and drain stops.
- const lengths=header.getLengths(points.length-1);
- const stops=clamps.map((_,i)=>i===clamps.length-1?1:lengths[i+2]/lengths.at(-1));
+ const stops=clamps.map((clamp,i)=>i===clamps.length-1?1:(clamp.z-left.z)/(right.z-left.z));
  const branches=clamps.map((clamp,i)=>{
-   const start=i===clamps.length-1?endBend:tees[i];
+   const start=header.getPoint((clamp.z-left.z)/(right.z-left.z)).add(port);
    const lower=clamp.clone().add(vec(0,-.078,0));
    const curve=new T.CatmullRomCurve3([start,clamp,lower].map(p=>p.clone().sub(port)));
    const line=new T.Mesh(new T.TubeGeometry(curve,20,.009,12,false),hose);
