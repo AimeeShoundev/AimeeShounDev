@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {labPanel,steps} from './lab-ui.js?v=2';
+import {labPanel,steps} from './lab-ui.js?v=3';
 export function hand(rig,grip,c){
  rig.add(grip);
  const shell=new T.Group();grip.add(shell);

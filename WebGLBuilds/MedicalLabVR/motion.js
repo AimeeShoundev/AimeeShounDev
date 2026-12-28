@@ -3,9 +3,9 @@ import {installDoor} from './doors.js?v=2';
 import {installClamps} from './clamps.js?v=5';
 import {installLatches} from './latches.js?v=2';
 import {installBays} from './bays.js?v=2';
-import {checklist,stepCount} from './hands.js?v=8';
-import {bounds,center,highlight,fitStack,installLiquid,installThermostat,floorMarker} from './equipment.js?v=3';
-import {installTubing} from './tubing.js?v=9';
+import {checklist,stepCount} from './hands.js?v=9';
+import {bounds,center,highlight,fitStack,installLiquid,installThermostat,floorMarker} from './equipment.js?v=4';
+import {installTubing} from './tubing.js?v=10';
 import * as T from 'three';
 
 export function installMotion(lab,scene,texture,obstacles){
@@ -95,11 +95,10 @@ export function installMotion(lab,scene,texture,obstacles){
  }
  const thermostat=installThermostat(scene,find,texture);
  const marker=floorMarker(scene);
- const centerStop=center(find('Move_Cart_Middle')).setY(0);
- const secondCircle=center(find('Move_Cart_Incuba')).setY(0);
- // The left door is slightly offset from the floor circle. Keep the
- // cart centered on its opening with the circle under the wheels.
- const incubatorStop=secondCircle.clone().setX(center(doorPart).x);
+ const opening=center(doorPart);
+ // Park beyond the entire swing arc, leaving room for the player at the handle.
+ const incubatorStop=vec(opening.x-.38,0,bounds(doorPart).min.z-1.4);
+ const approach=vec(-1.7,0,dock.z);
  for(const name of ['Move_Cart_Mani','Move_Cart_Middle','Move_Cart_Incuba'])find(name).visible=false;
  const spare=find('Cell_Factories_to_Incubator_BP_C_1');
  const transferRail=bounds(spare.getObjectByName('Cart_Housing')).max.y;
@@ -110,7 +109,7 @@ export function installMotion(lab,scene,texture,obstacles){
  const transfer=pivot(scene,vec(-2.655,0,-.848),[spare]);
  const outlineCart=highlight(spare.getObjectByName('Cart_Housing'));
  const outlineStacks=spare.children.filter(o=>/^Cell_Factory_Stack(_\d+)?$/.test(o.name)).map(highlight);
- const interior=vec(incubatorStop.x,bounds(find('Incubator_Body_2')).max.y,3.01);
+ const interior=vec(opening.x,bounds(find('Incubator_Body_2')).max.y,3.01);
  for(let i=obstacles.length-1;i>=0;i--){
    const x=obstacles[i].getCenter(vec()).x;
    if(Math.abs(x+.96)<.06||Math.abs(x+2.65)<.06)obstacles.splice(i,1);
@@ -121,11 +120,11 @@ export function installMotion(lab,scene,texture,obstacles){
    cart.position.copy(position);
    const distance=position.x-home.x;
    for(const wheel of wheels)wheel.rotation.z=-distance/.05;
-   const transferring=step>=13&&step<=21;
+   const transferring=transfer.visible;
    const pos=transferring?transfer.position:position;
    shadow(0,pos,transferring?transfer.rotation.y:0,transferring?pos.y<.1:cart.visible);
    const size=transferring?vec(.81,1,.38):vec(.39,1,1);
-   if(step===13||step===21){
+   if(transferring){
      const angle=Math.abs(transfer.rotation.y);
      const width=transfer.scale.z;
      size.x=.39*Math.cos(angle)+width*Math.sin(angle);
@@ -167,21 +166,20 @@ export function installMotion(lab,scene,texture,obstacles){
      showDocked(true);
      jaws.update(0,true);
    }
-   if(step===12||step===31){
+   if(step===12||step===30){
      showDocked(false);
      for(let i=0;i<stacks.length;i++)fill(i,0);
-     for(const stack of redStacks)stack.visible=step===12;
-     if(step===31)jaws.reset();
+     if(step===30)jaws.reset();
    }
-   if(step===13){
+   if(step===12){
      cart.visible=false;
      transfer.visible=true;
-     transfer.position.copy(centerStop);
+     transfer.position.copy(dock);
      transfer.rotation.y=0;
      transfer.scale.set(1,1,1);
      setCart(cart.position);
    }
-   if(step===22){
+   if(step===21){
      transfer.visible=false;
      showDocked(true);
      for(let i=0;i<stacks.length;i++)fill(i,1);
@@ -189,8 +187,8 @@ export function installMotion(lab,scene,texture,obstacles){
    }
    tubing.update(step,clampsOpen());
  }
- const buttonTarget=switchTarget(button,()=>step===5||step===10||step===22||step===29,advance,[.18,.2,.19]);
- const shakeTarget=switchTarget(shakeButton,()=>step===25,advance,[.18,.2,.19]);
+ const buttonTarget=switchTarget(button,()=>step===5||step===10||step===21||step===28,advance,[.18,.2,.19]);
+ const shakeTarget=switchTarget(shakeButton,()=>step===24,advance,[.18,.2,.19]);
  const shakeColor=new T.MeshStandardMaterial({color:0x168cf4,roughness:.4});
  const cue=new T.Mesh(new T.ConeGeometry(.028,.06,24),new T.MeshBasicMaterial({color:0x008cff,toneMapped:false}));
  cue.rotation.z=Math.PI;
@@ -203,7 +201,7 @@ export function installMotion(lab,scene,texture,obstacles){
  pumpButton.position.x=bounds(pump).min.x-.012;
  scene.add(pumpButton);
  const pumpTarget=switchTarget(pump,()=>step===8,advance,[.41,.27,.44]);
- const drainTarget=switchTarget(pumpButton,()=>step===27,advance,[.14,.13,.15],false);
+ const drainTarget=switchTarget(pumpButton,()=>step===26,advance,[.14,.13,.15],false);
  const drainBounds=bounds(pumpButton).expandByScalar(.035);
 
  const previousTips=new WeakMap();
@@ -214,13 +212,13 @@ export function installMotion(lab,scene,texture,obstacles){
      const previous=previousTips.get(r);
      previousTips.set(r,tip);
      if(!previous)continue;
-     const stand=step===25?shakeTarget:buttonTarget;
+     const stand=step===24?shakeTarget:buttonTarget;
      const press=tip.clone().sub(stand.position);
      const pushingStand=stand.visible&&previous.y>stand.position.y+.055&&
        press.y<=.055&&press.y>-.05&&Math.abs(press.x)<.085&&Math.abs(press.z)<.09;
-     const pressingDrain=step===27&&!drainBounds.containsPoint(previous)&&drainBounds.containsPoint(tip);
+     const pressingDrain=step===26&&!drainBounds.containsPoint(previous)&&drainBounds.containsPoint(tip);
      const pushingPump=step===8&&!pumpBounds.containsPoint(previous)&&pumpBounds.containsPoint(tip);
-     const pressingPanel=step===17&&previous.z<thermostat.surfaceZ-.03&&tip.z>=thermostat.surfaceZ-.03&&tip.z<thermostat.surfaceZ+.04;
+     const pressingPanel=step===16&&previous.z<thermostat.surfaceZ-.03&&tip.z>=thermostat.surfaceZ-.03&&tip.z<thermostat.surfaceZ+.04;
      const target=pressingPanel?thermostatContact(tip):pressingDrain?drainTarget:pushingPump?pumpTarget:pushingStand?stand:null;
      if(target){
        target.userData.activate();
@@ -228,9 +226,9 @@ export function installMotion(lab,scene,texture,obstacles){
      }
    }
  }
- const up=switchTarget(thermostat.up,()=>step===17&&door.closed,()=>thermostat.adjust(1),[.072,.032,.09]);
- const down=switchTarget(thermostat.down,()=>step===17&&door.closed,()=>thermostat.adjust(-1),[.072,.032,.09]);
- const power=switchTarget(thermostat.power,()=>step===17&&door.closed&&thermostat.temperature===33,()=>{
+ const up=switchTarget(thermostat.up,()=>step===16&&door.closed,()=>thermostat.adjust(1),[.072,.032,.09]);
+ const down=switchTarget(thermostat.down,()=>step===16&&door.closed,()=>thermostat.adjust(-1),[.072,.032,.09]);
+ const power=switchTarget(thermostat.power,()=>step===16&&door.closed&&thermostat.temperature===33,()=>{
    if(thermostat.start())advance();
  },[.05,.05,.09]);
  function thermostatContact(point){
@@ -243,53 +241,41 @@ export function installMotion(lab,scene,texture,obstacles){
  }
  const routes={
    3:{from:home,to:dock,part:cart},
-   12:{from:dock,to:centerStop,part:cart},
-   13:{from:centerStop,to:incubatorStop,part:transfer},
-   15:{from:incubatorStop,to:interior,part:transfer},
-   20:{from:interior,to:incubatorStop,part:transfer},
-   21:{from:incubatorStop,to:dock,part:transfer},
-   31:{from:dock,to:home,part:cart}
+   12:{from:dock,to:incubatorStop,part:transfer},
+   14:{from:incubatorStop,to:interior,part:transfer},
+   19:{from:interior,to:incubatorStop,part:transfer},
+   20:{from:incubatorStop,to:dock,part:transfer},
+   30:{from:dock,to:home,part:cart}
  };
  const pushTarget=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
  scene.add(pushTarget);
  targets.push(pushTarget);
- const canMove=()=>routes[step]&&((step!==15&&step!==20)||door.open);
+ const canMove=()=>routes[step]&&((step!==14&&step!==19)||door.open);
  function startRolling(){if(!owner&&canMove())rolling=true;}
  pushTarget.userData.activate=startRolling;
- function dragToCircle(position){
-   position.x=T.MathUtils.clamp(position.x,incubatorStop.x,centerStop.x);
-   position.z=T.MathUtils.clamp(position.z,centerStop.z,incubatorStop.z);
-   const arrived=position.distanceTo(incubatorStop)<=.27;
-   if(arrived)position.copy(incubatorStop);
-   transfer.position.copy(position);
-   const alignment=(position.z-centerStop.z)/(incubatorStop.z-centerStop.z);
+ // The cart clears the right-hand stand before turning toward the incubator.
+ // The turn is continuous, with no intermediate stop or second grab.
+ const turnAt=dock.distanceTo(approach)/(dock.distanceTo(approach)+approach.distanceTo(incubatorStop));
+ function travel(t){
+   const alignment=T.MathUtils.clamp((t-turnAt)/(1-turnAt),0,1);
+   if(t<turnAt)transfer.position.lerpVectors(dock,approach,t/turnAt);
+   else transfer.position.lerpVectors(approach,incubatorStop,alignment);
    transfer.rotation.y=-alignment*Math.PI/2;
    transfer.scale.set(1,1-.09*alignment,1-.21*alignment);
-   setCart(cart.position);
-   if(arrived)advance();
  }
  function move(value){
    const route=routes[step];
    if(!canMove())return;
    progress=T.MathUtils.clamp(value,0,1);
-   const point=route.from.clone().lerp(route.to,progress);
-   if(route.part===cart)setCart(point);
-   if(step===13){dragToCircle(point);return;}
-   if(step===15||step===20){
-     transfer.position.copy(point);
-     const rise=T.MathUtils.smoothstep(point.z,incubatorStop.z,2.19);
-     transfer.position.y=interior.y*rise;
-     setCart(cart.position);
-   }
-   if(step===21){
-     // Follow the same path out of the incubator area, then turn toward
-     // the manipulator to avoid the control stand.
-     const fraction=incubatorStop.distanceTo(centerStop)/(incubatorStop.distanceTo(centerStop)+centerStop.distanceTo(dock));
-     if(progress<fraction)transfer.position.lerpVectors(incubatorStop,centerStop,progress/fraction);
-     else transfer.position.lerpVectors(centerStop,dock,(progress-fraction)/(1-fraction));
-     const alignment=Math.max(0,1-progress/fraction);
-     transfer.rotation.y=-alignment*Math.PI/2;
-     transfer.scale.set(1,1-.09*alignment,1-.21*alignment);
+   if(route.part===cart)setCart(route.from.clone().lerp(route.to,progress));
+   else{
+     if(step===12||step===20)travel(step===12?progress:1-progress);
+     else{
+       const t=step===14?progress:1-progress;
+       transfer.position.lerpVectors(incubatorStop,interior,t);
+       transfer.position.x=T.MathUtils.lerp(incubatorStop.x,interior.x,T.MathUtils.smoothstep(t,0,.32));
+       transfer.position.y=interior.y*T.MathUtils.smoothstep(transfer.position.z,1.75,2.19);
+     }
      setCart(cart.position);
    }
    if(progress===1)advance();
@@ -303,25 +289,25 @@ export function installMotion(lab,scene,texture,obstacles){
      b.getSize(pushTarget.scale);
      pushTarget.scale.y=Math.max(.85,pushTarget.scale.y);
    }
-   bays.outlineCart(step===1||step===3||step===12||step===31);
-   outlineCart(step===13||step===21||((step===15||step===20)&&door.open));
-   for(const outline of outlineStacks)outline((step===15||step===20)&&door.open);
-   marker.visible=step===12||step===13||step===21;
-   if(marker.visible)marker.position.copy(step===13?secondCircle:route.to);
+   bays.outlineCart(step===1||step===3||step===30);
+   outlineCart(step===12||step===20||((step===14||step===19)&&door.open));
+   for(const outline of outlineStacks)outline((step===14||step===19)&&door.open);
+   marker.visible=step===12||step===20;
+   if(marker.visible)marker.position.copy(route.to);
    for(const refresh of switches)refresh();
    const activeButton=drainTarget.visible?drainTarget:shakeTarget.visible?shakeTarget:buttonTarget;
    cue.visible=activeButton.visible;
    cue.position.copy(activeButton.position).add(vec(0,.085,0));
    shakeTop.material=shakeTarget.visible?shakeColor:shakeMaterial;
 
-   pumpButton.visible=step===8||step===9||step===27||step===28;
+   pumpButton.visible=step===8||step===9||step===26||step===27;
    pumpButton.material.color.setHex(step===8?0x168cff:0x09bd68);
-   const pressing=(step===6||step===11||step===23||step===26||step===30)&&elapsed<.3;
+   const pressing=(step===6||step===11||step===22||step===25||step===29)&&elapsed<.3;
    for(const outline of standOutlines)outline(buttonTarget.visible||shakeTarget.visible||pressing);
  }
  function instruction(desktop=false){
-   if((step===15||step===20)&&!door.open)return 'Open the left door before moving the cart.';
-   if(step===17&&!door.closed)return 'Close the left door to use the controls.';
+   if((step===14||step===19)&&!door.open)return 'Open the left door before moving the cart.';
+   if(step===16&&!door.closed)return 'Close the left door to use the controls.';
    switch(step){
      case 1:return 'Load all four stacks ('+bays.count+'/4).\n'+(desktop?'Drag each stack to an empty bay.':'Grip a stack and release over a bay.');
      case 2:return 'Close both blue safety latches.\n'+(desktop?'Click or drag each latch down.':'Hold trigger and pull down.');
@@ -339,27 +325,26 @@ export function installMotion(lab,scene,texture,obstacles){
        return 'Close blue clamp '+(jaws.closed+1)+' of 4.\n'+(desktop?'Click the highlighted clamp.':'Point at it and pull the trigger.');
      case 10:return 'Press the blue button again\nto unlock the stacks.';
      case 11:return 'The rack is lowering.';
-     case 12:return 'Hold trigger and pull the cart back.\nTap trigger to roll to the circle.';
-     case 13:return 'Hold trigger and drag the cart\nto the second white circle.';
-     case 14:return 'Open the incubator’s left door.\n'+(desktop?'Click or drag the door.':'Tap trigger or hold and pull.');
-     case 15:return 'Hold trigger on the cart.\nSlide it sideways into the incubator.';
-     case 16:return 'Close the incubator’s left door.\n'+(desktop?'Click or drag the door.':'Tap trigger or hold and push.');
-     case 17:return thermostat.temperature===33?'33°C reached. Press ON.':'Set the incubator to 33°C.\nCurrent setting '+thermostat.temperature+'°C.';
-     case 18:return 'Incubating at 33°C.\n'+Math.ceil(thermostat.duration-elapsed)+' seconds remaining.';
-     case 19:return 'Timer complete. Open the\nincubator’s left door.';
-     case 20:return 'Pull the whole cart out\nto the white circle.';
-     case 21:return 'Drag the cart back to\nthe manipulator.';
-     case 22:return 'Press the blue button on the\nright stand to lock the cart.';
-     case 23:return 'The rack is lifting and turning.';
-     case 24:return 'Reconnect the pump hose.\nRelease at the green ring.';
-     case 25:return 'Press the highlighted button beside\nthe blue lock button to shake the rack.';
-     case 26:return 'The rack is shaking.';
-     case 27:return 'Press the green button on the left pump.\nThen open the clamps from top to bottom.';
-     case 28:return jaws.opened>drained?'Draining stack '+(drained+1)+' of 4.\nWait for the next blue clamp.':
+     case 12:return 'Move the cart to the incubator.\nTap trigger to roll or hold and drag.';
+     case 13:return 'Open the incubator’s left door.\n'+(desktop?'Click or drag the door.':'Tap trigger or hold and pull.');
+     case 14:return 'Hold trigger on the cart.\nSlide it sideways into the incubator.';
+     case 15:return 'Close the incubator’s left door.\n'+(desktop?'Click or drag the door.':'Tap trigger or hold and push.');
+     case 16:return thermostat.temperature===33?'33°C reached. Press ON.':'Set the incubator to 33°C.\nCurrent setting '+thermostat.temperature+'°C.';
+     case 17:return 'Incubating at 33°C.\n'+Math.ceil(thermostat.duration-elapsed)+' seconds remaining.';
+     case 18:return 'Timer complete. Open the\nincubator’s left door.';
+     case 19:return 'Pull the whole cart out\nclear of the incubator door.';
+     case 20:return 'Drag the cart back to\nthe manipulator.';
+     case 21:return 'Press the blue button on the\nright stand to lock the cart.';
+     case 22:return 'The rack is lifting and turning.';
+     case 23:return 'Reconnect the pump hose.\nRelease at the green ring.';
+     case 24:return 'Press the highlighted button beside\nthe blue lock button to shake the rack.';
+     case 25:return 'The rack is shaking.';
+     case 26:return 'Press the green button on the left pump.\nThen open the clamps from top to bottom.';
+     case 27:return jaws.opened>drained?'Draining stack '+(drained+1)+' of 4.\nWait for the next blue clamp.':
        'Open the blue clamp on stack '+(drained+1)+' of 4.\nStart at the top and work down.';
-     case 29:return 'Press the blue button on the right stand\nto lower the empty rack.';
-     case 30:return 'The rack is lowering.';
-     case 31:return 'Pull the empty cart off the machine.\nOr tap trigger to roll it out.';
+     case 28:return 'Press the blue button on the right stand\nto lower the empty rack.';
+     case 29:return 'The rack is lowering.';
+     case 30:return 'Pull the empty cart off the machine.\nOr tap trigger to roll it out.';
      default:return 'You did it!\nYou completed the experiment.';
    }
  }
@@ -377,7 +362,7 @@ export function installMotion(lab,scene,texture,obstacles){
    transfer.visible=false;
    transfer.scale.set(1,1,1);
    transfer.rotation.y=0;
-   transfer.position.copy(centerStop);
+   transfer.position.copy(dock);
    setCart(home);
    showDocked(false);
    for(const stack of redStacks)stack.visible=false;
@@ -395,7 +380,7 @@ export function installMotion(lab,scene,texture,obstacles){
    const origin=ray.ray.origin;
    const tip=grip?.localToWorld(vec(0,.04,-.095))??origin;
    const center=grip?.getWorldPosition(vec())??origin;
-   if(step===17&&door.closed){
+   if(step===16&&door.closed){
      for(const p of [tip,center,origin]){
        if(Math.abs(p.z-power.position.z)>.13)continue;
        const key=thermostatContact(p);
@@ -414,7 +399,7 @@ export function installMotion(lab,scene,texture,obstacles){
      if(object===pushTarget){
        box.expandByScalar(.12);
        // The docked cart sits inside the machine's collision footprint.
-       if(step===12||step===31)box.min.x-=.38;
+       if(step===30||(step===12&&progress<.2))box.min.x-=.38;
      }
      if(box.containsPoint(tip)||box.containsPoint(center)||box.containsPoint(origin)){
        return {object,distance:0};
@@ -439,7 +424,7 @@ export function installMotion(lab,scene,texture,obstacles){
    if(step>=12&&r.connected&&canMove()){
      const drag=r.drag;
      moveCart(r);
-     if(r.drag&&(step===12||step===31)&&drag.trigger&&elapsed-drag.started<.4&&drag.movement<.035)rolling=true;
+     if(r.drag&&(step===12||step===30)&&drag.trigger&&elapsed-drag.started<.4&&drag.movement<.035)rolling=true;
    }
    r.drag=null;owner=null;
  }
@@ -447,25 +432,20 @@ export function installMotion(lab,scene,texture,obstacles){
    const route=routes[step];
    const displacement=point(r).sub(r.drag.origin);
    const direction=route.to.clone().sub(route.from);
-   if(step===13){
-     displacement.y=0;
-     dragToCircle(r.drag.cartStart.clone().addScaledVector(displacement,2.5));
-     return;
-   }
-   if(step===15||step===20){
-     const slide=Math.max(step===20?-displacement.z:displacement.z,Math.abs(displacement.x));
+   if(step===14||step===19){
+     const slide=Math.max(step===19?-displacement.z:displacement.z,Math.abs(displacement.x));
      move(r.drag.start+slide/.42);
      return;
    }
-   if(step===21){
+   if(step===20){
      const pull=Math.max(displacement.x,-displacement.z);
      move(r.drag.start+pull/1.1);
      return;
    }
-   if(step===12||step===31){
-     const pull=Math.max(-displacement.x,displacement.dot(r.drag.towardPlayer));
+   if(step===12||step===30){
+     const pull=Math.max(-displacement.x,displacement.dot(r.drag.towardPlayer),step===12?displacement.z:0);
      r.drag.movement=Math.max(r.drag.movement,displacement.length());
-     const next=r.drag.start+pull/.32;
+     const next=r.drag.start+pull/(step===12 ? .85 : .32);
      move(next>=.88?1:next);
      return;
    }
@@ -497,15 +477,15 @@ export function installMotion(lab,scene,texture,obstacles){
  }
  function animate(dt){
    elapsed+=dt;
-   if(step===18&&thermostat.tick(elapsed)===0)advance();
-   if(step===26){
+   if(step===17&&thermostat.tick(elapsed)===0)advance();
+   if(step===25){
      const duration=shakePoses[shakePoses.length-1][0];
      shake(Math.min(elapsed,duration));
      shakeButton.position.copy(shakeRest);
      shakeButton.translateZ(.006*Math.sin(Math.PI*Math.min(1,elapsed/.22)));
      if(elapsed>=duration)advance();
    }
-   if(step===28){
+   if(step===27){
      const index=stacks.length-1-drained;
      jaws.update(dt,false,false,index);
      if(jaws.opened>drained){
@@ -525,10 +505,10 @@ export function installMotion(lab,scene,texture,obstacles){
      jaws.update(dt,true);
      if(clampsOpen())tubing.update(step,true);
    }
-   if(step===6||step===11||step===23||step===30){
+   if(step===6||step===11||step===22||step===29){
      const t=Math.min(1,elapsed/3.2);
      const ease=t*t*(3-2*t);
-     rotateRack(step===11||step===30?1-ease:ease);
+     rotateRack(step===11||step===29?1-ease:ease);
      tubing.follow();
      button.position.copy(buttonRest);
      button.translateZ(.006*Math.sin(Math.PI*Math.min(1,elapsed/.22)));
@@ -542,7 +522,7 @@ export function installMotion(lab,scene,texture,obstacles){
      if(jaws.closed!==before)elapsed=fillElapsed=0;
      if(jaws.closed===4)advance();
    }
-   if(((step===14||step===19)&&door.open)||(step===16&&door.closed))advance();
+   if(((step===13||step===18)&&door.open)||(step===15&&door.closed))advance();
    if(canMove()){
      const route=routes[step];
      if(rolling)move(progress+dt/route.from.distanceTo(route.to));
@@ -555,31 +535,30 @@ export function installMotion(lab,scene,texture,obstacles){
    stepCount,
    get desktopInstruction(){
      if(step===3)return 'Click the cart or drag up to dock it.';
-     if(step===12)return 'Click the cart or drag up to move it to the center circle.';
-     if(step===13)return 'Drag the cart to the second white circle by the incubator.';
-     if((step===15||step===20)&&!door.open)return instruction(true);
-     if(step===15)return 'Drag the whole cart sideways into the incubator.';
-     if(step===20)return 'Drag the cart out of the incubator.';
-     if(step===21)return 'Drag the cart back toward the manipulator.';
-     if(step===31)return 'Click or drag the empty cart off the machine.';
+     if(step===12)return 'Click or drag the cart to the incubator.';
+     if((step===14||step===19)&&!door.open)return instruction(true);
+     if(step===14)return 'Drag the whole cart sideways into the incubator.';
+     if(step===19)return 'Drag the cart out of the incubator.';
+     if(step===20)return 'Drag the cart back toward the manipulator.';
+     if(step===30)return 'Click or drag the empty cart off the machine.';
      return instruction(true);
    },
    focus(){
      if(step===1)return vec(-1.46,.63,-.49);
-     if(step===2||step===3||step===12||step>=31)return cart.position.clone().setY(.74);
+     if(step===2||step===3||step>=30)return cart.position.clone().setY(.74);
      if(step===4)return clampsOpen()?tubing.focus():vec(-.04,.97,-.82);
      if(step===7)return tubing.supplyFocus();
-     if(step===27)return drainTarget.position.clone();
-     if(step===29)return buttonTarget.position.clone();
-     if(step===28)return jaws.focus(stacks.length-1-drained);
-     if(step===6||step===9||step===11||step===23||step>=26)return vec(-.05,1.1,-1.16);
-     if(step===24)return tubing.focus();
-     if(step===22||step===25)return (step===22?buttonTarget:shakeTarget).position.clone();
-     if(step===21)return transfer.position.clone().lerp(dock,.5).setY(.5);
-     if(step===13)return transfer.position.clone().lerp(incubatorStop,.5).setY(.5);
-     if((step===15||step===20)&&door.open)return transfer.position.clone().lerp(interior,.5).setY(.68);
-     if((step===17&&door.closed)||step===18)return vec(-2.694,1.395,thermostat.surfaceZ);
-     if(step>=14)return vec(-2.81,.8,2.4);
+     if(step===26)return drainTarget.position.clone();
+     if(step===28)return buttonTarget.position.clone();
+     if(step===27)return jaws.focus(stacks.length-1-drained);
+     if(step===6||step===9||step===11||step===22||step>=25)return vec(-.05,1.1,-1.16);
+     if(step===23)return tubing.focus();
+     if(step===21||step===24)return (step===21?buttonTarget:shakeTarget).position.clone();
+     if(step===20)return transfer.position.clone().lerp(dock,.5).setY(.5);
+     if(step===12)return transfer.position.clone().setY(.5);
+     if((step===14||step===19)&&door.open)return transfer.position.clone().lerp(interior,.5).setY(.68);
+     if((step===16&&door.closed)||step===17)return vec(-2.694,1.395,thermostat.surfaceZ);
+     if(step>=13)return vec(-2.81,.8,2.4);
      return targets.find(o=>o.visible&&!doors.some(d=>d.pick===o))?.position.clone();
    },
    startLatch:hit=>latches.begin(hit),
@@ -600,22 +579,15 @@ export function installMotion(lab,scene,texture,obstacles){
        if(end&&tubing.release(cancel))advance();
      };
    },
-   startPush(hit,ray){
+   startPush(hit){
      if(hit?.object!==pushTarget||!canMove()||owner)return null;
      const start=progress,current=step;
-     const startCart=transfer.position.clone();
-     const plane=new T.Plane(vec(0,1,0),0);
-     const origin=ray?.intersectPlane(plane,vec());
-     return (delta,end=false,pointer,side=0)=>{
+     return (delta,end=false,side=0)=>{
        if(current!==step)return;
-       if(current===13&&pointer&&origin){
-         const point=pointer.intersectPlane(plane,vec());
-         if(pointer.distanceToPoint(secondCircle)<.27)dragToCircle(incubatorStop.clone());
-         else if(point)dragToCircle(startCart.clone().add(point.sub(origin)));
-         return;
-       }
-       if(current===15||current===20||current===21){
-         move(start+Math.max(Math.abs(delta),Math.abs(side)));
+       const distance=Math.max(Math.abs(delta),Math.abs(side));
+       if(current===12&&end&&distance<.02){startRolling();return;}
+       if(current===12||current===14||current===19||current===20){
+         move(start+distance);
          return;
        }
        if(end&&Math.abs(delta)<.02)startRolling();
@@ -650,8 +622,7 @@ export function installMotion(lab,scene,texture,obstacles){
      owner=r;
      r.drag={near:a.dist===0,depth:a.dist,start:progress};
      r.drag.origin=point(r);
-     if(step===13)r.drag.cartStart=transfer.position.clone();
-     if(step===12||step===31){
+     if(step===12||step===30){
        const towardPlayer=r.c.getWorldPosition(vec()).sub(pushTarget.position);
        towardPlayer.y=0;
        r.drag.towardPlayer=towardPlayer.normalize();
@@ -668,8 +639,8 @@ export function installMotion(lab,scene,texture,obstacles){
          if(active.includes(d.hand))d.move(point(d.hand));
          else d.release(true);
        }
-       d.update(dt,active.some(r=>r.hover===d.pick)||d===door&&(step===14||step===16||step===19||
-         ((step===15||step===20)&&!door.open)||(step===17&&!door.closed)));
+       d.update(dt,active.some(r=>r.hover===d.pick)||d===door&&(step===13||step===15||step===18||
+         ((step===14||step===19)&&!door.open)||(step===16&&!door.closed)));
      }
      checkButton(active);
      if(owner&&!active.includes(owner))release(owner);

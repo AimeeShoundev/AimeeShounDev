@@ -1,8 +1,8 @@
 import {installLighting,bakeFloor} from './lighting.js?v=2';
-import {hand} from './hands.js?v=8';
-import {labPanel,steps,topics} from './lab-ui.js?v=2';
+import {hand} from './hands.js?v=9';
+import {labPanel,steps,topics} from './lab-ui.js?v=3';
 import {createTeleport} from './teleport.js?v=2';
-import {installMotion} from './motion.js?v=16';
+import {installMotion} from './motion.js?v=18';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
@@ -19,12 +19,12 @@ renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');render
 $('view').appendChild(renderer.domElement);
 const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.035,100);
 const rig=new THREE.Group();scene.add(rig);rig.add(camera);
-let vrPanel=null;
+
 // Portfolio return sign, placed near the lab's entry door.
 const portfolioURL=$('portfolio').href;
 let portfolioSign=null;
 $('startExperiment').onclick=()=>$('intro').close();
-$('replay').onclick=reset;
+$('replay').onclick=$('restart').onclick=reset;
 for(const button of document.querySelectorAll('.portfolio-return'))button.onclick=returnToPortfolio;
 const stepRows=steps.map((label,index)=>{
  const row=document.createElement('li');
@@ -100,26 +100,30 @@ function addPortfolioSign(){
  portfolioSign.position.copy(pos);
  scene.add(portfolioSign);
 }
+const stations=[],markerGroup=new THREE.Group();
+scene.add(markerGroup);
 let vrDialog=null,vrIntroPending=false,completionShown=false;
 function dismissVRDialog(){
  vrDialog?.dispose();
  vrDialog=null;
+ markerGroup.visible=showStations;
 }
-function showVRDialog(kind,xrFrame){
+function showVRDialog(kind,xrFrame,station){
  hideInfo();
  teleport.cancel();
  dismissVRDialog();
- vrDialog=labPanel(scene,canvasTex,kind);
+ markerGroup.visible=false;
+ vrDialog=labPanel(scene,canvasTex,kind,station);
  const {mesh}=vrDialog;
  const ref=renderer.xr.getReferenceSpace();
  const pose=xrFrame&&ref?xrFrame.getViewerPose(ref):null;
  const origin=rig.localToWorld(new THREE.Vector3().copy(pose?.transform.position??camera.position));
  const direction=new THREE.Vector3(0,0,-1).applyQuaternion(pose?.transform.orientation??camera.quaternion);
  direction.applyQuaternion(rig.quaternion);
- direction.y=0;
+ if(!station)direction.y=0;
  if(direction.lengthSq()<.001)direction.set(0,0,-1).applyQuaternion(rig.quaternion);
  mesh.position.copy(origin).addScaledVector(direction.normalize(),1.45);
- mesh.position.y-=.08;
+ if(!station)mesh.position.y-=.08;
  mesh.lookAt(origin);
  mesh.visible=true;
  mesh.updateMatrixWorld(true);
@@ -147,7 +151,7 @@ reset();
 const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();const env=pmrem.fromScene(room,.04);scene.environment=env.texture;room.dispose();pmrem.dispose();
 installLighting(scene);
 let lab;const shellColliders=[],obstacles=[];
-const stations=[];const markerGroup=new THREE.Group();scene.add(markerGroup);
+
 const data=[
  {title:'Cell culture manipulator',text:'A large apparatus for handling stacked cell-culture vessels. Explore its pump, connectors, clamps and control components.',pos:[-.63,1.80,-1.04]},
  {title:'Incubator',text:'An enclosed laboratory unit designed to maintain controlled conditions for cell culture. Inspect the cabinet, doors and control panel.',pos:[-3.25,1.92,2.13]},
@@ -244,13 +248,21 @@ function applyReferenceLook(){
 function markerTexture(i){return canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);g.beginPath();g.arc(128,128,91,0,Math.PI*2);g.fillStyle='#103944';g.fill();g.lineWidth=10;g.strokeStyle='#8be9df';g.stroke();g.fillStyle='#f5ffff';g.font='bold 94px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('i',128,126);});}
 const sharedMarker=markerTexture();
 for(const s of data){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:sharedMarker,transparent:true,depthWrite:false,depthTest:true}));sp.position.set(...s.pos);sp.scale.set(.30,.30,1);sp.userData.station=s;markerGroup.add(sp);stations.push(sp);}
-function openInfo(s){if(renderer.xr.isPresenting){showVRPanel(s);return;}$('infoTitle').textContent=s.title;$('infoText').textContent=s.text;$('info').hidden=false;}
-function hideInfo(){$('info').hidden=true;if(vrPanel){scene.remove(vrPanel);vrPanel.material.map.dispose();vrPanel.material.dispose();vrPanel.geometry.dispose();vrPanel=null;}}
-function wrapText(g,str,x,y,w,dy){let line='';for(const word of str.split(' ')){let next=line+word+' ';if(g.measureText(next).width>w&&line){g.fillText(line.trim(),x,y);line=word+' ';y+=dy;}else line=next;}g.fillText(line.trim(),x,y);}
-function showVRPanel(s){hideInfo();const tex=canvasTex(1024,540,(g,w,h)=>{g.fillStyle='#102f39';g.fillRect(0,0,w,h);g.strokeStyle='#7ddbd4';g.lineWidth=8;g.strokeRect(5,5,w-10,h-10);g.fillStyle='#8fe9dd';g.font='bold 25px system-ui';g.fillText('LAB STATION',45,63);g.fillStyle='#fff';g.font='bold 51px system-ui';g.fillText(s.title,45,143);g.font='35px system-ui';g.fillStyle='#dbedf0';wrapText(g,s.text,45,215,930,47);g.fillStyle='#80e4db';g.font='24px system-ui';g.fillText('Point at this panel and pull trigger to close',45,495);});
- vrPanel=new THREE.Mesh(new THREE.PlaneGeometry(1.48,.78),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,depthTest:false}));vrPanel.renderOrder=99;
- const head=renderer.xr.getCamera();const pos=head.getWorldPosition(new THREE.Vector3()), dir=head.getWorldDirection(new THREE.Vector3());vrPanel.position.copy(pos).addScaledVector(dir,1.45);vrPanel.lookAt(pos);scene.add(vrPanel);}
-$('close').onclick=hideInfo;$('stations').onclick=()=>{showStations=!showStations;markerGroup.visible=showStations;$('stations').textContent='Stations: '+(showStations?'on':'off');hideInfo();};$('reset').onclick=reset;
+function openInfo(s){
+ if(renderer.xr.isPresenting){
+   showVRDialog('station',renderer.xr.getFrame(),s);
+   return;
+ }
+ markerGroup.visible=false;
+ $('infoTitle').textContent=s.title;
+ $('infoText').textContent=s.text;
+ $('info').hidden=false;
+}
+function hideInfo(){
+ $('info').hidden=true;
+ markerGroup.visible=showStations&&!vrDialog;
+}
+$('close').onclick=hideInfo;$('stations').onclick=()=>{showStations=!showStations;$('stations').textContent='Stations: '+(showStations?'on':'off');hideInfo();};$('reset').onclick=reset;
 function addBox(obj){const b=new THREE.Box3().setFromObject(obj);if(b.isEmpty()||b.min.y>1.15||b.max.y<.25)return;const size=b.getSize(new THREE.Vector3());if(size.x<.1||size.z<.1||size.x>9||size.z>9)return;obstacles.push(b);}
 function installColliders(){lab.updateMatrixWorld(true);lab.traverse(o=>{if(o.isMesh&&/^(Walls|Divider[ _]Wall|Door_1|Door_2|Airlock_Door|Windows)(_|\.|$)/i.test(o.name))shellColliders.push(o);});
  // Parent/root names in this GLB are mostly Unreal actor names. Mesh names identify the major furniture.
@@ -261,7 +273,7 @@ function installColliders(){lab.updateMatrixWorld(true);lab.traverse(o=>{if(o.is
  for(const a of [[-.31,-1.85,1.49,.27],[-4.15,2.45,-2.32,3.63],[-6.46,2.52,-5.23,5.2],[2.64,-2.17,3.42,5.16]])obstacles.push(new THREE.Box3(new THREE.Vector3(a[0],0,a[1]),new THREE.Vector3(a[2],2,a[3])));
  console.log('Lab collision geometry',shellColliders.length,'solid boxes',obstacles.length);
 }
-const loader=new GLTFLoader();loader.load('./assets/lab.glb',gltf=>{lab=gltf.scene;lab.position.y=-.629534;scene.add(lab);lab.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});applyReferenceLook();installColliders();motion=installMotion(lab,scene,canvasTex,obstacles);addPortfolioSign();loaded=true;if(!renderer.xr.isPresenting)$('intro').showModal();$('progress').style.width='100%';$('loading').hidden=true;},e=>{if(e.total){const pct=Math.floor(e.loaded/e.total*100);$('progress').style.width=pct+'%';$('loadtext').textContent='Loading lab model… '+pct+'%';}else $('loadtext').textContent='Loading lab model… '+(e.loaded/1e6).toFixed(1)+' MB';},e=>{console.error(e);$('loadtext').textContent='Unable to load the lab. Use a local web server or deploy this folder to HTTPS, and check that assets/lab.glb exists.';});
+const loader=new GLTFLoader();loader.load('./assets/lab.glb',gltf=>{lab=gltf.scene;lab.position.y=-.629534;scene.add(lab);lab.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});applyReferenceLook();installColliders();motion=installMotion(lab,scene,canvasTex,obstacles);addPortfolioSign();loaded=true;if(!renderer.xr.isPresenting)$('intro').showModal();$('progress').style.width='100%';$('loadtext').textContent='Loading lab model… 100%';$('loading').hidden=true;},e=>{if(e.total>0){const pct=Math.min(100,Math.floor(e.loaded/e.total*100));$('progress').style.width=pct+'%';$('loadtext').textContent='Loading lab model… '+pct+'%';}else $('loadtext').textContent='Loading lab model… '+(e.loaded/1e6).toFixed(1)+' MB';},e=>{console.error(e);$('loadtext').textContent='Unable to load the lab. Use a local web server or deploy this folder to HTTPS, and check that assets/lab.glb exists.';});
 const vrButton=VRButton.createButton(renderer,{optionalFeatures:['local-floor','bounded-floor']});$('vrmount').appendChild(vrButton);
 if(!window.isSecureContext)$('xrstatus').textContent='VR requires HTTPS or localhost';
 else if(!navigator.xr)$('xrstatus').textContent='WebXR is not available in this browser';
@@ -285,9 +297,9 @@ function stackRay(e){
  return ray.ray;
 }
 const canvas=renderer.domElement;let drag=null;
-canvas.addEventListener('pointerdown',e=>{if(renderer.xr.isPresenting)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0};canvas.setPointerCapture(e.pointerId);stackRay(e);const hit=motion?.hit(ray);drag.door=motion?.startDoor(hit,ray.ray);drag.tube=motion?.startTube(hit,ray.ray);drag.stack=motion?.bays.begin(hit?.object);drag.latch=motion?.startLatch(hit);drag.push=motion?.startPush(hit,ray.ray);});
-canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.door){drag.door((e.clientX-drag.x)/(canvas.clientWidth*.22));return;}if(drag.tube){drag.tube(stackRay(e));return;}if(drag.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16));return;}if(drag.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22),false,stackRay(e),(e.clientX-drag.x)/(canvas.clientWidth*.22));return;}if(drag.stack){motion.bays.move(stackRay(e));return;}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.dist+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY;rig.rotation.y-=dx*.003;pitch=THREE.MathUtils.clamp(pitch-dy*.003,-1.3,1.3);camera.rotation.x=pitch;});
-canvas.addEventListener('pointerup',e=>{if(drag?.door){drag.door((e.clientX-drag.x)/(canvas.clientWidth*.22),true);drag=null;return;}if(drag?.tube){drag.tube(stackRay(e),true);drag=null;return;}if(drag?.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16),true);drag=null;return;}if(drag?.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22),true,stackRay(e),(e.clientX-drag.x)/(canvas.clientWidth*.22));drag=null;return;}if(drag?.stack){motion.bays.move(stackRay(e));motion.bays.end();drag=null;return;}if(drag&&drag.id===e.pointerId&&drag.dist<7){const rect=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);const action=motion?.hit(ray);if(action){drag=null;action.activate?.();return;}if(portfolioSign&&ray.intersectObject(portfolioSign,false).length){returnToPortfolio();return;}const hit=ray.intersectObjects(stations,false)[0];if(hit)openInfo(hit.object.userData.station);}drag=null;});canvas.addEventListener('pointercancel',()=>{drag?.door?.(0,true,true);drag?.tube?.(null,true,true);drag?.latch?.(0,true,true);if(drag?.stack)motion.bays.end(true);drag=null});
+canvas.addEventListener('pointerdown',e=>{if(renderer.xr.isPresenting)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0};canvas.setPointerCapture(e.pointerId);stackRay(e);const hit=motion?.hit(ray);drag.door=motion?.startDoor(hit,ray.ray);drag.tube=motion?.startTube(hit,ray.ray);drag.stack=motion?.bays.begin(hit?.object);drag.latch=motion?.startLatch(hit);drag.push=motion?.startPush(hit);});
+canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.door){drag.door((e.clientX-drag.x)/(canvas.clientWidth*.22));return;}if(drag.tube){drag.tube(stackRay(e));return;}if(drag.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16));return;}if(drag.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22),false,(e.clientX-drag.x)/(canvas.clientWidth*.22));return;}if(drag.stack){motion.bays.move(stackRay(e));return;}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.dist+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY;rig.rotation.y-=dx*.003;pitch=THREE.MathUtils.clamp(pitch-dy*.003,-1.3,1.3);camera.rotation.x=pitch;});
+canvas.addEventListener('pointerup',e=>{if(drag?.door){drag.door((e.clientX-drag.x)/(canvas.clientWidth*.22),true);drag=null;return;}if(drag?.tube){drag.tube(stackRay(e),true);drag=null;return;}if(drag?.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16),true);drag=null;return;}if(drag?.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22),true,(e.clientX-drag.x)/(canvas.clientWidth*.22));drag=null;return;}if(drag?.stack){motion.bays.move(stackRay(e));motion.bays.end();drag=null;return;}if(drag&&drag.id===e.pointerId&&drag.dist<7){const rect=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);const action=motion?.hit(ray);if(action){drag=null;action.activate?.();return;}if(portfolioSign&&ray.intersectObject(portfolioSign,false).length){returnToPortfolio();return;}const hit=markerGroup.visible&&ray.intersectObjects(stations,false)[0];if(hit)openInfo(hit.object.userData.station);}drag=null;});canvas.addEventListener('pointercancel',()=>{drag?.door?.(0,true,true);drag?.tube?.(null,true,true);drag?.latch?.(0,true,true);if(drag?.stack)motion.bays.end(true);drag=null});
 // VR controllers and left-stick teleport marker.
 const controllers=[];
 function aim(c){const origin=c.getWorldPosition(new THREE.Vector3()),dir=new THREE.Vector3(0,0,-1).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion())).normalize();ray.set(origin,dir);ray.camera=renderer.xr.getCamera();ray.far=12;
@@ -295,10 +307,9 @@ function aim(c){const origin=c.getWorldPosition(new THREE.Vector3()),dir=new THR
  const menuHit=motion?.menu.hit(ray);
  if(menuHit)return menuHit;
  if(portfolioSign){const h=ray.intersectObject(portfolioSign,false)[0];if(h)return {kind:'portfolio',dist:h.distance};}
- if(vrPanel){const h=ray.intersectObject(vrPanel,false)[0];if(h)return {kind:'close',dist:h.distance};}
  const grip=controllers.find(r=>r.c===c)?.grip;
  const action=motion?.hit(ray,grip?.visible?grip:undefined);if(action)return action;
- if(showStations){const h=ray.intersectObjects(stations,false)[0];if(h)return {kind:'station',dist:h.distance,station:h.object.userData.station};}
+ if(markerGroup.visible){const h=ray.intersectObjects(stations,false)[0];if(h)return {kind:'station',dist:h.distance,station:h.object.userData.station};}
 }
 for(let i=0;i<2;i++){
  const c=renderer.xr.getController(i);
@@ -338,7 +349,6 @@ for(let i=0;i<2;i++){
    else if(a.kind==='instructions')showVRDialog('instructions',renderer.xr.getFrame());
    else if(a.kind==='replay')reset();
    else if(vrDialog)vrDialog.select(a.kind);
-   else if(a.kind==='close')hideInfo();
    else if(a.kind==='station')openInfo(a.station);
  });
  c.addEventListener('selectend',()=>release('trigger'));
@@ -448,15 +458,15 @@ $('equipment').onclick=()=>{
  if(!loaded||renderer.xr.isPresenting)return;
  hideInfo();
  const target=motion.focus();
- const incubator=motion.step>=14&&motion.step<=20;
- const close=motion.step===17||motion.step===18;
+ const incubator=motion.step>=13&&motion.step<=19;
+ const close=motion.step===16||motion.step===17;
  const offset=incubator?new THREE.Vector3(0,0,close?-.55:-1.85):new THREE.Vector3(motion.step===1?-1.65:-1.3,0,.12);
- if(motion.step===13)offset.set(-2.75,0,.15);
- if(motion.step===15||motion.step===20)offset.set(-.5,0,-2);
- if(motion.step===21)offset.set(-2.75,0,.15);
- if(motion.step>=26)offset.set(-2.1,0,.56);
- if(motion.step===27)offset.set(-.93,0,.25);
- if(motion.step===29)offset.set(-.85,0,-.22);
+ if(motion.step===12)offset.set(-2.25,0,-.58);
+ if(motion.step===14||motion.step===19)offset.set(-1.1,0,-1.75);
+ if(motion.step===20)offset.set(-2.75,0,.15);
+ if(motion.step>=25)offset.set(-2.1,0,.56);
+ if(motion.step===26)offset.set(-.93,0,.25);
+ if(motion.step===28)offset.set(-.85,0,-.22);
  rig.position.copy(target).add(offset).setY(0);
  rig.rotation.y=Math.atan2(offset.x,offset.z);
  camera.rotation.x=pitch=Math.atan2(target.y-camera.position.y,offset.length());

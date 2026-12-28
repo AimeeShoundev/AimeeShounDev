@@ -52,19 +52,26 @@ export function installThermostat(scene,find,texture){
  const duration=10;
  let audio,temperature,remaining=null;
  const panel=find('Control_Panel');
- const surface=bounds(panel);
+ const surface=bounds(find('Control_Panel_5'));
  const mount=new T.Group();
  mount.position.copy(surface.getCenter(new T.Vector3()));
+ mount.position.x=center(find('Temp_UP_Button')).x+.068;
  mount.position.z=surface.min.z;
  scene.add(mount);
  panel.attach(mount);
+ // Recess the housing into the fascia so the screen and buttons have a
+ // solid backing even when viewed from the side.
+ const bezel=new T.Mesh(new T.BoxGeometry(.254,.09,.022),
+   new T.MeshStandardMaterial({color:0x334553,roughness:.6}));
+ bezel.position.z=.008;
+ mount.add(bezel);
  const display=texture(960,320,()=>{});
  const screen=new T.Mesh(new T.PlaneGeometry(.24,.08),new T.MeshBasicMaterial({map:display,toneMapped:false}));
- screen.position.z=-.001;
+ screen.position.z=-.0035;
  screen.rotation.y=Math.PI;
  mount.add(screen);
  const power=new T.Mesh(new T.BoxGeometry(.04,.035,.008),new T.MeshBasicMaterial({color:0xe9f4fa}));
- power.position.set(.002,.011,-.005);
+ power.position.set(.002,.011,-.007);
  const label=texture(160,120,g=>{
    g.fillStyle='#16364b';g.font='bold 72px system-ui';g.textAlign='center';
    g.fillText('ON',80,86);
@@ -77,12 +84,12 @@ export function installThermostat(scene,find,texture){
  function temperatureButton(name,sign){
    const button=find(name);
    const arrow=new T.Mesh(new T.ConeGeometry(.007,.011,3),new T.MeshBasicMaterial({color:0x135891,toneMapped:false}));
-   arrow.position.set(-.068,sign*.016,-.011);
+   arrow.position.set(-.068,sign*.016,-.013);
    arrow.rotation.z=sign===1?0:Math.PI;
    mount.add(arrow);
    const plate=new T.Mesh(new T.BoxGeometry(.063,.023,.007),new T.MeshBasicMaterial({color:0xf7fbff}));
    plate.position.copy(arrow.position);
-   plate.position.z=-.005;
+   plate.position.z=-.007;
    mount.add(plate);
    button.visible=false;
    return plate;
@@ -100,7 +107,7 @@ export function installThermostat(scene,find,texture){
    display.needsUpdate=true;
  }
  return {
-   duration, surfaceZ:surface.min.z,
+   duration, surfaceZ:surface.min.z-.003,
    up:temperatureButton('Temp_UP_Button',1),down:temperatureButton('Temp_DOWN_Button',-1),power,
    get temperature(){return temperature},
    adjust(delta){

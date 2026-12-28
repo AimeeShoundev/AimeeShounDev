@@ -3,8 +3,8 @@ import * as T from 'three';
 export const steps=[
  'Four stacks loaded','Both safety latches closed','Cart docked','Clamps opened and tubing connected',
  'Stacks locked','Rack raised and turned','Main tube connected','Pump started',
- 'Four stacks filled and clamped','Stacks unlocked','Rack lowered','Cart at center circle',
- 'Cart at second circle','Left door opened','Cart inside incubator','Left door closed','Incubator on at 33°C',
+ 'Four stacks filled and clamped','Stacks unlocked','Rack lowered','Cart at incubator',
+ 'Left door opened','Cart inside incubator','Left door closed','Incubator on at 33°C',
  'Incubation complete','Left door reopened','Cart removed from incubator','Cart returned to manipulator',
  'Cart locked again','Rack raised and turned','Tubing reconnected','Shake started','Shake complete',
  'Green drain button pressed','Four stacks drained','Lower button pressed','Rack lowered','Empty cart removed'
@@ -30,6 +30,7 @@ export const topics={
  Checklist:[
    ['Current task','Read the instruction at the top. Look for the blue outline.'],
    ['Progress','A green check appears after each completed step. The bar tracks all '+steps.length+' steps.'],
+   ['Restart','Select Restart Experiment to reset the lab and return to step 1.'],
    ['Return to work','Select Back to Checklist to resume. Your progress stays in place.'],
    ['Leave the lab','Select the portfolio button on the checklist or by the door.']
  ],
@@ -55,7 +56,7 @@ const navy='#062e5d',ink='#0b1c37',blue='#006cc3',green='#079346',pale='#e4f4ff'
 const width=1440,height=960;
 const font='system-ui, sans-serif';
 
-export function labPanel(scene,texture,kind){
+export function labPanel(scene,texture,kind,station){
  const wrist=kind==='checklist';
  const map=texture(width,height,()=>{});
  const w=wrist ? .51 : 1.32;
@@ -90,14 +91,14 @@ export function labPanel(scene,texture,kind){
    buttons.push({action,x,y,w,h});
    const active=hover===action;
    rect(x,y,w,h,active?blue:primary?navy:'#fff',20,active?'#32cfff':navy);
-   text(label,x+w/2,y+h/2,36,active||primary?'#fff':navy,'center',w-30);
+   text(label,x+w/2,y+h/2,label==='×'?85:36,active||primary?'#fff':navy,'center',w-30);
  }
  function header(title){
    const gradient=g.createLinearGradient(0,0,0,height);
    gradient.addColorStop(0,'#cce9ff');gradient.addColorStop(.35,'#fff');gradient.addColorStop(1,'#e5f4ff');
    rect(0,0,width,height,gradient);
    rect(0,0,width,108,navy);
-   if(artReady&&kind!=='checklist'){
+   if(artReady&&kind!=='checklist'&&kind!=='station'){
      g.drawImage(art,86,12,68,49,38,18,96,70);
      g.drawImage(art,753,14,85,46,1272,20,122,66);
    }
@@ -124,7 +125,16 @@ export function labPanel(scene,texture,kind){
      text((i+1)+'.',x+43,y,29,navy);
      text(steps[i],x+101,y,29,active?blue:ink,'left',555,active?800:600);
    }
-   button('portfolio','Back to Aimee’s Portfolio',388,869,664,69);
+   button('replay','↻  Restart Experiment',90,869,568,69,true);
+   button('portfolio','Back to Aimee’s Portfolio',700,869,650,69);
+ }
+ function stationInfo(){
+   header('Lab Station');
+   button('dismiss','×',1249,18,155,120);
+   rect(60,165,1320,685,'#fff',26,navy);
+   text(station.title,118,285,64,navy,'left',1200);
+   wrap(station.text,118,415,1190,49);
+   text('Point at × and pull the trigger to close.',720,775,36,blue,'center');
  }
  function intro(){
    header('Medical Lab VR Experience');
@@ -183,6 +193,7 @@ export function labPanel(scene,texture,kind){
    buttons=[];
    artReady=art.naturalWidth>0;
    if(wrist)checklist();
+   else if(kind==='station')stationInfo();
    else if(kind==='intro')intro();
    else if(kind==='complete')complete();
    else instructions();
@@ -192,6 +203,7 @@ export function labPanel(scene,texture,kind){
  return {
    mesh,
    update(step,next){
+     if(kind==='station')return;
      if(current!==step||prompt!==next||(!artReady&&art.naturalWidth)){
        current=step;prompt=next;draw();
      }
