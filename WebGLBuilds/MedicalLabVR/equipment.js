@@ -26,7 +26,7 @@ export function installLiquid(head,stacks){
    const box=bounds(stack);
    const mid=box.getCenter(new T.Vector3());
    const spacing=(box.max.y-box.min.y)/11;
-   const layer=new T.BoxGeometry(1,spacing*.89,.18);
+   const layer=new T.BoxGeometry(.28,spacing*.89,.18);
    const group=new T.Group();
    group.position.copy(mid);
    head.attach(group);
@@ -42,8 +42,10 @@ export function installLiquid(head,stacks){
    const group=levels[index];
    group.visible=fraction>0;
    for(const mesh of group.children){
-     mesh.scale.x=.28*fraction;
-     mesh.position.x=.14-mesh.scale.x/2;
+     // When the rack turns -90° about X, its local +Z points up.
+     // Keep the lower edge fixed as the liquid rises or drains.
+     mesh.scale.z=fraction;
+     mesh.position.z=(fraction-1)*.09;
    }
  };
 }

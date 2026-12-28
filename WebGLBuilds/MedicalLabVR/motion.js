@@ -4,7 +4,7 @@ import {installClamps} from './clamps.js?v=6';
 import {installLatches} from './latches.js?v=2';
 import {installBays} from './bays.js?v=4';
 import {checklist,stepCount} from './hands.js?v=10';
-import {bounds,center,highlight,fitStack,installLiquid,installThermostat,floorMarker} from './equipment.js?v=5';
+import {bounds,center,highlight,fitStack,installLiquid,installThermostat,floorMarker} from './equipment.js?v=6';
 import {installTubing} from './tubing.js?v=15';
 import * as T from 'three';
 
