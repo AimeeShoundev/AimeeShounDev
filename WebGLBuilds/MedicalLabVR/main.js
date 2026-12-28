@@ -1,15 +1,14 @@
 import {installLighting,bakeFloor} from './lighting.js?v=2';
-import {hand} from './hands.js?v=9';
-import {labPanel,steps,topics} from './lab-ui.js?v=3';
+import {hand} from './hands.js?v=10';
+import {labPanel,steps,browserTopics} from './lab-ui.js?v=4';
 import {createTeleport} from './teleport.js?v=2';
-import {installMotion} from './motion.js?v=18';
+import {installMotion} from './motion.js?v=20';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const teleport=createTeleport();
-let motion,guideText,turnLatch=false;
+let motion,guideText,turnLatch=false,topics;
 const $=id=>document.getElementById(id);
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0xe9edf2);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -23,7 +22,10 @@ const rig=new THREE.Group();scene.add(rig);rig.add(camera);
 // Portfolio return sign, placed near the lab's entry door.
 const portfolioURL=$('portfolio').href;
 let portfolioSign=null;
-$('startExperiment').onclick=()=>$('intro').close();
+$('startExperiment').onclick=()=>{
+ $('intro').close();
+ focusTask();
+};
 $('replay').onclick=$('restart').onclick=reset;
 for(const button of document.querySelectorAll('.portfolio-return'))button.onclick=returnToPortfolio;
 const stepRows=steps.map((label,index)=>{
@@ -40,7 +42,7 @@ function showChecklist(){
  $('count').textContent='Progress: '+count+' of '+steps.length;
  $('bar').max=steps.length;
  $('bar').value=count;
- $('nextTask').textContent=motion.desktopInstruction.replace('\n',' ');
+ $('nextTask').textContent=browserInstruction();
  stepRows.forEach((row,i)=>{
    row.classList.toggle('done',i<count);
    if(i===count)row.setAttribute('aria-current','step');
@@ -49,7 +51,7 @@ function showChecklist(){
  $('handbook').scrollTop=0;
 }
 function showTopic(topic){
- $('topicTitle').textContent=topic==='VR Controls'?'VR Controls & Interaction Guide':topic;
+ $('topicTitle').textContent=topic;
  for(const button of $('topics').children)button.setAttribute('aria-pressed',button.textContent===topic);
  $('cards').replaceChildren();
  for(const [title,description] of topics[topic]){
@@ -62,12 +64,29 @@ function showTopic(topic){
    $('cards').append(card);
  }
 }
-for(const name of Object.keys(topics)){
- const button=document.createElement('button');
- button.textContent=name;
- button.onclick=()=>showTopic(name);
- $('topics').append(button);
+function setInput(touch){
+ const input=touch?'touch':'mouse';
+ if(document.body.dataset.input===input)return;
+ document.body.dataset.input=input;
+ $('startExperiment').textContent=touch?'▶  Start on touch screen':'▶  Start on desktop';
+ topics=browserTopics(touch);
+ $('topics').replaceChildren();
+ for(const name of Object.keys(topics)){
+   const button=document.createElement('button');
+   button.textContent=name;
+   button.onclick=()=>showTopic(name);
+   $('topics').append(button);
+ }
+ if($('handbook').open&&!$('instructionsPage').hidden)showTopic(Object.keys(topics)[0]);
 }
+function browserInstruction(){
+ const text=selected?(selected.stack?'Select an empty bay to place the stack.':'Select the matching ring to connect the tubing.'):motion.desktopInstruction.replace('\n',' ');
+ return document.body.dataset.input==='touch'?text.replaceAll('Click','Tap').replaceAll('click','tap'):text;
+}
+const coarse=matchMedia('(pointer: coarse)');
+setInput(coarse.matches);
+coarse.addEventListener('change',()=>setInput(coarse.matches));
+window.addEventListener('pointerdown',e=>setInput(e.pointerType==='touch'||e.pointerType==='pen'),true);
 $('openChecklist').onclick=()=>{
  showChecklist();
  $('handbook').showModal();
@@ -76,7 +95,7 @@ $('instructions').onclick=()=>{
  $('bookTitle').textContent='Experiment Instructions';
  $('checklistPage').hidden=true;
  $('instructionsPage').hidden=false;
- showTopic('VR Controls');
+ showTopic(Object.keys(topics)[0]);
  $('handbook').scrollTop=0;
  $('topics').firstElementChild.focus();
 };
@@ -146,7 +165,7 @@ function updateDialogs(xrFrame){
  if(vrDialog)vrDialog.update(motion.step,motion.desktopInstruction);
 }
 const spawn=new THREE.Vector3(-4.16385,0,-.95005); const spawnYaw=-Math.PI/2;let pitch=0,loaded=false,showStations=true;
-function reset(){dismissVRDialog();$('handbook').close();$('success').close();completionShown=false;teleport.cancel();turnLatch=false;motion?.reset();rig.position.copy(spawn);rig.rotation.set(0,spawnYaw,0);pitch=0;camera.rotation.set(0,0,0);camera.position.set(0,renderer.xr.isPresenting?0:1.65,0);hideInfo();}
+function reset(){if(loaded)cancelPointer();dismissVRDialog();$('handbook').close();$('success').close();completionShown=false;teleport.cancel();turnLatch=false;motion?.reset();rig.position.copy(spawn);rig.rotation.set(0,spawnYaw,0);pitch=0;camera.rotation.set(0,0,0);camera.position.set(0,renderer.xr.isPresenting?0:1.65,0);hideInfo();if(loaded&&!renderer.xr.isPresenting)focusTask();}
 reset();
 const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();const env=pmrem.fromScene(room,.04);scene.environment=env.texture;room.dispose();pmrem.dispose();
 installLighting(scene);
@@ -274,12 +293,31 @@ function installColliders(){lab.updateMatrixWorld(true);lab.traverse(o=>{if(o.is
  console.log('Lab collision geometry',shellColliders.length,'solid boxes',obstacles.length);
 }
 const loader=new GLTFLoader();loader.load('./assets/lab.glb',gltf=>{lab=gltf.scene;lab.position.y=-.629534;scene.add(lab);lab.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});applyReferenceLook();installColliders();motion=installMotion(lab,scene,canvasTex,obstacles);addPortfolioSign();loaded=true;if(!renderer.xr.isPresenting)$('intro').showModal();$('progress').style.width='100%';$('loadtext').textContent='Loading lab model… 100%';$('loading').hidden=true;},e=>{if(e.total>0){const pct=Math.min(100,Math.floor(e.loaded/e.total*100));$('progress').style.width=pct+'%';$('loadtext').textContent='Loading lab model… '+pct+'%';}else $('loadtext').textContent='Loading lab model… '+(e.loaded/1e6).toFixed(1)+' MB';},e=>{console.error(e);$('loadtext').textContent='Unable to load the lab. Use a local web server or deploy this folder to HTTPS, and check that assets/lab.glb exists.';});
-const vrButton=VRButton.createButton(renderer,{optionalFeatures:['local-floor','bounded-floor']});$('vrmount').appendChild(vrButton);
-if(!window.isSecureContext)$('xrstatus').textContent='VR requires HTTPS or localhost';
-else if(!navigator.xr)$('xrstatus').textContent='WebXR is not available in this browser';
-renderer.xr.addEventListener('sessionstart',()=>{vrIntroPending=true;$('intro').close();hideInfo();camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.position.copy(spawn);rig.rotation.y=spawnYaw;keys.clear();});
+// A browser with WebXR can still be used with a mouse or touch screen.
+if(navigator.xr){
+ navigator.xr.isSessionSupported('immersive-vr').then(supported=>{
+   if(!supported)return;
+   const button=document.createElement('button');
+   button.textContent='Enter VR';
+   $('vrmount').appendChild(button);
+   $('enterVR').hidden=false;
+   button.onclick=$('enterVR').onclick=async()=>{
+     try{
+       const session=await navigator.xr.requestSession('immersive-vr',{
+         optionalFeatures:['local-floor','bounded-floor','layers']
+       });
+       await renderer.xr.setSession(session);
+     }catch(error){
+       console.warn('Unable to start VR',error);
+       $('xrstatus').textContent='Unable to start VR. Check your headset connection.';
+       if($('intro').open)$('enterVR').textContent='Retry VR';
+     }
+   };
+ }).catch(error=>console.warn('VR support check failed',error));
+}
+renderer.xr.addEventListener('sessionstart',()=>{cancelPointer();vrIntroPending=true;$('intro').close();hideInfo();camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.position.copy(spawn);rig.rotation.y=spawnYaw;keys.clear();});
 renderer.xr.addEventListener('sessionend',()=>{vrIntroPending=false;reset();});
-const keys=new Set();window.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();keys.add(e.code);}if(e.code==='Escape')hideInfo();});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
+const keys=new Set();window.addEventListener('keydown',e=>{if(!renderer.xr.isPresenting&&loaded&&!document.querySelector('dialog[open]')&&!e.repeat){if(e.code==='KeyF')focusTask();if(e.code==='KeyC')$('openChecklist').click();}if(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();keys.add(e.code);}if(e.code==='Escape'){hideInfo();cancelPointer();}});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
 for(const b of document.querySelectorAll('[data-key]')){b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(b.dataset.key);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>keys.delete(b.dataset.key));}
 const ray=new THREE.Raycaster();const moveRay=new THREE.Raycaster();const v=new THREE.Vector3();const radius=.18;
 function valid(x,z){if(x< -6.23||x>6.23||z< -7.75||z>7.75)return false;return !obstacles.some(b=>x>b.min.x-radius&&x<b.max.x+radius&&z>b.min.z-radius&&z<b.max.z+radius);}
@@ -296,10 +334,84 @@ function stackRay(e){
  ray.setFromCamera(new THREE.Vector2(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height),camera);
  return ray.ray;
 }
-const canvas=renderer.domElement;let drag=null;
-canvas.addEventListener('pointerdown',e=>{if(renderer.xr.isPresenting)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0};canvas.setPointerCapture(e.pointerId);stackRay(e);const hit=motion?.hit(ray);drag.door=motion?.startDoor(hit,ray.ray);drag.tube=motion?.startTube(hit,ray.ray);drag.stack=motion?.bays.begin(hit?.object);drag.latch=motion?.startLatch(hit);drag.push=motion?.startPush(hit);});
-canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.door){drag.door((e.clientX-drag.x)/(canvas.clientWidth*.22));return;}if(drag.tube){drag.tube(stackRay(e));return;}if(drag.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16));return;}if(drag.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22),false,(e.clientX-drag.x)/(canvas.clientWidth*.22));return;}if(drag.stack){motion.bays.move(stackRay(e));return;}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.dist+=Math.hypot(dx,dy);drag.x=e.clientX;drag.y=e.clientY;rig.rotation.y-=dx*.003;pitch=THREE.MathUtils.clamp(pitch-dy*.003,-1.3,1.3);camera.rotation.x=pitch;});
-canvas.addEventListener('pointerup',e=>{if(drag?.door){drag.door((e.clientX-drag.x)/(canvas.clientWidth*.22),true);drag=null;return;}if(drag?.tube){drag.tube(stackRay(e),true);drag=null;return;}if(drag?.latch){drag.latch((e.clientY-drag.y)/(canvas.clientHeight*.16),true);drag=null;return;}if(drag?.push){drag.push((drag.y-e.clientY)/(canvas.clientHeight*.22),true,(e.clientX-drag.x)/(canvas.clientWidth*.22));drag=null;return;}if(drag?.stack){motion.bays.move(stackRay(e));motion.bays.end();drag=null;return;}if(drag&&drag.id===e.pointerId&&drag.dist<7){const rect=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);const action=motion?.hit(ray);if(action){drag=null;action.activate?.();return;}if(portfolioSign&&ray.intersectObject(portfolioSign,false).length){returnToPortfolio();return;}const hit=markerGroup.visible&&ray.intersectObjects(stations,false)[0];if(hit)openInfo(hit.object.userData.station);}drag=null;});canvas.addEventListener('pointercancel',()=>{drag?.door?.(0,true,true);drag?.tube?.(null,true,true);drag?.latch?.(0,true,true);if(drag?.stack)motion.bays.end(true);drag=null});
+const canvas=renderer.domElement;
+let drag=null,selected=null;
+function pointerHit(e){
+ camera.updateWorldMatrix(true,false);
+ stackRay(e);
+ const pixels=e.pointerType==='touch'?25:8;
+ return motion.pointerHit(ray,pixels*2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))/canvas.clientHeight);
+}
+function cancelPointer(){
+ const action=drag||selected;
+ action?.tube?.(null,true,true);
+ action?.latch?.(0,true,true);
+ action?.door?.(0,true,true);
+ if(action?.stack)motion.bays.end(true);
+ drag=selected=null;
+}
+canvas.addEventListener('pointerdown',e=>{
+ if(!loaded||renderer.xr.isPresenting||drag||e.button!==0)return;
+ canvas.setPointerCapture(e.pointerId);
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,dist:0};
+ if(selected){
+   Object.assign(drag,selected,{placing:true});
+   selected=null;
+   return;
+ }
+ const hit=pointerHit(e);
+ drag.door=motion.startDoor(hit,ray.ray);
+ drag.tube=motion.startTube(hit,ray.ray);
+ drag.stack=motion.bays.begin(hit?.object);
+ drag.latch=motion.startLatch(hit);
+ drag.push=motion.startPush(hit);
+ drag.action=hit;
+});
+function movePointer(e,end){
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ drag.dist=Math.max(drag.dist,Math.hypot(dx,dy));
+ if(drag.door)drag.door(dx/(canvas.clientWidth*.22),end);
+ else if(drag.latch)drag.latch(dy/(canvas.clientHeight*.16),end);
+ else if(drag.push)drag.push(-dy/(canvas.clientHeight*.22),end,dx/(canvas.clientWidth*.22));
+ else if(drag.tube||drag.stack){
+   if(!drag.placing&&drag.dist<7){
+     if(end)selected={stack:drag.stack,tube:drag.tube};
+     return;
+   }
+   const pointer=stackRay(e);
+   if(drag.tube)drag.tube(pointer,end);
+   else{
+     motion.bays.move(pointer,e.pointerType==='touch' ? .18 : .145);
+     if(end)motion.bays.end();
+   }
+ }else if(!end&&drag.dist>=7){
+   drag.x=e.clientX;
+   drag.y=e.clientY;
+   rig.rotation.y-=dx*.003;
+   pitch=THREE.MathUtils.clamp(pitch-dy*.003,-1.3,1.3);
+   camera.rotation.x=pitch;
+ }else if(end&&drag.dist<7){
+   const hit=pointerHit(e);
+   if(hit?.object===drag.action?.object&&hit)hit.activate?.();
+   else if(!hit&&portfolioSign&&ray.intersectObject(portfolioSign,false).length)returnToPortfolio();
+   else if(!hit&&markerGroup.visible){
+     const station=ray.intersectObjects(stations,false)[0];
+     if(station)openInfo(station.object.userData.station);
+   }
+ }
+}
+canvas.addEventListener('pointermove',e=>{
+ if(renderer.xr.isPresenting||!loaded)return;
+ if(drag?.id===e.pointerId)movePointer(e,false);
+ else if(!drag&&e.pointerType==='mouse')canvas.toggleAttribute('data-target',!!pointerHit(e));
+});
+canvas.addEventListener('pointerup',e=>{
+ if(drag?.id!==e.pointerId)return;
+ movePointer(e,true);
+ drag=null;
+});
+canvas.addEventListener('pointercancel',e=>{if(drag?.id===e.pointerId)cancelPointer();});
+window.addEventListener('blur',cancelPointer);
 // VR controllers and left-stick teleport marker.
 const controllers=[];
 function aim(c){const origin=c.getWorldPosition(new THREE.Vector3()),dir=new THREE.Vector3(0,0,-1).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion())).normalize();ray.set(origin,dir);ray.camera=renderer.xr.getCamera();ray.far=12;
@@ -440,10 +552,12 @@ function updateDesktop(dt){
 let last=performance.now();renderer.setAnimationLoop((now,xrFrame)=>{const dt=Math.min((now-last)/1000,.05);last=now;if(loaded){
  const guide=$('guide');
  guide.hidden=renderer.xr.isPresenting;
- if(!guide.hidden&&guideText!==motion.desktopInstruction){
-   guideText=motion.desktopInstruction;
+ if(!guide.hidden&&guideText!==browserInstruction()){
+   guideText=browserInstruction();
    $('stepNumber').textContent=motion.step<=motion.stepCount?'Step '+motion.step+' of '+motion.stepCount:'Complete';
-   $('instruction').textContent=guideText.replace('\n',' ');
+   $('instruction').textContent=guideText;
+   $('taskProgress').max=motion.stepCount;
+   $('taskProgress').value=motion.step-1;
  }
  updateDialogs(xrFrame);
  if(renderer.xr.isPresenting)updateVR(dt,xrFrame);
@@ -451,23 +565,38 @@ let last=performance.now();renderer.setAnimationLoop((now,xrFrame)=>{const dt=Ma
  const vr=renderer.xr.isPresenting;
  if(!vrDialog&&!$('handbook').open)motion.update(dt,vr,controllers,vr?camera.getWorldPosition(new THREE.Vector3()):null);
  if(vrDialog)motion.menu.mesh.visible=false;
+ if(!vr&&!$('intro').open&&!$('handbook').open&&motion.step<=motion.stepCount&&framedTask!==motion.viewKey&&!drag)focusTask();
  }renderer.render(scene,camera);});
-window.addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+window.addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(loaded&&!drag)focusTask();});
 
-$('equipment').onclick=()=>{
- if(!loaded||renderer.xr.isPresenting)return;
+let framedTask;
+$('equipment').onclick=focusTask;
+function focusTask(){
+ if(!loaded||renderer.xr.isPresenting||motion.step>motion.stepCount)return;
  hideInfo();
+ framedTask=motion.viewKey;
  const target=motion.focus();
  const incubator=motion.step>=13&&motion.step<=19;
  const close=motion.step===16||motion.step===17;
  const offset=incubator?new THREE.Vector3(0,0,close?-.55:-1.85):new THREE.Vector3(motion.step===1?-1.65:-1.3,0,.12);
  if(motion.step===12)offset.set(-2.25,0,-.58);
  if(motion.step===14||motion.step===19)offset.set(-1.1,0,-1.75);
- if(motion.step===20)offset.set(-2.75,0,.15);
+ if(motion.step===20)offset.set(-1.25,0,-1.6);
  if(motion.step>=25)offset.set(-2.1,0,.56);
  if(motion.step===26)offset.set(-.93,0,.25);
  if(motion.step===28)offset.set(-.85,0,-.22);
+ if([5,10,21,24].includes(motion.step))offset.set(-.83,0,-.23);
+ if(motion.step===7)offset.set(-1.1,0,.1);
+ if(motion.step===8)offset.set(-.94,0,.18);
+ if(motion.step===27)offset.set(-1.25,0,.27);
+ if(motion.step===15)offset.set(-1.15,0,-1.68);
+ if(motion.step===1)offset.set(-1.82,0,.16);
+ if(camera.aspect<.85){
+   offset.multiplyScalar(Math.min(1.8,.85/camera.aspect));
+   if(motion.step===1)target.z+=.16;
+ }
  rig.position.copy(target).add(offset).setY(0);
  rig.rotation.y=Math.atan2(offset.x,offset.z);
  camera.rotation.x=pitch=Math.atan2(target.y-camera.position.y,offset.length());
-};
+ camera.updateMatrixWorld(true);
+}

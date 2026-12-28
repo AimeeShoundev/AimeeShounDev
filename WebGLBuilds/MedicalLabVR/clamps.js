@@ -45,6 +45,7 @@ export function installClamps(groups){
    }
  }
  return {update,
+   activeTargets:()=>units.filter(u=>u.hit.visible).map(u=>u.hit),
    focus:index=>units[index].hit.getWorldPosition(new T.Vector3()),
    ports:units.map(u=>u.hit.getWorldPosition(new T.Vector3())),
    hit(ray,grip){

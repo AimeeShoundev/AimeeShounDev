@@ -46,9 +46,40 @@ export const topics={
    ['Move the cart','Release your grip to stop, then grab again to continue.'],
    ['Connect the hose','If the ring stays blue, move the hose closer. Release when it turns green.'],
    ['Teleport','A red ring marks a blocked location. Squeeze grip to cancel the arc.'],
-   ['Desktop and touch','Select Equipment to center the current task. Click or tap buttons and drag objects.']
+   ['Station information','Point at an information marker and pull the trigger. Select × to close.']
  ]
 };
+
+export function browserTopics(touch){
+ const click=touch?'Tap':'Click';
+ const drag=touch?'Swipe':'Drag';
+ return {
+   [touch?'Touch Controls':'Desktop Controls']:[
+     ['Move',touch?'Hold the up or down arrow to walk. Use the side arrows to turn.':'Use WASD to walk and strafe. Turn with Q and E.'],
+     ['Look around',drag+' empty space to look around. The camera frames each new step.'],
+     ['Focus task',touch?'Tap Focus task to return to the highlighted equipment.':'Select Focus task or press F to center the highlighted equipment.'],
+     ['Use equipment',click+' a blue clamp, latch, button, or door. Use the green pump button to start draining.'],
+     ['Move objects','Drag a stack into a bay or a connector to its ring. '+click+' the cart to roll it.'],
+     ['Checklist',touch?'Tap Checklist to see progress and instructions.':'Press C or select Checklist to review your progress.']
+   ],
+   Interactions:[
+     ['Load the cart','Drag a stack to each empty bay. '+click+' both latches and then the cart.'],
+     ['Connect the tubing',click+' each blue clamp. Drag the blue connector to the ring. Release when green.'],
+     ['Fill the stacks','Join the two tube ends and start the pump. '+click+' each blue clamp as its stack fills.'],
+     ['Incubate',click+' the cart and the left door. Move the cart inside, close the door, set 33°C and select ON.'],
+     ['Shake and drain','Return the cart, lock it, reconnect the hose, and select the button beside the lock.'],
+     ['Finish',click+' the green button. Open the clamps from top to bottom. Lower the rack and remove the cart.']
+   ],
+   Checklist:topics.Checklist,
+   'Lab Safety':topics['Lab Safety'],
+   Tips:[
+     ['Placement','Aim at the middle of an empty bay. The stack returns if you miss.'],
+     ['Tube connections','Move the connector to the ring. A green ring indicates a match.'],
+     ['Station information',click+' an information marker to learn about a station. Select × to close.'],
+     ['View the equipment',click+' Focus task to return to the current action.']
+   ]
+ };
+}
 
 const art=new Image();
 art.src='./assets/lab-ui.png';

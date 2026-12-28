@@ -1,27 +1,27 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b202a"><title>Medical Lab | VR Walkthrough</title>
-<link rel="stylesheet" href="style.css?v=5">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b202a"><title>Medical Lab | Interactive Experiment</title>
+<link rel="stylesheet" href="style.css?v=7">
 <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/addons/":"./vendor/examples/jsm/"}}</script></head>
 <body><main id="view" aria-label="Interactive medical laboratory"></main>
-<header><div class="brand"><span class="cross">+</span><div><small>INTERACTIVE 3D EXPERIENCE</small><h1>Medical Laboratory</h1></div></div><div class="actions"><a id="portfolio" href="https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/AimeeShounPortfolio/index.html">Aimee’s Portfolio</a><button id="equipment">Equipment</button><button id="stations" title="Show or hide informational markers">Stations: on</button><button id="reset">Reset</button></div></header>
+<header><div class="brand"><span class="cross">+</span><div><small>INTERACTIVE 3D EXPERIENCE</small><h1>Medical Laboratory</h1></div></div><div class="actions"><a id="portfolio" href="https://aimeeshoundev.github.io/AimeeShounDev/WebGLBuilds/AimeeShounPortfolio/index.html">Aimee’s Portfolio</a><button id="equipment" title="Center the current task (F)">Focus task</button><button id="stations" title="Show or hide informational markers">Stations: on</button><button id="reset">Reset</button></div></header>
 <dialog id="intro" aria-labelledby="introTitle">
- <div class="lab-heading">Medical Lab VR Experience</div>
+ <div class="lab-heading">Medical Lab Experience</div>
  <div class="welcome">
   <h2 id="introTitle">Welcome to the Medical Lab</h2>
   <p>Load four stacks, fill and incubate them at 33°C, then shake and drain. Follow the checklist and look for <mark>blue highlights</mark> on active equipment.</p>
   <div class="intro-controls">
    <h3>Lab controls</h3>
-   <div class="desktop-help"><b>Desktop</b> WASD to move, Q/E to turn. Drag to look. Click or drag equipment.</div>
-   <div class="touch-help"><b>Touch</b> Use the arrows to walk and turn. Drag to look, tap buttons, and drag equipment.</div>
-   <div><b>VR movement</b> Right stick to walk. Flick the left stick sideways to turn. Push it forward to aim and release to teleport.</div>
-   <div><b>VR controls</b> Pull the trigger to select. Hold grip to move stacks. Press X to show or hide the left-hand checklist.</div>
-   <div><b>Need help?</b> Open the checklist and select Instructions. On desktop, select Equipment for a closer view.</div>
+   <div class="desktop-help"><b>Move and look</b> Use WASD to walk, Q/E to turn, and drag empty space to look around.</div>
+   <div class="touch-help"><b>Move and look</b> Use the arrows to walk and turn. Swipe empty space to look around.</div>
+   <div class="desktop-help"><b>Use equipment</b> Click highlighted buttons, clamps, and doors. Drag stacks and tubing into place.</div>
+   <div class="touch-help"><b>Use equipment</b> Tap highlighted buttons, clamps, and doors. Drag stacks and tubing into place.</div>
+   <div><b>Find your task</b> The camera frames each step. Select Focus task to return to the equipment, or open Checklist for instructions.</div>
   </div>
  </div>
- <div class="dialog-actions"><button id="startExperiment" autofocus>▶ &nbsp; Start Lab Experiment</button><button class="portfolio-return">Back to Aimee’s Portfolio</button></div>
+ <div class="dialog-actions"><button id="startExperiment" autofocus>▶ &nbsp; Start on desktop</button><button id="enterVR" hidden>Enter VR</button><button class="portfolio-return">Back to Aimee’s Portfolio</button></div>
 </dialog>
 <dialog id="success" aria-labelledby="successTitle">
- <div class="lab-heading">Medical Lab VR Experience</div>
+ <div class="lab-heading">Medical Lab Experience</div>
  <div class="success-body">
   <div class="success-check" aria-hidden="true">✓</div>
   <h2 id="successTitle">Experiment Complete!</h2>
@@ -30,7 +30,7 @@
  </div>
  <div class="dialog-actions"><button id="replay" autofocus>↻ &nbsp; Replay Experiment</button><button class="portfolio-return">Back to Aimee’s Portfolio</button></div>
 </dialog>
-<aside id="guide" hidden><div class="guide-header"><strong id="stepNumber"></strong><button id="openChecklist">Checklist</button></div><span id="instruction" aria-live="polite"></span></aside>
+<aside id="guide" hidden><div class="guide-header"><strong id="stepNumber"></strong><button id="openChecklist">Checklist</button></div><span id="instruction" aria-live="polite"></span><progress id="taskProgress" aria-label="Experiment progress"></progress></aside>
 <dialog id="handbook" aria-labelledby="bookTitle">
  <div class="lab-heading"><span id="bookTitle">Experiment Checklist</span><button id="closeBook" aria-label="Close handbook">×</button></div>
  <div id="checklistPage">
@@ -46,6 +46,6 @@
 </dialog>
 <div id="loading" class="overlay"><div class="loadcard"><div class="cross large">+</div><h2>Preparing the laboratory</h2><p id="loadtext">Loading the 3D model and textures…</p><div class="track"><div id="progress"></div></div><p class="muted">A WebGL / WebXR walkthrough</p></div></div>
 <div id="info" hidden><button id="close" aria-label="Close information">×</button><small>LAB STATION</small><h2 id="infoTitle"></h2><p id="infoText"></p></div>
-<footer><div class="controls"><span class="dot"></span><span><b>Desktop:</b> WASD to move · Q/E to turn · drag to look</span><span class="vrhelp"><b>VR:</b> right stick move · left stick turn · push left stick forward or hold click to aim, release to teleport</span></div><div id="vrmount"></div><div id="xrstatus" role="status"></div></footer>
-<div id="touch" aria-label="Touch movement"><button data-key="KeyW">▲</button><div><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div></div>
-<script type="module" src="main.js?v=18"></script></body></html>
+<footer><div class="controls"><span class="desktop-help">WASD to move · Q/E to turn · Drag to look · F to focus · C for checklist</span><span class="touch-help">Arrows to move · Swipe to look · Tap or drag highlighted equipment</span></div><div id="vrmount"></div><div id="xrstatus" role="status"></div></footer>
+<div id="touch" aria-label="Touch movement"><button aria-label="Walk forward" data-key="KeyW">▲</button><div><button aria-label="Turn left" data-key="KeyA">◀</button><button aria-label="Walk backward" data-key="KeyS">▼</button><button aria-label="Turn right" data-key="KeyD">▶</button></div></div>
+<script type="module" src="main.js?v=20"></script></body></html>

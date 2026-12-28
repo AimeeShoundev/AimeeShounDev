@@ -292,7 +292,7 @@ export function installTubing(scene,find,head,clamps){
    release(cancel=false){
      if(!drag)return false;
      const {hand,end,snapped,moved,target}=drag;
-     const connected=!cancel&&(snapped||(end&&!moved));
+     const connected=!cancel&&(snapped||(hand&&end&&!moved));
      if(hand)hand.drag=null;
      drag=null;
      rim.color.setHex(0x159dff);

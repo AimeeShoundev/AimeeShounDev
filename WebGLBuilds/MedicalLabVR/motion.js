@@ -1,11 +1,11 @@
 import {movingShadows} from './lighting.js?v=2';
 import {installDoor} from './doors.js?v=2';
-import {installClamps} from './clamps.js?v=5';
+import {installClamps} from './clamps.js?v=6';
 import {installLatches} from './latches.js?v=2';
-import {installBays} from './bays.js?v=2';
-import {checklist,stepCount} from './hands.js?v=9';
+import {installBays} from './bays.js?v=4';
+import {checklist,stepCount} from './hands.js?v=10';
 import {bounds,center,highlight,fitStack,installLiquid,installThermostat,floorMarker} from './equipment.js?v=4';
-import {installTubing} from './tubing.js?v=10';
+import {installTubing} from './tubing.js?v=11';
 import * as T from 'three';
 
 export function installMotion(lab,scene,texture,obstacles){
@@ -533,13 +533,22 @@ export function installMotion(lab,scene,texture,obstacles){
    bays,reset,release,menu:panel.menu,
    get step(){return step},
    stepCount,
+   get viewKey(){
+     if(step===4&&clampsOpen())return 'connect';
+     return step;
+   },
    get desktopInstruction(){
+     if(step===1)return 'Load all four stacks ('+bays.count+'/4). Drag a stack to an empty bay or click the stack, then the bay.';
+     if(step===4&&clampsOpen())return 'Drag the blue connector to the ring or select the connector, then the ring.';
+     if(step===7)return 'Drag one tube end to the other or select both ends.';
+     if(step===23)return 'Reconnect the blue hose. Drag it to the ring or select both.';
+     if(step===16)return thermostat.temperature===33?'Click ON to start the timer.':'Use the arrows to set 33°C. Current setting '+thermostat.temperature+'°C.';
      if(step===3)return 'Click the cart or drag up to dock it.';
      if(step===12)return 'Click or drag the cart to the incubator.';
      if((step===14||step===19)&&!door.open)return instruction(true);
-     if(step===14)return 'Drag the whole cart sideways into the incubator.';
-     if(step===19)return 'Drag the cart out of the incubator.';
-     if(step===20)return 'Drag the cart back toward the manipulator.';
+     if(step===14)return 'Click the cart or drag it into the incubator.';
+     if(step===19)return 'Click or drag the cart out of the incubator.';
+     if(step===20)return 'Click or drag the cart back to the manipulator.';
      if(step===30)return 'Click or drag the empty cart off the machine.';
      return instruction(true);
    },
@@ -550,13 +559,13 @@ export function installMotion(lab,scene,texture,obstacles){
      if(step===7)return tubing.supplyFocus();
      if(step===26)return drainTarget.position.clone();
      if(step===28)return buttonTarget.position.clone();
-     if(step===27)return jaws.focus(stacks.length-1-drained);
+     if(step===27)return jaws.focus(Math.max(0,stacks.length-1-drained));
      if(step===6||step===9||step===11||step===22||step>=25)return vec(-.05,1.1,-1.16);
      if(step===23)return tubing.focus();
      if(step===21||step===24)return (step===21?buttonTarget:shakeTarget).position.clone();
-     if(step===20)return transfer.position.clone().lerp(dock,.5).setY(.5);
+     if(step===20)return transfer.position.clone().setY(.5);
      if(step===12)return transfer.position.clone().setY(.5);
-     if((step===14||step===19)&&door.open)return transfer.position.clone().lerp(interior,.5).setY(.68);
+     if((step===14||step===19)&&door.open)return transfer.position.clone().setY(.65);
      if((step===16&&door.closed)||step===17)return vec(-2.694,1.395,thermostat.surfaceZ);
      if(step>=13)return vec(-2.81,.8,2.4);
      return targets.find(o=>o.visible&&!doors.some(d=>d.pick===o))?.position.clone();
@@ -585,19 +594,36 @@ export function installMotion(lab,scene,texture,obstacles){
      return (delta,end=false,side=0)=>{
        if(current!==step)return;
        const distance=Math.max(Math.abs(delta),Math.abs(side));
-       if(current===12&&end&&distance<.02){startRolling();return;}
+       if(end&&distance<.02){startRolling();return;}
        if(current===12||current===14||current===19||current===20){
          move(start+distance);
          return;
        }
-       if(end&&Math.abs(delta)<.02)startRolling();
-       else move(start+delta);
+       move(start+delta);
      };
    },
    hit(ray,grip){
      const available=targets.filter(o=>o.visible&&(!tubing.active||!tubing.targets.includes(o)));
      const h=jaws.hit(ray,grip)??(grip&&nearby(ray,grip,available))??ray.intersectObjects(available,false)[0];
      if(h&&h.distance<6)return {kind:'motion',object:h.object,dist:h.distance,activate:h.object.userData.activate};
+   },
+   pointerHit(ray,px){
+     const hit=this.hit(ray);
+     if(hit||!px)return hit;
+     // A small screen-space tolerance keeps the narrow controls usable on touch screens.
+     const candidates=targets.filter(o=>o.visible);
+     if(step===4||step===9||step===27)candidates.push(...jaws.activeTargets());
+     const origin=ray.ray.origin;
+     let closest=null,best=px;
+     for(const object of candidates){
+       if(!object.userData.activate&&!tubing.targets.includes(object))continue;
+       const pos=object.getWorldPosition(vec());
+       const depth=pos.clone().sub(origin).dot(ray.ray.direction);
+       if(depth<=0||depth>6)continue;
+       const distance=ray.ray.distanceToPoint(pos)/depth;
+       if(distance<best){closest=object;best=distance;}
+     }
+     if(closest)return {kind:'motion',object:closest,dist:origin.distanceTo(closest.getWorldPosition(vec())),activate:closest.userData.activate};
    },
    grab(r,a,trigger=false){
      if(r.drag||a?.kind!=='motion')return false;

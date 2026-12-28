@@ -30,6 +30,7 @@ export function installBays(scene,cart,targets,shadow){
    }
    for(const i of items){
      i.group.position.copy(i.home);i.source.visible=true;i.edge.visible=true;
+     i.edge.material.color.setHex(0x159eff);
      shadow(i.index,i.home);
    }
  }
@@ -37,17 +38,19 @@ export function installBays(scene,cart,targets,shadow){
  function begin(object,hand){
    const item=items.find(i=>i.source===object&&i.source.visible);
    if(!item||held)return false;
-   held={item,hand};item.edge.visible=true;return true;
+   held={item,hand};item.edge.visible=true;
+   if(!hand)item.edge.material.color.setHex(0x00ae80);
+   return true;
  }
- function move(ray){
+ function move(ray,tolerance=.145){
    if(!held)return;
    const group=held.item.group;
-   let best=.145;over=null;
+   let best=tolerance;over=null;
    const p=ray.at(1.02,new V());
    for(const s of slots){
      const c=cart.localToWorld(s.local.clone());
      const distance=ray.distanceToPoint(c);
-     if(distance<best&&ray.origin.distanceTo(c)<3){best=distance;over=s.full?null:s;}
+     if(distance<best&&ray.origin.distanceTo(c)<5){best=distance;over=s.full?null:s;}
    }
    if(over)p.copy(cart.localToWorld(over.local.clone())).add(new V(-.065,.055,0));
    p.y=Math.max(.34,p.y);group.position.copy(p);
@@ -61,6 +64,7 @@ export function installBays(scene,cart,targets,shadow){
 
      hand?.source?.gamepad?.hapticActuators?.[0]?.pulse(.55,65);
    }
+   item.edge.material.color.setHex(0x159eff);
    item.edge.visible=item.source.visible;item.group.position.copy(item.home);
    shadow(item.index,item.home,0,item.source.visible);
    held=over=null;
