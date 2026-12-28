@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {bounds,center} from './equipment.js?v=5';
 
-export function installTubing(scene,find,head,clamps){
+export function installTubing(scene,find,head,upper,clamps,drop){
  const vec=(x,y,z)=>new T.Vector3(x,y,z);
  const hose=new T.MeshStandardMaterial({color:0xf8faff,roughness:.42});
  const blue=new T.MeshStandardMaterial({color:0x0878db,roughness:.38});
@@ -13,14 +13,16 @@ export function installTubing(scene,find,head,clamps){
  anchor.z=fitting.max.z;
  find('Grab_Sphere_2').visible=false;
  const home=vec(-.63,1.03,-1.56);
- const port=vec(-.17,1.135,-1.215);
+ const left=center(upper.getObjectByName('StaticMesh17'));
+ const right=center(upper.children.find(o=>o.name.startsWith('rope_connect_no_grabChildActor5')&&o.isMesh));
+ const port=left.clone().add(vec(-.12,0,0));
  const handle=new T.Group();
  handle.name='Tube connector';
  scene.add(handle);
  const manifold=new T.Group();
  manifold.name='Four-clamp manifold';
- head.add(manifold);
- manifold.position.copy(head.worldToLocal(port.clone()));
+ upper.add(manifold);
+ manifold.position.copy(upper.worldToLocal(port.clone()));
 
  function cylinder(parent,material,radius,length,x){
    const mesh=new T.Mesh(new T.CylinderGeometry(radius,radius,length,32),material);
@@ -43,24 +45,22 @@ export function installTubing(scene,find,head,clamps){
  ring.rotation.y=Math.PI/2;
  ring.position.x=.047;
  manifold.add(ring);
- const length=.84;
- const header=new T.LineCurve3(vec(.12,0,0),vec(.12,0,length));
- const bar=new T.Mesh(new T.TubeGeometry(header,64,.019,12,false),hose);
+ const length=right.z-left.z;
+ const header=new T.LineCurve3(left.clone().sub(port),right.clone().sub(port));
+ const bar=new T.Mesh(new T.TubeGeometry(header,64,.012,12,false),hose);
+ bar.name='Clamp manifold tube';
  manifold.add(bar);
- // Link the four white fittings below the upper feed tube.
- const left=center(head.getObjectByName('StaticMesh17')).sub(port);
- const right=center(head.children.find(o=>o.name.startsWith('rope_connect_no_grabChildActor5'))).sub(port);
- const crossTube=new T.Mesh(new T.TubeGeometry(new T.LineCurve3(left,right),64,.012,12,false),hose);
- crossTube.name='Clamp crossover';
- manifold.add(crossTube);
  const stripe=new T.Mesh(new T.CylinderGeometry(.006,.006,length,12),rim);
  stripe.rotation.x=Math.PI/2;
- stripe.position.set(.103,0,length/2);
+ stripe.position.set(.108,0,length/2);
  manifold.add(stripe);
  const caps=head.children.filter(o=>o.name.startsWith('Blue_Caps_Top_')).sort((a,b)=>center(a).z-center(b).z);
  const branches=clamps.map((clamp,i)=>{
+   // The manifold is built in its raised pose. Keep each branch end
+   // inside its cart connector once the upper assembly has descended.
    const cap=center(caps[i]);
-   const path=[vec(port.x+.12,port.y,clamp.z),vec(clamp.x-.035,clamp.y+.08,clamp.z),
+   cap.y+=drop;
+   const path=[header.getPoint((clamp.z-left.z)/length).add(port),
      clamp,vec(cap.x,cap.y+.045,cap.z),cap];
    const curve=new T.CatmullRomCurve3(path.map(p=>p.clone().sub(port)));
    const line=new T.Mesh(new T.TubeGeometry(curve,32,.012,12,false),hose);
@@ -147,12 +147,7 @@ export function installTubing(scene,find,head,clamps){
      stream.visible=last>first;
    };
  }
- const feedFlow=flowPath(bar);
- const crossoverFlow=flowPath(crossTube);
- function headerFlow(fraction){
-   feedFlow(fraction);
-   crossoverFlow(fraction);
- }
+ const headerFlow=flowPath(bar);
  const branchFlows=branches.map(line=>flowPath(line));
  const wasteTank=find('Liquid_Waste_StaticMesh20');
  const tankBounds=bounds(wasteTank);
@@ -207,7 +202,7 @@ export function installTubing(scene,find,head,clamps){
    const time=elapsed-(index===0?travelTime:0);
    const progress=T.MathUtils.clamp(time/branchTime,0,1);
    const from=index===0?0:clamps[index-1].z-port.z;
-   const to=clamps[index].z-port.z;
+   const to=index===branches.length-1?length:clamps[index].z-port.z;
    headerFlow(T.MathUtils.lerp(from,to,progress)/length);
    branchFlows[index]((time-branchTime)/branchTime);
    return Math.max(0,time-2*branchTime);

@@ -5,7 +5,7 @@ import {installLatches} from './latches.js?v=2';
 import {installBays} from './bays.js?v=4';
 import {checklist,stepCount} from './hands.js?v=10';
 import {bounds,center,highlight,fitStack,installLiquid,installThermostat,floorMarker} from './equipment.js?v=5';
-import {installTubing} from './tubing.js?v=12';
+import {installTubing} from './tubing.js?v=13';
 import * as T from 'three';
 
 export function installMotion(lab,scene,texture,obstacles){
@@ -56,27 +56,37 @@ export function installMotion(lab,scene,texture,obstacles){
    position.y+=rail-bounds(part).min.y;
    part.position.copy(part.parent.worldToLocal(position));
  }
- const fitted=parts.filter(o=>/^(Blue_Caps_Top_|Empty_Container_Cell_|Cart_Skeleton_Static_Mesh\d*$|Cart_Base_StaticMesh001$|Wheel_base_StaticMesh|Wheel_[1-4]_StaticMesh|StaticMesh17$|rope_connect_no_grabChildActor5)/.test(o.name));
- // The two foot latches are exported in the locked pose, with pivots
- // outside the cart. Use their actual centers for the sliding motion.
+ const fitted=parts.filter(o=>/^(Blue_Caps_Top_|Empty_Container_Cell_|Cart_Skeleton_Static_Mesh\d*$|Cart_Base_StaticMesh001$|Wheel_base_StaticMesh|Wheel_[1-4]_StaticMesh)/.test(o.name));
+ const upper=pivot(scene,vec(0,0,0),[
+   find('visible_Moving_head2'),find('StaticMesh17'),
+   ...parts.filter(o=>o.name.startsWith('rope_connect_no_grabChildActor5')&&o.isMesh),
+   ...clampGroups
+ ]);
+ const head=pivot(scene,vec(.15,.62,-.83),[find('visible_Moving_head1'),upper,...fitted]);
+ const raisedY=upper.position.y;
+ const drop=Math.min(...clampGroups.map(o=>bounds(o).min.y))-rackRail;
+ const dockSeconds=.8;
+ // The imported pins have remote pivots. Seat their tips in the two bore
+ // centers on the moving head and retract them along the same axes.
  const locks=['Left_FootLatch_StaticMesh','FootLatch_Manipulator_Right_StaticMesh'].map((name,i)=>{
    const part=find(name);
-   const joint=pivot(scene,center(part),[part]);
-   // Bring the catches to the front edge of the base rail.
-   joint.position.x-=.065;
+   const box=bounds(part);
+   const side=i===0?-1:1;
+   const joint=pivot(head,center(part),[part]);
+   const seat=vec(-.054,.188,i===0?-1.008:-.638);
+   seat.z-=side*(box.max.z-box.min.z)/2;
    part.material=new T.MeshStandardMaterial({color:0x435261,metalness:.45,roughness:.42});
    fitted.push(joint);
-   return {joint,rest:joint.position.clone(),side:i===0?-1:1};
+   return {joint,seat:head.worldToLocal(seat),side};
  });
- const head=pivot(scene,vec(.15,.62,-.83),[find('visible_Moving_head1'),find('visible_Moving_head2'),...fitted,...clampGroups]);
- for(const lock of locks)lock.rest.copy(lock.joint.position);
- function seatLocks(amount){
+ function seatDock(amount){
    const t=T.MathUtils.smoothstep(amount,0,1);
-   for(const {joint,rest,side} of locks){
-     joint.position.copy(rest);
-     joint.position.y-=.105*(1-t);
-     joint.position.z+=side*.11*(1-t);
+   upper.position.y=raisedY-drop*t;
+   for(const {joint,seat,side} of locks){
+     joint.position.copy(seat);
+     joint.position.z-=side*.09*(1-t);
    }
+   upper.updateMatrixWorld(true);
  }
  // The exported liquid rigs are unposed. Use the tray geometry for the fill.
  for(const o of parts)if(o.name.startsWith('Liquid_Interaction_ChildActor'))o.visible=false;
@@ -85,7 +95,7 @@ export function installMotion(lab,scene,texture,obstacles){
  let fillElapsed=0;
  const jaws=installClamps(clampGroups);
  const clampsOpen=()=>jaws.opened===clampGroups.length;
- const tubing=installTubing(scene,find,head,jaws.ports);
+ const tubing=installTubing(scene,find,head,upper,jaws.ports,drop);
  targets.push(...tubing.targets);
  const button=machine.getObjectByName('StaticMesh14');
  const buttonTop=button.children.find(o=>o.material.name==='MI_White_Plastic')||button.children[1];
@@ -181,11 +191,10 @@ export function installMotion(lab,scene,texture,obstacles){
    elapsed=progress=0;
    rolling=false;
    if(owner){owner.drag=null;owner=null;}
-   if(step===5||step===22)seatLocks(1);
+   if(step===5||step===22)seatDock(1);
    if(step===4){
-     seatLocks(0);
+     seatDock(0);
      showDocked(true);
-     jaws.update(0,true);
    }
    if(step===12||step===30){
      showDocked(false);
@@ -201,7 +210,7 @@ export function installMotion(lab,scene,texture,obstacles){
      setCart(cart.position);
    }
    if(step===21){
-     seatLocks(0);
+     seatDock(0);
      transfer.visible=false;
      showDocked(true);
      for(let i=0;i<stacks.length;i++)fill(i,1);
@@ -209,7 +218,7 @@ export function installMotion(lab,scene,texture,obstacles){
    }
    tubing.update(step,clampsOpen());
  }
- const buttonTarget=switchTarget(button,()=>step===5||step===10||step===21||step===28,advance,[.18,.2,.19]);
+ const buttonTarget=switchTarget(button,()=>step===5||step===10||(step===21&&elapsed>=dockSeconds)||step===28,advance,[.18,.2,.19]);
  const shakeTarget=switchTarget(shakeButton,()=>step===24,advance,[.18,.2,.19]);
  const shakeColor=new T.MeshStandardMaterial({color:0x168cf4,roughness:.4});
  const cue=new T.Mesh(new T.ConeGeometry(.028,.06,24),new T.MeshBasicMaterial({color:0x008cff,toneMapped:false}));
@@ -330,6 +339,7 @@ export function installMotion(lab,scene,texture,obstacles){
    pumpButton.material.color.setHex(step===8?0x168cff:0x09bd68);
  }
  function instruction(desktop=false){
+   if((step===4||step===21)&&elapsed<dockSeconds)return 'The cart is locking into place.\nWait for the top to connect.';
    if((step===14||step===19)&&!door.open)return 'Open the left door before moving the cart.';
    if(step===16&&!door.closed)return 'Close the left door to use the controls.';
    switch(step){
@@ -380,7 +390,7 @@ export function installMotion(lab,scene,texture,obstacles){
    step=1;elapsed=progress=fillElapsed=0;owner=null;rolling=false;
    panel.reset();latches.reset();bays.reset();jaws.reset();thermostat.reset();
    rotateRack(0);
-   seatLocks(0);
+   seatDock(0);
    head.rotation.z=0;
    shakeButton.position.copy(shakeRest);
    for(const d of doors)d.reset();
@@ -504,7 +514,7 @@ export function installMotion(lab,scene,texture,obstacles){
  }
  function animate(dt){
    elapsed+=dt;
-   if((step===4||step===21)&&elapsed<.65+dt)seatLocks(elapsed/.65);
+   if((step===4||step===21)&&elapsed<dockSeconds+dt)seatDock(elapsed/dockSeconds);
    if(step===17&&thermostat.tick(elapsed)===0)advance();
    if(step===25){
      const duration=shakePoses[shakePoses.length-1][0];
@@ -531,7 +541,7 @@ export function installMotion(lab,scene,texture,obstacles){
        }
      }
    }
-   if(step===4&&!clampsOpen()){
+   if(step===4&&elapsed>=dockSeconds&&!clampsOpen()){
      jaws.update(dt,true);
      if(clampsOpen())tubing.update(step,true);
    }
@@ -539,7 +549,7 @@ export function installMotion(lab,scene,texture,obstacles){
      const t=Math.min(1,elapsed/3.2);
      const ease=t*t*(3-2*t);
      rotateRack(step===11||step===29?1-ease:ease);
-     if(step===11||step===29)seatLocks((3.2-elapsed)/.65);
+     if(step===11||step===29)seatDock((3.2-elapsed)/dockSeconds);
      tubing.follow();
      button.position.copy(buttonRest);
      button.translateZ(.006*Math.sin(Math.PI*Math.min(1,elapsed/.22)));
@@ -566,6 +576,7 @@ export function installMotion(lab,scene,texture,obstacles){
    stepCount,
    get viewKey(){
      if(step===4&&clampsOpen())return 'connect';
+     if(step===21&&elapsed<dockSeconds)return 'docking';
      return step;
    },
    get desktopInstruction(){
@@ -586,13 +597,14 @@ export function installMotion(lab,scene,texture,obstacles){
    focus(){
      if(step===1)return vec(-1.46,.63,-.49);
      if(step===2||step===3||step>=30)return cart.position.clone().setY(.74);
-     if(step===4)return clampsOpen()?tubing.focus():vec(-.04,.97,-.82);
+     if(step===4)return clampsOpen()?tubing.focus():vec(-.04,.87,-.82);
      if(step===7)return tubing.supplyFocus();
      if(step===26)return drainTarget.position.clone();
      if(step===28)return buttonTarget.position.clone();
      if(step===27)return jaws.focus(Math.max(0,stacks.length-1-drained));
      if(step===6||step===9||step===11||step===22||step>=25)return vec(-.05,1.1,-1.16);
      if(step===23)return tubing.focus();
+     if(step===21&&elapsed<dockSeconds)return vec(-.04,.65,-.82);
      if(step===21||step===24)return (step===21?buttonTarget:shakeTarget).position.clone();
      if(step===12||step===20)return dock.clone().lerp(incubatorStop,.5).setY(.65);
      if((step===14||step===19)&&door.open)return transfer.position.clone().setY(.65);

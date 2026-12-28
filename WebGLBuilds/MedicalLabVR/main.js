@@ -2,7 +2,7 @@ import {installLighting,bakeFloor} from './lighting.js?v=2';
 import {hand} from './hands.js?v=11';
 import {labPanel,steps,browserTopics} from './lab-ui.js?v=5';
 import {createTeleport} from './teleport.js?v=2';
-import {installMotion} from './motion.js?v=21';
+import {installMotion} from './motion.js?v=22';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -595,6 +595,7 @@ function focusTask(){
  if(motion.step===26)offset.set(-.93,0,.25);
  if(motion.step===28)offset.set(-.85,0,-.22);
  if([5,10,21,24].includes(motion.step))offset.set(-.83,0,-.23);
+ if(motion.viewKey==='docking')offset.set(-1.55,0,.05);
  if(motion.step===7)offset.set(-1.1,0,.1);
  if(motion.step===8)offset.set(-.94,0,.18);
  if(motion.step===27)offset.set(-1.25,0,.27);
