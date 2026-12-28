@@ -1,8 +1,8 @@
 import {installLighting,bakeFloor} from './lighting.js?v=2';
-import {hand} from './hands.js?v=10';
-import {labPanel,steps,browserTopics} from './lab-ui.js?v=4';
+import {hand} from './hands.js?v=11';
+import {labPanel,steps,browserTopics} from './lab-ui.js?v=5';
 import {createTeleport} from './teleport.js?v=2';
-import {installMotion} from './motion.js?v=20';
+import {installMotion} from './motion.js?v=21';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -64,10 +64,17 @@ function showTopic(topic){
    $('cards').append(card);
  }
 }
+const stations=[],markerGroup=new THREE.Group();
+scene.add(markerGroup);
+function resizeMarkers(){
+ const size=renderer.xr.isPresenting||document.body.dataset.input==='touch' ? .30 : .17;
+ for(const marker of stations)marker.scale.set(size,size,1);
+}
 function setInput(touch){
  const input=touch?'touch':'mouse';
  if(document.body.dataset.input===input)return;
  document.body.dataset.input=input;
+ resizeMarkers();
  $('startExperiment').textContent=touch?'▶  Start on touch screen':'▶  Start on desktop';
  topics=browserTopics(touch);
  $('topics').replaceChildren();
@@ -119,8 +126,6 @@ function addPortfolioSign(){
  portfolioSign.position.copy(pos);
  scene.add(portfolioSign);
 }
-const stations=[],markerGroup=new THREE.Group();
-scene.add(markerGroup);
 let vrDialog=null,vrIntroPending=false,completionShown=false;
 function dismissVRDialog(){
  vrDialog?.dispose();
@@ -266,7 +271,8 @@ function applyReferenceLook(){
 }
 function markerTexture(i){return canvasTex(256,256,(g,w,h)=>{g.clearRect(0,0,w,h);g.beginPath();g.arc(128,128,91,0,Math.PI*2);g.fillStyle='#103944';g.fill();g.lineWidth=10;g.strokeStyle='#8be9df';g.stroke();g.fillStyle='#f5ffff';g.font='bold 94px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('i',128,126);});}
 const sharedMarker=markerTexture();
-for(const s of data){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:sharedMarker,transparent:true,depthWrite:false,depthTest:true}));sp.position.set(...s.pos);sp.scale.set(.30,.30,1);sp.userData.station=s;markerGroup.add(sp);stations.push(sp);}
+for(const s of data){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:sharedMarker,transparent:true,depthWrite:false,depthTest:true}));sp.position.set(...s.pos);sp.userData.station=s;markerGroup.add(sp);stations.push(sp);}
+resizeMarkers();
 function openInfo(s){
  if(renderer.xr.isPresenting){
    showVRDialog('station',renderer.xr.getFrame(),s);
@@ -315,8 +321,8 @@ if(navigator.xr){
    };
  }).catch(error=>console.warn('VR support check failed',error));
 }
-renderer.xr.addEventListener('sessionstart',()=>{cancelPointer();vrIntroPending=true;$('intro').close();hideInfo();camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.position.copy(spawn);rig.rotation.y=spawnYaw;keys.clear();});
-renderer.xr.addEventListener('sessionend',()=>{vrIntroPending=false;reset();});
+renderer.xr.addEventListener('sessionstart',()=>{resizeMarkers();cancelPointer();vrIntroPending=true;$('intro').close();hideInfo();camera.position.set(0,0,0);camera.rotation.set(0,0,0);rig.position.copy(spawn);rig.rotation.y=spawnYaw;keys.clear();});
+renderer.xr.addEventListener('sessionend',()=>{resizeMarkers();vrIntroPending=false;reset();});
 const keys=new Set();window.addEventListener('keydown',e=>{if(!renderer.xr.isPresenting&&loaded&&!document.querySelector('dialog[open]')&&!e.repeat){if(e.code==='KeyF')focusTask();if(e.code==='KeyC')$('openChecklist').click();}if(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();keys.add(e.code);}if(e.code==='Escape'){hideInfo();cancelPointer();}});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
 for(const b of document.querySelectorAll('[data-key]')){b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(b.dataset.key);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>keys.delete(b.dataset.key));}
 const ray=new THREE.Raycaster();const moveRay=new THREE.Raycaster();const v=new THREE.Vector3();const radius=.18;
@@ -579,9 +585,12 @@ function focusTask(){
  const incubator=motion.step>=13&&motion.step<=19;
  const close=motion.step===16||motion.step===17;
  const offset=incubator?new THREE.Vector3(0,0,close?-.55:-1.85):new THREE.Vector3(motion.step===1?-1.65:-1.3,0,.12);
- if(motion.step===12)offset.set(-2.25,0,-.58);
+ const travel=motion.step===12||motion.step===20;
+ if(travel){
+   offset.set(-3.85,.7,-2.65);
+   if(camera.aspect<.85)offset.set(-3.85,.85,.58);
+ }
  if(motion.step===14||motion.step===19)offset.set(-1.1,0,-1.75);
- if(motion.step===20)offset.set(-1.25,0,-1.6);
  if(motion.step>=25)offset.set(-2.1,0,.56);
  if(motion.step===26)offset.set(-.93,0,.25);
  if(motion.step===28)offset.set(-.85,0,-.22);
@@ -591,12 +600,13 @@ function focusTask(){
  if(motion.step===27)offset.set(-1.25,0,.27);
  if(motion.step===15)offset.set(-1.15,0,-1.68);
  if(motion.step===1)offset.set(-1.82,0,.16);
- if(camera.aspect<.85){
+ if(camera.aspect<.85&&!travel){
    offset.multiplyScalar(Math.min(1.8,.85/camera.aspect));
    if(motion.step===1)target.z+=.16;
  }
- rig.position.copy(target).add(offset).setY(0);
+ rig.position.copy(target).add(offset).setY(offset.y);
+ offset.y=0;
  rig.rotation.y=Math.atan2(offset.x,offset.z);
- camera.rotation.x=pitch=Math.atan2(target.y-camera.position.y,offset.length());
+ camera.rotation.x=pitch=Math.atan2(target.y-rig.position.y-camera.position.y,offset.length());
  camera.updateMatrixWorld(true);
 }

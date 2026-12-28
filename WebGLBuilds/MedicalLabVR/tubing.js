@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {bounds,center} from './equipment.js?v=4';
+import {bounds,center} from './equipment.js?v=5';
 
 export function installTubing(scene,find,head,clamps){
  const vec=(x,y,z)=>new T.Vector3(x,y,z);
@@ -47,6 +47,12 @@ export function installTubing(scene,find,head,clamps){
  const header=new T.LineCurve3(vec(.12,0,0),vec(.12,0,length));
  const bar=new T.Mesh(new T.TubeGeometry(header,64,.019,12,false),hose);
  manifold.add(bar);
+ // Link the four white fittings below the upper feed tube.
+ const left=center(head.getObjectByName('StaticMesh17')).sub(port);
+ const right=center(head.children.find(o=>o.name.startsWith('rope_connect_no_grabChildActor5'))).sub(port);
+ const crossTube=new T.Mesh(new T.TubeGeometry(new T.LineCurve3(left,right),64,.012,12,false),hose);
+ crossTube.name='Clamp crossover';
+ manifold.add(crossTube);
  const stripe=new T.Mesh(new T.CylinderGeometry(.006,.006,length,12),rim);
  stripe.rotation.x=Math.PI/2;
  stripe.position.set(.103,0,length/2);
@@ -134,13 +140,19 @@ export function installTubing(scene,find,head,clamps){
    const stream=new T.Mesh(geometry,red);
    tube.add(stream);
    const stride=radialSegments*6;
-   return fraction=>{
-     const count=Math.round(T.MathUtils.clamp(fraction,0,1)*tubularSegments)*stride;
-     geometry.setDrawRange(reverse?geometry.index.count-count:0,count);
-     stream.visible=count>0;
+   return (fraction,start=0)=>{
+     const first=Math.round(T.MathUtils.clamp(start,0,1)*tubularSegments)*stride;
+     const last=Math.round(T.MathUtils.clamp(fraction,0,1)*tubularSegments)*stride;
+     geometry.setDrawRange(reverse?geometry.index.count-last:first,Math.max(0,last-first));
+     stream.visible=last>first;
    };
  }
- const headerFlow=flowPath(bar);
+ const feedFlow=flowPath(bar);
+ const crossoverFlow=flowPath(crossTube);
+ function headerFlow(fraction){
+   feedFlow(fraction);
+   crossoverFlow(fraction);
+ }
  const branchFlows=branches.map(line=>flowPath(line));
  const wasteTank=find('Liquid_Waste_StaticMesh20');
  const tankBounds=bounds(wasteTank);
@@ -167,17 +179,23 @@ export function installTubing(scene,find,head,clamps){
  scene.add(collected);
  let drainLead;
  function drain(index,amount){
-   const fraction=(branches.length-1-index+amount)/branches.length;
-   const to=(clamps[index].z-port.z)/length;
+   const to=index===branches.length-1?1:(clamps[index].z-port.z)/length;
    const from=index===0?0:(clamps[index-1].z-port.z)/length;
-   if(index<branches.length-1)branchFlows[index+1](0);
-   branchFlows[index](1-amount);
-   headerFlow(T.MathUtils.lerp(to,from,amount));
-   drainLead(fraction<.9?fraction*12:(1-fraction)*10);
-   wasteFlow(fraction<.9?fraction*10:(1-fraction)*10);
+   // Each horizontal branch empties before the shared vertical run.
+   branchFlows[index](1-Math.min(1,amount*2));
+   headerFlow(T.MathUtils.lerp(to,from,Math.max(0,amount*2-1)));
+ }
+ function flush(seconds){
+   // Send the last liquid through the pump and into the waste bottle
+   // only after the last branch and the vertical manifold are clear.
+   const t=Math.min(1,seconds/2.4);
+   drainLead(t*3,(t-.42)*3);
+   wasteFlow((t-.33)*3,(t-.67)*3);
+   const fraction=T.MathUtils.smoothstep(t,.55,1);
    collected.visible=fraction>0;
    collected.scale.y=(fillLimit-.005)*fraction;
    collected.position.set(tankCenter.x,.005+collected.scale.y/2,tankCenter.z);
+   return t===1;
  }
  let inletFlows=[];
  const travelTime=2.2,branchTime=.55;
@@ -269,7 +287,7 @@ export function installTubing(scene,find,head,clamps){
    }
  }
  return {
-   targets:[pick,main.target,liquid.target],update,flow,drain,
+   targets:[pick,main.target,liquid.target],update,flow,drain,flush,
    get hand(){return drag?.hand},
    get active(){return !!drag},
    focus:()=>home.clone().lerp(rackSocket(),.5),

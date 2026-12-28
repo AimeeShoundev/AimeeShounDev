@@ -197,3 +197,22 @@ body[data-input="mouse"] #touch{display:none}
  .dialog-actions{padding:10px 16px}
  .dialog-actions button{font-size:14px;padding:9px}
 }
+body[data-input="touch"] #touch button{
+ width:clamp(60px,16vw,76px);
+ height:clamp(60px,16vw,76px);
+ font-size:25px;
+ border-radius:14px;
+}
+body[data-input="touch"] #guide{font-size:17px;line-height:1.32}
+body[data-input="touch"] #guide button{font-size:15px;min-height:42px}
+body[data-input="touch"] #guide span{padding:12px 14px}
+@media(max-height:500px) and (orientation:landscape){
+ body[data-input="touch"] #guide{width:min(29vw,250px);font-size:15px}
+ body[data-input="touch"] #guide span{padding:7px 9px}
+ body[data-input="touch"] #guide button{font-size:13px;min-height:36px}
+ body[data-input="touch"] #touch button{
+   width:clamp(48px,14vh,60px);
+   height:clamp(48px,14vh,60px);
+   font-size:21px;
+ }
+}

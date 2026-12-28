@@ -4,8 +4,8 @@ import {installClamps} from './clamps.js?v=6';
 import {installLatches} from './latches.js?v=2';
 import {installBays} from './bays.js?v=4';
 import {checklist,stepCount} from './hands.js?v=10';
-import {bounds,center,highlight,fitStack,installLiquid,installThermostat,floorMarker} from './equipment.js?v=4';
-import {installTubing} from './tubing.js?v=11';
+import {bounds,center,highlight,fitStack,installLiquid,installThermostat,floorMarker} from './equipment.js?v=5';
+import {installTubing} from './tubing.js?v=12';
 import * as T from 'three';
 
 export function installMotion(lab,scene,texture,obstacles){
@@ -56,8 +56,28 @@ export function installMotion(lab,scene,texture,obstacles){
    position.y+=rail-bounds(part).min.y;
    part.position.copy(part.parent.worldToLocal(position));
  }
- const fitted=parts.filter(o=>/^(Blue_Caps_Top_|Empty_Container_Cell_|Cart_Skeleton_Static_Mesh\d*$|Cart_Base_StaticMesh001$|Wheel_base_StaticMesh|Wheel_[1-4]_StaticMesh|FootLatch_Manipulator_Right|Left_FootLatch_StaticMesh|StaticMesh17$|rope_connect_no_grabChildActor5)/.test(o.name));
+ const fitted=parts.filter(o=>/^(Blue_Caps_Top_|Empty_Container_Cell_|Cart_Skeleton_Static_Mesh\d*$|Cart_Base_StaticMesh001$|Wheel_base_StaticMesh|Wheel_[1-4]_StaticMesh|StaticMesh17$|rope_connect_no_grabChildActor5)/.test(o.name));
+ // The two foot latches are exported in the locked pose, with pivots
+ // outside the cart. Use their actual centers for the sliding motion.
+ const locks=['Left_FootLatch_StaticMesh','FootLatch_Manipulator_Right_StaticMesh'].map((name,i)=>{
+   const part=find(name);
+   const joint=pivot(scene,center(part),[part]);
+   // Bring the catches to the front edge of the base rail.
+   joint.position.x-=.065;
+   part.material=new T.MeshStandardMaterial({color:0x435261,metalness:.45,roughness:.42});
+   fitted.push(joint);
+   return {joint,rest:joint.position.clone(),side:i===0?-1:1};
+ });
  const head=pivot(scene,vec(.15,.62,-.83),[find('visible_Moving_head1'),find('visible_Moving_head2'),...fitted,...clampGroups]);
+ for(const lock of locks)lock.rest.copy(lock.joint.position);
+ function seatLocks(amount){
+   const t=T.MathUtils.smoothstep(amount,0,1);
+   for(const {joint,rest,side} of locks){
+     joint.position.copy(rest);
+     joint.position.y-=.105*(1-t);
+     joint.position.z+=side*.11*(1-t);
+   }
+ }
  // The exported liquid rigs are unposed. Use the tray geometry for the fill.
  for(const o of parts)if(o.name.startsWith('Liquid_Interaction_ChildActor'))o.visible=false;
  const fill=installLiquid(head,stacks);
@@ -75,7 +95,6 @@ export function installMotion(lab,scene,texture,obstacles){
  const shakeRest=shakeButton.position.clone();
  const shakeTop=shakeButton.children[1];
  const shakeMaterial=shakeTop.material;
- const standOutlines=parts.filter(o=>/^Manipulator_RightSide_(Base_StaticMesh\d*|Front_Panel_StaticMesh3)$/.test(o.name)).map(highlight);
  const pump=find('Manipulator_Pump_Base_StaticMesh1');
  const doorPart=find('Incubator_Left_Door');
  const door=installDoor(scene,doorPart,1);
@@ -162,7 +181,9 @@ export function installMotion(lab,scene,texture,obstacles){
    elapsed=progress=0;
    rolling=false;
    if(owner){owner.drag=null;owner=null;}
+   if(step===5||step===22)seatLocks(1);
    if(step===4){
+     seatLocks(0);
      showDocked(true);
      jaws.update(0,true);
    }
@@ -180,6 +201,7 @@ export function installMotion(lab,scene,texture,obstacles){
      setCart(cart.position);
    }
    if(step===21){
+     seatLocks(0);
      transfer.visible=false;
      showDocked(true);
      for(let i=0;i<stacks.length;i++)fill(i,1);
@@ -200,7 +222,7 @@ export function installMotion(lab,scene,texture,obstacles){
  pumpButton.position.copy(center(find('Button_Scene_9_Button_StaticMesh_button')));
  pumpButton.position.x=bounds(pump).min.x-.012;
  scene.add(pumpButton);
- const pumpTarget=switchTarget(pump,()=>step===8,advance,[.41,.27,.44]);
+ const pumpTarget=switchTarget(pumpButton,()=>step===8,advance,[.14,.13,.15],false);
  const drainTarget=switchTarget(pumpButton,()=>step===26,advance,[.14,.13,.15],false);
  const drainBounds=bounds(pumpButton).expandByScalar(.035);
 
@@ -284,7 +306,7 @@ export function installMotion(lab,scene,texture,obstacles){
    const route=routes[step];
    pushTarget.visible=!!canMove()&&!rolling&&!owner;
    if(route){
-     const b=bounds(route.part===cart?cart:route.part);
+     const b=bounds(route.part);
      b.getCenter(pushTarget.position);
      b.getSize(pushTarget.scale);
      pushTarget.scale.y=Math.max(.85,pushTarget.scale.y);
@@ -295,15 +317,17 @@ export function installMotion(lab,scene,texture,obstacles){
    marker.visible=step===12||step===20;
    if(marker.visible)marker.position.copy(route.to);
    for(const refresh of switches)refresh();
-   const activeButton=drainTarget.visible?drainTarget:shakeTarget.visible?shakeTarget:buttonTarget;
+   const activeButton=pumpTarget.visible?pumpTarget:drainTarget.visible?drainTarget:shakeTarget.visible?shakeTarget:buttonTarget;
    cue.visible=activeButton.visible;
-   cue.position.copy(activeButton.position).add(vec(0,.085,0));
+   if(cue.visible){
+     cue.position.copy(activeButton.position);
+     cue.position.y+=.085;
+     if(pumpTarget.visible||drainTarget.visible)cue.position.x-=.025;
+   }
    shakeTop.material=shakeTarget.visible?shakeColor:shakeMaterial;
 
    pumpButton.visible=step===8||step===9||step===26||step===27;
    pumpButton.material.color.setHex(step===8?0x168cff:0x09bd68);
-   const pressing=(step===6||step===11||step===22||step===25||step===29)&&elapsed<.3;
-   for(const outline of standOutlines)outline(buttonTarget.visible||shakeTarget.visible||pressing);
  }
  function instruction(desktop=false){
    if((step===14||step===19)&&!door.open)return 'Open the left door before moving the cart.';
@@ -340,7 +364,9 @@ export function installMotion(lab,scene,texture,obstacles){
      case 24:return 'Press the highlighted button beside\nthe blue lock button to shake the rack.';
      case 25:return 'The rack is shaking.';
      case 26:return 'Press the green button on the left pump.\nThen open the clamps from top to bottom.';
-     case 27:return jaws.opened>drained?'Draining stack '+(drained+1)+' of 4.\nWait for the next blue clamp.':
+     case 27:
+       if(drained===stacks.length)return 'All four stacks are empty.\nLiquid is flowing into the waste bottle.';
+       return jaws.opened>drained?'Draining stack '+(drained+1)+' of 4.\nWait for the next blue clamp.':
        'Open the blue clamp on stack '+(drained+1)+' of 4.\nStart at the top and work down.';
      case 28:return 'Press the blue button on the right stand\nto lower the empty rack.';
      case 29:return 'The rack is lowering.';
@@ -354,6 +380,7 @@ export function installMotion(lab,scene,texture,obstacles){
    step=1;elapsed=progress=fillElapsed=0;owner=null;rolling=false;
    panel.reset();latches.reset();bays.reset();jaws.reset();thermostat.reset();
    rotateRack(0);
+   seatLocks(0);
    head.rotation.z=0;
    shakeButton.position.copy(shakeRest);
    for(const d of doors)d.reset();
@@ -477,6 +504,7 @@ export function installMotion(lab,scene,texture,obstacles){
  }
  function animate(dt){
    elapsed+=dt;
+   if((step===4||step===21)&&elapsed<.65+dt)seatLocks(elapsed/.65);
    if(step===17&&thermostat.tick(elapsed)===0)advance();
    if(step===25){
      const duration=shakePoses[shakePoses.length-1][0];
@@ -485,7 +513,10 @@ export function installMotion(lab,scene,texture,obstacles){
      shakeButton.translateZ(.006*Math.sin(Math.PI*Math.min(1,elapsed/.22)));
      if(elapsed>=duration)advance();
    }
-   if(step===27){
+   if(step===27&&drained===stacks.length){
+     drainTime+=dt;
+     if(tubing.flush(drainTime))advance();
+   }else if(step===27){
      const index=stacks.length-1-drained;
      jaws.update(dt,false,false,index);
      if(jaws.opened>drained){
@@ -496,8 +527,7 @@ export function installMotion(lab,scene,texture,obstacles){
        if(amount===1){
          drained++;
          drainTime=0;
-         if(drained===stacks.length)advance();
-         else jaws.update(0,false,false,index-1);
+         if(drained<stacks.length)jaws.update(0,false,false,index-1);
        }
      }
    }
@@ -509,6 +539,7 @@ export function installMotion(lab,scene,texture,obstacles){
      const t=Math.min(1,elapsed/3.2);
      const ease=t*t*(3-2*t);
      rotateRack(step===11||step===29?1-ease:ease);
+     if(step===11||step===29)seatLocks((3.2-elapsed)/.65);
      tubing.follow();
      button.position.copy(buttonRest);
      button.translateZ(.006*Math.sin(Math.PI*Math.min(1,elapsed/.22)));
@@ -563,8 +594,7 @@ export function installMotion(lab,scene,texture,obstacles){
      if(step===6||step===9||step===11||step===22||step>=25)return vec(-.05,1.1,-1.16);
      if(step===23)return tubing.focus();
      if(step===21||step===24)return (step===21?buttonTarget:shakeTarget).position.clone();
-     if(step===20)return transfer.position.clone().setY(.5);
-     if(step===12)return transfer.position.clone().setY(.5);
+     if(step===12||step===20)return dock.clone().lerp(incubatorStop,.5).setY(.65);
      if((step===14||step===19)&&door.open)return transfer.position.clone().setY(.65);
      if((step===16&&door.closed)||step===17)return vec(-2.694,1.395,thermostat.surfaceZ);
      if(step>=13)return vec(-2.81,.8,2.4);
@@ -594,9 +624,10 @@ export function installMotion(lab,scene,texture,obstacles){
      return (delta,end=false,side=0)=>{
        if(current!==step)return;
        const distance=Math.max(Math.abs(delta),Math.abs(side));
-       if(end&&distance<.02){startRolling();return;}
-       if(current===12||current===14||current===19||current===20){
+       if(end&&distance<.035){startRolling();return;}
+       if(current===12||current===14||current===19||current===20||current===30){
          move(start+distance);
+         if(end&&current===30&&step===30&&distance>.15)startRolling();
          return;
        }
        move(start+delta);

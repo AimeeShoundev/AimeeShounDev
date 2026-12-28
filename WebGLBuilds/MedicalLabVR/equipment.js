@@ -102,8 +102,10 @@ export function installThermostat(scene,find,texture){
    g.fillStyle='#131c22';g.fillRect(20,42,386,145);
    g.fillStyle='#effc7a';g.font='bold 82px monospace';
    g.fillText(temperature.toFixed(1)+' °C',40,142);
-   g.fillStyle='#184465';g.font='bold 44px system-ui';
-   g.fillText(remaining===null?'Target 33°C':remaining>0?'00:'+String(remaining).padStart(2,'0'):'READY',42,265);
+   const counting=remaining!==null&&remaining>0;
+   g.fillStyle=counting?'#ba1226':'#184465';
+   g.font=counting?'bold 96px monospace':'bold 44px system-ui';
+   g.fillText(remaining===null?'Target 33°C':counting?'00:'+String(remaining).padStart(2,'0'):'READY',42,counting?289:265);
    display.needsUpdate=true;
  }
  return {

@@ -162,10 +162,10 @@ export function labPanel(scene,texture,kind,station){
  function stationInfo(){
    header('Lab Station');
    button('dismiss','×',1249,18,155,120);
-   rect(60,165,1320,685,'#fff',26,navy);
-   text(station.title,118,285,64,navy,'left',1200);
-   wrap(station.text,118,415,1190,49);
-   text('Point at × and pull the trigger to close.',720,775,36,blue,'center');
+   rect(60,165,1320,635,'#fff',26,navy);
+   text(station.title,118,309,64,navy,'left',1200);
+   wrap(station.text,118,450,1190,49);
+
  }
  function intro(){
    header('Medical Lab VR Experience');
