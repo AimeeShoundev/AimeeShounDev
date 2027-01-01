@@ -1,0 +1,39 @@
+<meta charset="utf-8">
+<iframe src="./" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>
+<script>
+const w=document.querySelector('iframe').contentWindow
+const get=id=>w.document.getElementById(id)
+const report=txt=>document.body.insertAdjacentHTML('beforeend','<pre style="position:fixed;top:10px;left:10px;color:white;background:black">'+txt+'</pre>')
+function check(){
+ if(!get('start')||get('start').disabled) return requestAnimationFrame(check)
+ w.addEventListener('error',e=>report(e.message))
+ get('start').click()
+ const {world,ride,score,targets,clowns,gun,shoot,frame,renderer}=w.inspect()
+ renderer.setAnimationLoop(null)
+ let time=w.performance.now()
+ requestAnimationFrame(()=>{
+    try{
+     for(let i=0;i<32;i++)frame(time+=50)
+     const enemy=[...clowns.active].find(e=>e.type==='peekaboo')
+     const mesh=enemy.model.parts[0]
+     const point=()=>mesh.localToWorld(enemy.position.clone().set(0,.14,0)).project(world.camera)
+     const p=point()
+     shoot(p.x,p.y)
+     if(enemy.hp!==1||world.damage.size!==1||!enemy.drift)throw Error('hit missing')
+     const first=world.damage.get(enemy.position)
+     const x=first.sprite.position.clone()
+     frame(time+=50)
+     if(first.sprite.position.distanceTo(x)<.1||enemy.model.material.color.g>.2)throw Error('no follow or flash')
+     if(location.search==='?2'){
+       const p=point()
+       shoot(p.x,p.y)
+       if(!enemy.defeated||world.damage.size!==1||score.kills.peekaboo!==1)throw Error('no defeat')
+       frame(time+=50)
+     }
+     const draw=()=>{renderer.render(world.scene,world.camera);requestAnimationFrame(draw)}
+     draw()
+    }catch(e){report(e.stack)}
+ })
+}
+requestAnimationFrame(check)
+</script>

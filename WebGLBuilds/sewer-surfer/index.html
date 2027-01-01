@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sewer Surfer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas aria-label="First-person sewer ride"></canvas>
+  <main>
+    <section id="menu">
+      <img id="title" src="assets/Title.png" alt="Sewer Surfer">
+      <p id="description">Ride the tube. Survive six sectors. Defeat the Ringmaster and reach daylight.</p>
+      <div id="controls">A / D steer · W centers · S brakes · Click or Space to shoot · Collect glowing orbs</div>
+      <div id="results" hidden>
+        <strong>Escaped into daylight!</strong>
+        <strong id="record" hidden>NEW HIGH SCORE!</strong>
+        <div class="final">Final score <strong id="finalScore"></strong></div>
+        <dl>
+          <dt>Personal best</dt><dd id="best"></dd>
+          <dt>Distance</dt><dd id="finalDistance"></dd>
+          <dt>Accuracy</dt><dd id="accuracy"></dd>
+          <dt>Highest combo</dt><dd id="highest"></dd>
+          <dt>Enemies defeated</dt><dd id="hits"></dd>
+          <dt>Spiders</dt><dd id="spider"></dd>
+          <dt>Mice</dt><dd id="mouse"></dd>
+          <dt>Cockroaches</dt><dd id="cockroach"></dd>
+          <dt>Clowns</dt><dd id="clowns"></dd>
+          <dt>Near misses</dt><dd id="nearMisses"></dd>
+        </dl>
+      </div>
+      <button id="start" disabled>Loading…</button>
+      <div class="settings" id="settings">
+        <button id="vr" hidden>Enter VR</button>
+        <button id="sound" aria-pressed="true">Sound on</button>
+        <label>Music <input id="volume" type="range" min="0" max="100" value="100"></label>
+        <label>Field of view <input id="fov" type="range" min="68" max="100" value="84"><output id="angle">84°</output></label>
+      </div>
+    </section>
+    <section id="upgrades" hidden>
+      <h2 id="sectorName"></h2>
+      <button data-upgrade="board">Faster board <small>+8% speed</small></button>
+      <button data-upgrade="grip">Sharper steering <small>+10% lateral speed</small></button>
+      <button data-upgrade="shield">Extra shield <small>Block one hit</small></button>
+    </section>
+    <section id="hud" hidden>
+      <div id="damage" hidden></div>
+      <div id="speedLines" hidden></div>
+      <div class="stats"><strong id="score">0</strong><span id="combo" hidden></span><span id="power" hidden></span><span id="health"></span><span id="distance">0 m</span></div>
+      <div id="tips"></div>
+      <div id="feedback" aria-hidden="true"></div>
+      <button id="pause" aria-label="Pause">Ⅱ</button>
+      <button id="mute" aria-label="Mute audio" aria-pressed="false" title="Mute audio">♪</button>
+    </section>
+  </main>
+  <script type="module" src="game.mjs"></script>
+</body>
+</html>
