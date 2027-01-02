@@ -46,6 +46,35 @@ export class AudioEnvironment {
       const phase = 2 * Math.PI * (400 * t + 7 * Math.sin(9 * t) + .45 * Math.sin(46 * t))
       return (Math.sin(phase) + .5 * Math.sin(phase * 2) + noise() * .28) * Math.sin(pulse * Math.PI / .21) * (1 - t / 1.2)
     })
+    // Extra feedback sounds
+    this.pestHit = buffer(context, .18, t => (Math.sin(2 * Math.PI * 420 * t) + noise() * .4) * Math.exp(-t * 22))
+    this.crit = buffer(context, .32, t => {
+      const tone = Math.sin(2 * Math.PI * 880 * t) + .6 * Math.sin(2 * Math.PI * 1320 * t)
+      return tone * Math.min(1, t * 300) * Math.exp(-t * 12)
+    })
+    this.gem = buffer(context, .28, t => {
+      const tone = Math.sin(2 * Math.PI * 1046 * t) + .5 * Math.sin(2 * Math.PI * 1568 * t)
+      return tone * Math.min(1, t * 400) * Math.exp(-t * 14)
+    })
+    this.hurt = buffer(context, .35, t => (noise() * .6 + Math.sin(2 * Math.PI * 180 * t)) * Math.exp(-t * 8))
+    // Water impact when things fall in
+    this.waterHit = buffer(context, .55, t => {
+      const splash = noise() * Math.sin(Math.PI * Math.min(1, t / .15)) * Math.exp(-t * 4)
+      const bubble = Math.sin(2 * Math.PI * (120 + 80 * t) * t) * Math.exp(-t * 6) * .4
+      return splash + bubble
+    })
+    // Power-up whoosh
+    this.whoosh = buffer(context, .4, t => {
+      const sweep = Math.sin(2 * Math.PI * (200 + 600 * t) * t)
+      const noisePart = noise() * .3 * Math.exp(-t * 5)
+      return (sweep * .6 + noisePart) * Math.min(1, t * 20) * Math.exp(-t * 6)
+    })
+    // Low health heartbeat
+    this.heartbeat = buffer(context, .6, t => {
+      const beat = t < .15 ? Math.sin(2 * Math.PI * 60 * t) * Math.exp(-t * 18) : 0
+      const second = t > .18 && t < .32 ? Math.sin(2 * Math.PI * 50 * (t - .18)) * Math.exp(-(t - .18) * 22) * .7 : 0
+      return beat + second
+    })
     const reverb = context.createConvolver()
     reverb.buffer = buffer(context, 1.3, t => noise() * Math.exp(-t * 4.5))
     const wet = context.createGain()
@@ -95,6 +124,22 @@ export class AudioEnvironment {
 
   fire(pan) {
     this.effect(this.shot, .35, pan * .5)
+  }
+
+  pestHit(pan) {
+    this.effect(this.pestHit, .4, pan, .9 + Math.random() * .2)
+  }
+
+  critHit(pan) {
+    this.effect(this.crit, .5, pan, 1.1)
+  }
+
+  gemPickup(pan) {
+    this.effect(this.gem, .35, pan, 1)
+  }
+
+  hurt(pan) {
+    this.effect(this.hurt, .45, pan, .85)
   }
 
   clownSound(type, side) {

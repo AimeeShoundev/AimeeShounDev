@@ -92,7 +92,9 @@ export class Targets {
 
   update(ride, dt) {
     for (const model of this.falling) {
+      model.update(0, dt)
       if (ride.finished || model.fall(dt)) {
+        if (this.world.environment) this.world.environment.waterImpact(0)
         model.dispose()
         this.falling.delete(model)
       }

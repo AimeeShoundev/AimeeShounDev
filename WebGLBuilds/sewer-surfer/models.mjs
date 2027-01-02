@@ -87,6 +87,13 @@ export class AnimatedPest {
     } else {
       this.setSpider(true)
     }
+    // Clone materials so flash only affects this instance
+    this.root.traverse(mesh => {
+      if (mesh.isMesh && mesh.material) {
+        if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(m => m.clone())
+        else mesh.material = mesh.material.clone()
+      }
+    })
   }
 
   setSpider(distant) {
@@ -101,6 +108,13 @@ export class AnimatedPest {
     this.root.add(model)
     this.mixer = new THREE.AnimationMixer(model)
     this.action = null
+    // Unique materials for flash
+    model.traverse(mesh => {
+      if (mesh.isMesh && mesh.material) {
+        if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(m => m.clone())
+        else mesh.material = mesh.material.clone()
+      }
+    })
   }
 
   play(name) {
@@ -114,10 +128,14 @@ export class AnimatedPest {
     if (this.flashUntil && performance.now() > this.flashUntil) {
       this.flashUntil = 0
       this.root.traverse(mesh => {
-        if (mesh.isMesh && mesh.material) {
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-          for (const mat of mats) {
-            if (mat.userData.originalColor) mat.color.copy(mat.userData.originalColor)
+        if (!mesh.isMesh) return
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        for (const mat of mats) {
+          if (!mat) continue
+          if (mat.userData.originalColor && mat.color) mat.color.copy(mat.userData.originalColor)
+          if (mat.userData.originalEmissive && mat.emissive) {
+            mat.emissive.copy(mat.userData.originalEmissive)
+            mat.emissiveIntensity = 0.4
           }
         }
       })
@@ -170,17 +188,22 @@ export class AnimatedPest {
     }
   }
 
-  // Brief red flash on any hit (even before death)
+  // Brief red flash on any hit
   flash() {
-    this.flashUntil = performance.now() + 160
+    this.flashUntil = performance.now() + 280
     this.root.traverse(mesh => {
-      if (mesh.isMesh && mesh.material) {
-        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-        for (const mat of mats) {
-          if (!mat.userData.originalColor && mat.color) {
-            mat.userData.originalColor = mat.color.clone()
-          }
-          if (mat.color) mat.color.setHex(0xff3030)
+      if (!mesh.isMesh) return
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      for (const mat of mats) {
+        if (!mat) continue
+        if (!mat.userData.originalColor) {
+          mat.userData.originalColor = mat.color ? mat.color.clone() : new THREE.Color(0x888888)
+          mat.userData.originalEmissive = mat.emissive ? mat.emissive.clone() : new THREE.Color(0x000000)
+        }
+        if (mat.color) mat.color.setHex(0xff1111)
+        if (mat.emissive) {
+          mat.emissive.setHex(0xff0000)
+          mat.emissiveIntensity = 1.5
         }
       }
     })

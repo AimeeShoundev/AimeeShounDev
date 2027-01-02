@@ -83,6 +83,7 @@ export class RunScore {
     ride.shakeUntil = ride.time + .28
     ride.shove = direction * 14
     this.musicReset = true
+    if (this.world?.environment) this.world.environment.hurt(direction * .5)
     return dmg
   }
 

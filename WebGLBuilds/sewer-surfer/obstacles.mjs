@@ -201,10 +201,12 @@ export class Obstacles {
           score.bonus += value
           this.feedback(item.root.position, value, 'GEM!')
           if (this.world.particles) this.world.particles.burst(item.root.position, 'gem', 16)
+          if (this.world.environment) this.world.environment.gemPickup(0)
         } else {
           const kind = score.addPowerUp(item.type, ride.time)
           if (kind === 'shield') ride.shields++
           this.feedback(item.root.position, 50, kind === 'boost' ? 'BOOST!' : kind === 'multi' ? 'MULTI!' : 'SHIELD!')
+          if (this.world.environment) this.world.environment.powerWhoosh(0)
         }
       }
       return

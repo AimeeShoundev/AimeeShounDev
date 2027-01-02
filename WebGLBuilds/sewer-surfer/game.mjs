@@ -66,6 +66,7 @@ function startAudio() {
     soundtrack.gain.value = Number(ui.volume.value) / 100
     soundtrack.connect(master)
     environment = new AudioEnvironment(audio, master)
+  if (world) world.environment = environment
   }
   audio.resume()
   if (state === 'paused' || state === 'upgrade') return
@@ -235,7 +236,12 @@ function shoot(x, y, controller) {
   } else if (enemy) {
     isCrit = score.rollCrit()
     award = score.shot(enemy, ride.time, true, isCrit)
-    if (isCrit) score.bonus += 40
+    if (isCrit) {
+      score.bonus += 40
+      environment?.critHit(x)
+    } else {
+      environment?.pestHit(x)
+    }
   }
   updateHud()
   if (!award) return
@@ -352,6 +358,7 @@ function frame(now) {
     }
     updateHud()
     environment?.update(ride)
+    if (score.healthPercent < 30 && Math.random() < 0.02) environment?.heartbeatPulse()
     if (ride.finished) changeState('escaping')
     else if (sector !== ride.sector) changeState('upgrade')
   } else if (state === 'escaping') {
@@ -371,6 +378,7 @@ try {
   world = new World(materials)
   particles = new Particles(world.scene)
   world.particles = particles
+  world.environment = environment
   targets = new Targets(world, models)
   obstacles = new Obstacles(world, feedback)
   clowns = new Clowns(world, puppets, feedback)
