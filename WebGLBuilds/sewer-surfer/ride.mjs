@@ -14,7 +14,21 @@ function setCurrent(route, sector, fall) {
   const rough = !calm && roll > .75 - sector * .05
   route.fall = fall || (!calm && random() < .25 + sector * .03)
   route.sludge = route.fall && (fall || random() < .65)
-  route.pace = calm ? .74 : rough ? 1.18 : .94
+  // Ring tunnels = fast + high score. Slow tunnels = alligators + low score.
+  const rings = !calm && (random() < .48 + sector * .05)
+  route.rings = rings
+  if (rings) {
+    route.pace = 1.42 + sector * .05
+    route.scoreMult = 1.7 + sector * .1
+  } else if (calm) {
+    route.pace = 0.52
+    route.scoreMult = 0.5
+    route.alligators = true
+  } else {
+    route.pace = rough ? 1.08 : 0.72
+    route.scoreMult = rough ? 1.05 : 0.65
+    route.alligators = route.pace < 0.8
+  }
   if (!route.fall && rough && route.length > 110) route.rapids = 32
 }
 

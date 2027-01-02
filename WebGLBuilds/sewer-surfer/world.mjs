@@ -247,7 +247,7 @@ function lighting(path) {
   if (!path.start) return { color: palettes[0], rings: false }
   const random = generator(path.route.seed ^ 0xaff32)
   const intensity = path.sector / (sectors.length - 1)
-  const rings = !path.fork && (path.stage === 1 || (path.stage !== 2 && random() < .42 + intensity * .36))
+  const rings = path.route.rings || (!path.fork && (path.stage === 1 || (path.stage !== 2 && random() < .42 + intensity * .36)))
   const blacklight = !path.fork && !rings && (path.stage === 2 || random() < .2)
   const color = blacklight ? [.15, .02, .72] : sectors[path.sector].light
   const spacing = rings && intensity > .65 ? 3 : rings && intensity > .32 ? 4 : 6

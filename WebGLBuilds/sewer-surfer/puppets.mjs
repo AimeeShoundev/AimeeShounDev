@@ -189,7 +189,11 @@ export class Puppet {
   }
 
   flash(amount) {
-    this.material.color.setRGB(1 + amount * 1.4, 1 - amount * .98, 1 - amount * .98)
+    // Stronger, more obvious red flash
+    const red = 1 + amount * 2.2
+    const green = 1 - amount * 1.1
+    const blue = 1 - amount * 1.1
+    this.material.color.setRGB(Math.min(2.4, red), Math.max(0, green), Math.max(0, blue))
   }
 
   pose(t, phase, strength, look, height, reach = 0, target = 0, final = false) {

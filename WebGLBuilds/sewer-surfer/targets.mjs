@@ -148,6 +148,8 @@ export class Targets {
     this.ray.far = Infinity
     if (blocked) return null
     if (clowns.active.has(nearest)) return { enemy: nearest, mesh }
+    // Flash pests red on hit, then defeat them (one hit)
+    nearest.model.flash()
     nearest.defeated = true
     nearest.model.defeat()
     this.falling.add(nearest.model)

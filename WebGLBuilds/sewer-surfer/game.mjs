@@ -11,13 +11,13 @@ import { Obstacles } from './obstacles.mjs'
 import { sectors } from './sectors.mjs'
 import { loadPuppets } from './puppets.mjs'
 import { Clowns } from './clowns.mjs'
-import { VRMode } from './vr.mjs'
+import { Particles } from './particles.mjs'
 
 const ui = Object.fromEntries(Array.from(document.querySelectorAll('[id]'), el => [el.id, el]))
 if (matchMedia('(pointer: coarse)').matches) ui.controls.textContent = 'Hold either side to steer. Hold the middle to center.'
 const keys = new Set()
 const pointers = new Map()
-let world, targets, clowns, obstacles, gun, renderer, audio, master, soundtrack, environment, music, bank
+let world, targets, clowns, obstacles, gun, renderer, audio, master, soundtrack, environment, music, bank, particles
 let escapeTime = 0
 let vr
 let score = new RunScore()
@@ -143,7 +143,7 @@ for (const button of ui.upgrades.querySelectorAll('button')) {
   button.onclick = () => {
     if (state !== 'upgrade') return
     ride.upgrade(button.dataset.upgrade)
-    score.health = 3
+    score.health = score.maxHealth || 100
     score.recoverAt = 0
     ride.wipeoutUntil = 0
     start()
@@ -228,12 +228,24 @@ function shoot(x, y, controller) {
   const hit = targets.shoot(x, y, clowns, controller)
   const enemy = hit?.enemy
   const clown = clowns.active.has(enemy)
-  const award = clown
-    ? clowns.hit(enemy, hit.mesh, ride, score, environment) : score.shot(enemy, ride.time)
+  let award = 0
+  let isCrit = false
+  if (clown) {
+    award = clowns.hit(enemy, hit.mesh, ride, score, environment)
+  } else if (enemy) {
+    isCrit = score.rollCrit()
+    award = score.shot(enemy, ride.time, true, isCrit)
+    if (isCrit) score.bonus += 40
+  }
   updateHud()
   if (!award) return
-  const isPest = !clown && enemy && ['cockroach', 'spider', 'mouse'].includes(enemy.type)
-  feedback(enemy.position, award, isPest ? '' : (clown ? '100%' : ''), enemy.size)
+  const label = isCrit ? 'CRIT!' : ''
+  particles?.burst(enemy.position, isCrit ? 'crit' : 'hit', isCrit ? 20 : 10)
+  feedback(enemy.position, award, label, enemy.size)
+  if (isCrit) {
+    const el = hitLabels.get(enemy.position)
+    if (el) el.classList.add('crit')
+  }
   environment?.rewardHit(score.combo, x)
 }
 
@@ -265,7 +277,9 @@ function display(element, value) {
 function updateHud() {
   display(ui.score, String(score.total))
   display(ui.distance, Math.floor(score.distance) + ' m')
-  display(ui.health, '♥'.repeat(score.health) + '♡'.repeat(3 - score.health) + (ride.shields ? ' ◈' + ride.shields : ''))
+  const hp = score.healthPercent
+  const bar = '█'.repeat(Math.round(hp / 10)) + '░'.repeat(10 - Math.round(hp / 10))
+  display(ui.health, `${hp}% ${bar}` + (ride.shields ? ' ◈' + ride.shields : ''))
   const damaged = ride.shakeUntil > ride.time
   if (ui.damage.hidden === damaged) ui.damage.hidden = !damaged
   if (ui.speedLines.hidden === ride.boosting) ui.speedLines.hidden = !ride.boosting
@@ -311,6 +325,7 @@ function showResults() {
   ui.hits.textContent = defeated
   ui.clowns.textContent = defeated - pests
   ui.nearMisses.textContent = score.nearMisses
+  if (ui.crits) ui.crits.textContent = score.crits || 0
 }
 
 function frame(now) {
@@ -325,10 +340,12 @@ function frame(now) {
     const brake = input?.brake || keys.has('KeyS') || keys.has('ArrowDown')
     const sector = ride.sector
     ride.advance(dt, direction ?? 0, direction === 0, brake)
+    score.routeMult = ride.path.route.scoreMult || 1
     score.update(ride.distance, ride.time)
     obstacles.update(ride, score)
     clowns.update(ride, score, dt, environment)
     targets.update(ride, dt)
+    particles?.update(dt)
     if (score.musicReset) {
       music?.restart()
       score.musicReset = false
@@ -352,6 +369,8 @@ try {
   renderer = new WebGLRenderer({ canvas: document.querySelector('canvas'), antialias: true })
   const [materials, models, puppets] = await Promise.all([loadMaterials(), loadModels(), loadPuppets()])
   world = new World(materials)
+  particles = new Particles(world.scene)
+  world.particles = particles
   targets = new Targets(world, models)
   obstacles = new Obstacles(world, feedback)
   clowns = new Clowns(world, puppets, feedback)

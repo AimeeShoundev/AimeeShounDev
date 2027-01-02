@@ -347,7 +347,9 @@ export class Clowns {
     model.root.rotateY(turn)
     const look = Math.atan2(ride.offset - x, Math.max(1, ahead))
     const reach = enemy.final ? 1 : 1 - smoothstep(ahead, 2, 20)
-    model.pose(ride.time, phase, strength, look, y, reach, (ride.offset - x) / 2.2, enemy.final)
+    // Stronger attack pose when very close
+    const attackStrength = ahead < 8 ? Math.sin(ride.time * 6 + phase) * 0.6 + 0.4 : 0
+    model.pose(ride.time, phase, strength + attackStrength, look, y, Math.max(reach, attackStrength), (ride.offset - x) / 2.2, enemy.final)
     if (type === 'smiley' && close < .01) model.paper.rotation.set(0, 0, 0)
   }
 
@@ -432,12 +434,15 @@ export class Clowns {
       this.feedback(mesh.getWorldPosition(new THREE.Vector3()), 25, 'BALLOON BUSTER!')
     }
     enemy.model.recoil()
-    if (--enemy.hp > 0) {
+    const crit = score.rollCrit()
+    const dmg = crit ? 2 : 1
+    enemy.hp -= dmg
+    if (enemy.hp > 0) {
       const damage = Math.round(100 * (1 - enemy.hp / enemy.maxHp))
-      this.feedback(enemy.position, 0, damage + '%', enemy.size)
-      return score.shot(enemy, ride.time, false)
+      this.feedback(enemy.position, 0, (crit ? 'CRIT! ' : '') + damage + '%', enemy.size)
+      return score.shot(enemy, ride.time, false, crit)
     }
-    const award = score.shot(enemy, ride.time)
+    const award = score.shot(enemy, ride.time, true, crit)
     enemy.defeated = true
     if (enemy.riding && enemy.throws < 3) this.trash[enemy.throws].removeFromParent()
     this.active.delete(enemy)
@@ -446,6 +451,7 @@ export class Clowns {
     enemy.model.defeat()
     this.falling.add(enemy.model)
     if (enemy.type === 'ringmaster') score.bonus += 750
+    if (crit) score.bonus += 100
     return award
   }
 }

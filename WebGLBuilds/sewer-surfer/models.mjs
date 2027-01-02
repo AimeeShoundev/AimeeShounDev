@@ -111,11 +111,32 @@ export class AnimatedPest {
   }
 
   update(ahead, dt) {
+    if (this.flashUntil && performance.now() > this.flashUntil) {
+      this.flashUntil = 0
+      this.root.traverse(mesh => {
+        if (mesh.isMesh && mesh.material) {
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+          for (const mat of mats) {
+            if (mat.userData.originalColor) mat.color.copy(mat.userData.originalColor)
+          }
+        }
+      })
+    }
+    // Attack lunge when close
+    const attacking = ahead < 12 && ahead > 1
+    if (attacking) {
+      this.attackPhase = (this.attackPhase || 0) + dt * 8
+      const lunge = Math.sin(this.attackPhase) * 0.35
+      this.root.position.z += lunge * 0.15
+      this.root.rotation.x = Math.sin(this.attackPhase * 1.5) * 0.25
+    } else {
+      this.attackPhase = 0
+    }
     if (this.mouse) {
       this.phase += dt * 11
       const swing = Math.sin(this.phase)
       this.mouse.position.y = -.48 + .022 * Math.cos(this.phase * 2)
-      this.mouse.rotation.z = .05 * swing
+      this.mouse.rotation.z = .05 * swing + (attacking ? Math.sin(this.attackPhase) * 0.2 : 0)
       this.tail.rotation.y = .22 * Math.sin(this.phase * .5)
       for (const ear of this.ears) ear.rotation.z = .12 * swing
       this.paws.forEach((foot, i) => {
@@ -127,27 +148,19 @@ export class AnimatedPest {
     }
     if (this.type === 'spider') {
       if (this.distant && ahead < 26) this.setSpider(false)
-      this.play(ahead > 27 ? 'Walking' : ahead > 8 ? 'Running' : 'Attack')
+      if (attacking) this.play('Attack')
+      else this.play(ahead > 27 ? 'Walking' : ahead > 8 ? 'Running' : 'Attack')
     }
-    this.mixer.update(dt * .65)
+    if (this.type === 'cockroach' && attacking) {
+      this.root.rotation.z = Math.sin(this.attackPhase) * 0.4
+    }
+    this.mixer.update(dt * (attacking ? 1.2 : .65))
   }
 
   defeat() {
     this.age = 0
-    // Turn the pest bright red on death
-    this.root.traverse(mesh => {
-      if (mesh.isMesh && mesh.material) {
-        if (Array.isArray(mesh.material)) {
-          mesh.material.forEach(mat => {
-            if (mat.color) mat.color.setHex(0xff2020)
-            if (mat.emissive) mat.emissive.setHex(0x440000)
-          })
-        } else {
-          if (mesh.material.color) mesh.material.color.setHex(0xff2020)
-          if (mesh.material.emissive) mesh.material.emissive.setHex(0x440000)
-        }
-      }
-    })
+    // Flash red briefly, then fall (don't stay red)
+    this.flash()
     if (this.type === 'spider') {
       if (this.distant) this.setSpider(false)
       this.play('Killed')
@@ -155,6 +168,22 @@ export class AnimatedPest {
       this.action.clampWhenFinished = true
       this.action.timeScale = 4
     }
+  }
+
+  // Brief red flash on any hit (even before death)
+  flash() {
+    this.flashUntil = performance.now() + 160
+    this.root.traverse(mesh => {
+      if (mesh.isMesh && mesh.material) {
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        for (const mat of mats) {
+          if (!mat.userData.originalColor && mat.color) {
+            mat.userData.originalColor = mat.color.clone()
+          }
+          if (mat.color) mat.color.setHex(0xff3030)
+        }
+      }
+    })
   }
 
   fall(dt) {

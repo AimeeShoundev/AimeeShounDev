@@ -43,6 +43,7 @@ canvas { cursor: crosshair }
 #mute { left: calc(3vw + 60px); width: 44px; padding: 12px 0 }
 #feedback span { position: absolute; font-weight: 900; color: var(--lime); font-size: 24px; text-shadow: 0 2px 4px #000; animation: rise .72s ease-out forwards }
 #feedback .bonus { font-size: 34px; color: #ffcb58 }
+#feedback .crit { font-size: 38px; color: #ff4040; text-shadow: 0 0 8px #ff2020, 0 2px 4px #000 }
 #combo.pop { animation: pop .32s ease-out }
 @keyframes pop {
   35% { transform: scale(1.3); text-shadow: 0 0 16px #ffb92e }

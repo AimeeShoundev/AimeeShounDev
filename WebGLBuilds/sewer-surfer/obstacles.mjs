@@ -36,6 +36,30 @@ export function thrownTrash(kind) {
   return root
 }
 
+function alligator() {
+  const root = new THREE.Group()
+  const body = part(root, 'box', 0x2d4a2a, [0, 0, 0], [1.6, 0.35, 0.55])
+  const head = part(root, 'box', 0x3a5c32, [0.95, 0.05, 0], [0.55, 0.28, 0.42])
+  part(root, 'sphere', 0x1a2e18, [1.15, 0.12, 0.12], [0.08, 0.08, 0.08])
+  part(root, 'sphere', 0x1a2e18, [1.15, 0.12, -0.12], [0.08, 0.08, 0.08])
+  const tail = part(root, 'box', 0x2d4a2a, [-1.1, 0.02, 0], [0.9, 0.18, 0.28])
+  tail.rotation.z = 0.3
+  root.userData.type = 'alligator'
+  return root
+}
+
+function gem(index) {
+  const root = new THREE.Group()
+  const colors = [0xff4444, 0x44ff88, 0x4488ff, 0xffdd44, 0xff44dd]
+  const color = colors[index % 5]
+  if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.5, roughness: 0.2 }))
+  const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), materials.get(color))
+  root.add(mesh)
+  root.userData.type = 'gem'
+  root.userData.gemIndex = index
+  return root
+}
+
 function powerUp(type) {
   const root = new THREE.Group()
   const color = type === 'boost' ? 0x42ffd5 : type === 'multi' ? 0xffd442 : 0x42a5ff
@@ -101,6 +125,20 @@ export class Obstacles {
         const x = side * (path.start ? 2.05 - sector * .1 + random() * .45 : 1.75)
         items.push({ type: 'trash', hazard: true, d, x, size, phase: random() * Math.PI * 2, passed: false })
       }
+      // Alligators in slow tunnels
+      if (route.alligators) {
+        for (let d = 55 + random() * 20; d < route.length - 20; d += 48 + random() * 24) {
+          const x = (random() - 0.5) * 2.4
+          items.push({ type: 'alligator', hazard: true, d, x, size: 1.1, phase: random() * 6, passed: false })
+        }
+      }
+      // Gems (valuables) — more in fast ring tunnels
+      const gemCount = route.rings ? 3 + Math.floor(random() * 3) : 1
+      for (let i = 0; i < gemCount; i++) {
+        const d = 30 + random() * (route.length - 50)
+        const gemIndex = Math.floor(random() * 5)
+        items.push({ type: 'gem', hazard: false, d, x: (random() - 0.5) * 2.0, size: 1, phase: gemIndex, passed: false, gemIndex })
+      }
       if (sector < 5 && random() < .55) {
         const d = 45 + random() * (route.length - 70)
         const type = random() < .4 ? 'boost' : random() < .7 ? 'multi' : 'shield'
@@ -115,6 +153,10 @@ export class Obstacles {
     if (item.type === 'trash') {
       item.root = this.pool.pop() ?? new THREE.Group()
       if (!item.root.children.length) trash(item.root)
+    } else if (item.type === 'alligator') {
+      item.root = alligator()
+    } else if (item.type === 'gem') {
+      item.root = gem(item.gemIndex || 0)
     } else {
       item.root = this.powerPool.pop() ?? powerUp(item.type)
     }
@@ -137,9 +179,12 @@ export class Obstacles {
       + .13 * Math.sin((path.start + item.d) * .7 - ride.time * 6)
     root.position.copy(point(frame, item.x, waterLevel + .12 + wave))
     root.rotation.copy(rotation(frame))
-    if (item.type !== 'trash') {
+    if (item.type !== 'trash' && item.type !== 'alligator') {
       root.rotation.y += time * 2.2
       root.position.y += .15 * Math.sin(time * 3)
+    } else if (item.type === 'alligator') {
+      root.position.y = waterLevel + .05
+      root.rotation.y += Math.sin(time * 1.5) * 0.3
     } else {
       root.rotateZ(.1 * Math.sin(time * 2))
       root.rotateX(.07 * Math.cos(time * 4))
@@ -151,14 +196,21 @@ export class Obstacles {
     if (!item.hazard) {
       if (ahead < 1.2 && Math.abs(ride.offset - item.x) < 1.4 && !item.collected) {
         item.collected = true
-        const kind = score.addPowerUp(item.type, ride.time)
-        if (kind === 'shield') ride.shields++
-        this.feedback(item.root.position, 50, kind === 'boost' ? 'BOOST!' : kind === 'multi' ? 'MULTI!' : 'SHIELD!')
+        if (item.type === 'gem') {
+          const value = [100, 150, 200, 250, 300][item.gemIndex || 0]
+          score.bonus += value
+          this.feedback(item.root.position, value, 'GEM!')
+          if (this.world.particles) this.world.particles.burst(item.root.position, 'gem', 16)
+        } else {
+          const kind = score.addPowerUp(item.type, ride.time)
+          if (kind === 'shield') ride.shields++
+          this.feedback(item.root.position, 50, kind === 'boost' ? 'BOOST!' : kind === 'multi' ? 'MULTI!' : 'SHIELD!')
+        }
       }
       return
     }
-    const width = 1.4 * item.size + 1.11
-    const length = 1.85 * item.size + 1.11
+    const width = item.type === 'alligator' ? 1.8 : 1.4 * item.size + 1.11
+    const length = item.type === 'alligator' ? 2.2 : 1.85 * item.size + 1.11
     const x = (ride.offset - item.x) / width
     const z = ahead / length
     const dx = x - (item.lastX ?? x)
