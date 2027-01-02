@@ -232,7 +232,8 @@ function shoot(x, y, controller) {
     ? clowns.hit(enemy, hit.mesh, ride, score, environment) : score.shot(enemy, ride.time)
   updateHud()
   if (!award) return
-  feedback(enemy.position, award, clown ? '100%' : '', enemy.size)
+  const isPest = !clown && enemy && ['cockroach', 'spider', 'mouse'].includes(enemy.type)
+  feedback(enemy.position, award, isPest ? '' : (clown ? '100%' : ''), enemy.size)
   environment?.rewardHit(score.combo, x)
 }
 
@@ -328,6 +329,10 @@ function frame(now) {
     obstacles.update(ride, score)
     clowns.update(ride, score, dt, environment)
     targets.update(ride, dt)
+    if (score.musicReset) {
+      music?.restart()
+      score.musicReset = false
+    }
     updateHud()
     environment?.update(ride)
     if (ride.finished) changeState('escaping')

@@ -1,5 +1,5 @@
 export const points = {
-  cockroach: 10, spider: 20, mouse: 30,
+  cockroach: 20, spider: 20, mouse: 20,
   peekaboo: 100, giggles: 150, balloon: 200, twin: 250,
   stretch: 300, scribbles: 350, smiley: 400, ringmaster: 1500,
   forkhand: 200, bucket: 250, cart: 350, doubleface: 300,
@@ -64,6 +64,8 @@ export class RunScore {
     if (!this.health) ride.wipeoutUntil = this.recoverAt
     ride.shakeUntil = ride.time + .26
     ride.shove = direction * 12
+    // Signal that music should restart on a real hit
+    this.musicReset = true
     return true
   }
 

@@ -134,6 +134,20 @@ export class AnimatedPest {
 
   defeat() {
     this.age = 0
+    // Turn the pest bright red on death
+    this.root.traverse(mesh => {
+      if (mesh.isMesh && mesh.material) {
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach(mat => {
+            if (mat.color) mat.color.setHex(0xff2020)
+            if (mat.emissive) mat.emissive.setHex(0x440000)
+          })
+        } else {
+          if (mesh.material.color) mesh.material.color.setHex(0xff2020)
+          if (mesh.material.emissive) mesh.material.emissive.setHex(0x440000)
+        }
+      }
+    })
     if (this.type === 'spider') {
       if (this.distant) this.setSpider(false)
       this.play('Killed')
@@ -148,12 +162,13 @@ export class AnimatedPest {
     if (this.type === 'spider') {
       if (this.age >= .375) this.play('Dead')
       this.mixer.update(dt)
-      this.root.position.y -= 4 * this.age * dt
+      this.root.position.y -= 6 * this.age * dt
     } else {
       this.root.rotateZ(dt * 9)
-      this.root.position.y -= 7 * this.age * dt
+      this.root.position.y -= 9 * this.age * dt
     }
-    return this.age >= .65
+    // Keep falling until well into the water
+    return this.age >= 1.1
   }
 
   dispose() {

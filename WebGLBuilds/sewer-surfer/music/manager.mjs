@@ -161,6 +161,25 @@ export class MusicManager {
     this.stop(end - .55, .55)
   }
 
+  // Drop back to a clean first layer after a hit.
+  restart() {
+    if (!this.collected.length) return
+    const now = this.context.currentTime
+    for (const layer of this.collected) {
+      for (const old of [layer, layer.beat]) {
+        if (old?.gain && !old.rejected) {
+          fade(old.gain.gain, 0, now, .18)
+          old.source.stop(now + .2)
+          old.rejected = true
+        }
+      }
+    }
+    this.collected = []
+    this.selected = null
+    this.song = nextSong(this.ride.seed ^ (Date.now() >>> 0))
+    this.epoch = now + .22
+  }
+
   stop(start = this.context.currentTime, length = .05) {
     this.events?.abort()
     fade(this.mix.gain, 0, start, length)

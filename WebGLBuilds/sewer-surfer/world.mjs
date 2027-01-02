@@ -127,42 +127,43 @@ function graffitiAtlas() {
   const ctx = canvas.getContext('2d')
   const random = generator(4281)
   const pick = list => list[Math.floor(random() * list.length)]
-  const colors = ['#ff8240', '#efcc51', '#77dbcc', '#eb4679', '#b9ec54', '#e1dfcc', '#a3a1ff']
-  const words = ['FLOW', 'RUSH', 'DRAIN', 'WAVE', 'SPLASH', 'SLIME', 'WET', 'SINK', 'DEEP', 'VORTEX']
-  const symbols = ['✕', '☠', '★', '⚡', '☻', '✦', '♛', '☮']
-  const tags = ['KNOX', 'Vex', 'moss', 'Sly', 'Zed', 'RAT', 'BONE', 'SK8', 'RIP', 'FLO']
+  const colors = ['#ff8240', '#efcc51', '#77dbcc', '#eb4679', '#b9ec54', '#e1dfcc', '#a3a1ff', '#ff5e5e', '#5effa1', '#ff9f40']
+  const words = ['FLOW', 'RUSH', 'DRAIN', 'WAVE', 'SPLASH', 'SLIME', 'WET', 'SINK', 'DEEP', 'VORTEX', 'EXIT', 'SURF', 'PIPE', 'RAT', 'GLOW']
+  const symbols = ['✕', '☠', '★', '⚡', '☻', '✦', '♛', '☮', '♡', '◎', '▲', '■']
+  const tags = ['KNOX', 'Vex', 'moss', 'Sly', 'Zed', 'RAT', 'BONE', 'SK8', 'RIP', 'FLO', 'SEW', 'TUBE', 'CLOWN', 'ACID', 'MID']
   for (let panel = 0; panel < 8; panel++) {
     ctx.save()
     ctx.translate(panel % 2 * 1024, Math.floor(panel / 2) * 512)
     ctx.beginPath()
     ctx.rect(12, 12, 1000, 488)
     ctx.clip()
-    const count = [0, 3, 6, 9, 12, 15, 19, 23][panel]
+    // Much denser graffiti on every panel
+    const count = [18, 24, 28, 32, 36, 40, 44, 48][panel]
     for (let i = 0; i < count; i++) {
-      const large = i < Math.ceil(count / 6)
-      const symbol = !large && random() < .25
+      const large = i < Math.ceil(count / 5)
+      const symbol = !large && random() < .28
       const text = pick(large ? words : symbol ? symbols : tags)
       const color = pick(colors)
-      const scale = large ? 90 + random() * 75 : 30 + random() * 62
+      const scale = large ? 100 + random() * 90 : 28 + random() * 70
       ctx.save()
-      ctx.translate(85 + random() * 854, 120 + random() * 185)
-      ctx.rotate((random() - .5) * (large ? .5 : 1.15))
-      ctx.transform(1, 0, -.2 - random() * .33, 1, 0, 0)
+      ctx.translate(40 + random() * 920, 60 + random() * 360)
+      ctx.rotate((random() - .5) * (large ? .7 : 1.4))
+      ctx.transform(1, 0, -.15 - random() * .4, 1, 0, 0)
       ctx.font = large ? '900 100px Arial Black, Arial' : 'italic bold 100px Segoe Print, cursive'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       const width = ctx.measureText(text).width
-      ctx.scale(Math.min(scale / 100, 490 / width), scale / 100)
-      ctx.globalAlpha = .68 + random() * .32
+      ctx.scale(Math.min(scale / 100, 520 / width), scale / 100)
+      ctx.globalAlpha = .55 + random() * .45
       ctx.lineJoin = 'round'
       ctx.shadowColor = color
-      ctx.shadowBlur = 6
+      ctx.shadowBlur = 8
       if (large) {
-        ctx.lineWidth = 19
+        ctx.lineWidth = 22
         ctx.strokeStyle = '#101918'
-        ctx.strokeText(text, 5, 8)
+        ctx.strokeText(text, 6, 9)
         ctx.strokeText(text, 0, 0)
-        ctx.lineWidth = 5
+        ctx.lineWidth = 6
         ctx.strokeStyle = '#eee5ca'
         ctx.strokeText(text, 0, 0)
       }
@@ -171,21 +172,21 @@ function graffitiAtlas() {
       ctx.shadowBlur = 0
       if (!symbol) {
         ctx.beginPath()
-        ctx.moveTo(-width * .52, 50)
-        ctx.quadraticCurveTo(0, 41, width * .59, 35)
-        ctx.lineTo(-width * .45, 62)
+        ctx.moveTo(-width * .55, 52)
+        ctx.quadraticCurveTo(0, 38, width * .62, 32)
+        ctx.lineTo(-width * .48, 65)
         ctx.fill()
       }
-      for (let j = 0; j < 6; j++) {
+      for (let j = 0; j < 8; j++) {
         const x = (random() - .5) * width
-        const length = random() * 55
+        const length = random() * 60
         ctx.fillRect(x, 36, 2, length)
         ctx.fillRect(x - 1, 36 + length, 4, 4)
       }
-      for (let j = 0; j < 85; j++) {
-        const x = (random() - .5) * (width + 60)
-        const y = (random() - .5) * 135
-        ctx.fillRect(x, y, random() * 3, random() * 3)
+      for (let j = 0; j < 110; j++) {
+        const x = (random() - .5) * (width + 80)
+        const y = (random() - .5) * 160
+        ctx.fillRect(x, y, random() * 3.5, random() * 3.5)
       }
       ctx.restore()
     }
